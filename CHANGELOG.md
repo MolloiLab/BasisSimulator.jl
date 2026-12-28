@@ -12,6 +12,14 @@ onward they are written by hand, and releases are cut by hand — see
 
 ## [Unreleased]
 
+### Added
+
+- **135 kVp**, Canon's highest tube voltage: `CTProtocol(kVp = 135)` simulates and doses at 8° and 10°
+  anodes. The spectrum is not an IPEM 78 table. It is a SpekPy 2.5.4 spectrum scaled to the IPEM tables
+  at 120 and 140 kVp; the same recipe returns the 100 and 120 kVp tables, each left out in turn, within
+  0.8 % in dose and in the signal behind 33 cm of water. Behind 9.18 mm Al, 135 kVp gives 7.5 % less
+  dose per mAs than 140 kVp. The other tube voltages are unchanged.
+
 ## [0.16.8](https://github.com/MolloiLab/BasisSimulator.jl/compare/v0.16.7...v0.16.8) (2026-11-12)
 
 ### Fixed
