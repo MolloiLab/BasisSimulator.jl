@@ -211,12 +211,12 @@ end
 # Compound materials for filter μ(E) lookups
 const GD2O2S = XA.Material(
     "Gadolinium Oxysulfide",
-    0.42174,            # Z/A ratio (weighted average)
-    493.3 * eV,         # Mean excitation energy (estimate)
-    7.44 * g / cm^3,    # Bulk density
+    0.42174, # Z/A ratio (weighted average)
+    493.3 * eV, # Mean excitation energy (estimate)
+    7.44 * g / cm^3, # Bulk density
     Dict{Int, Float64}( # Mass fractions from Gd₂O₂S (MW = 378.57 g/mol)
         64 => 0.8308, # Gd
-        8 => 0.0845,  # O
+        8 => 0.0845, # O
         16 => 0.0847, # S
     ),
 )

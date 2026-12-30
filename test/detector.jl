@@ -423,6 +423,10 @@ end
     rng = MersenneTwister(1234)
     @test BS._poisson_sample(rng, 0.0) == 0
     @test BS._poisson_sample(rng, 1.0e-15) == 0
+    # a mean that is not finite comes back as it is, at once (the rejection loop would never end)
+    for λ in (NaN32, Inf32)
+        @test isequal(first(BS._poisson_draw(BS._DrawStream(UInt64(1), 1, 1, 1, 1), λ)), λ)
+    end
 
     # log-factorial: exact table vs Stirling tail agree across the seam
     @test BS._log_factorial(20) ≈ sum(log, 1:20)
@@ -561,6 +565,49 @@ end
         z = (sum(n; dims = 3) .- sum(x; dims = 3)) ./ sqrt.(sum(x; dims = 3))
         @test abs(sum(z) / length(z)) < 3 / sqrt(length(z))
         @test sum(abs2, z) / length(z) ≈ 1 atol = 0.15
+    end
+end
+
+@testset "_signal_peaks: the running sums find the peaks of the summed pulses" begin
+    τ = 5.0
+    reach, dt = 10τ, τ / 16
+    # every pulse summed at every sample of each cluster
+    function direct_peaks(t, h)
+        peaks = Tuple{Float64, Float64, Int}[]
+        i = 1
+        while i <= length(t)
+            j = i
+            while j < length(t) && t[j + 1] - t[j] < reach
+                j += 1
+            end
+            if i == j
+                push!(peaks, (t[i] + τ, h[i], i))
+            else
+                xs = t[i]:dt:(t[j] + reach)
+                near(x) = [k for k in i:j if 0 <= x - t[k] <= reach]
+                pulse(k, x) = h[k] * BS._crrc(x - t[k], τ)
+                s = [sum(pulse(k, x) for k in near(x); init = 0.0) for x in xs]
+                for m in 2:(length(xs) - 1)
+                    s[m] > s[m - 1] && s[m] >= s[m + 1] || continue
+                    dom = argmax(k -> pulse(k, xs[m]), near(xs[m]))
+                    push!(peaks, (xs[m], s[m], dom))
+                end
+            end
+            i = j + 1
+        end
+        return peaks
+    end
+    rng = MersenneTwister(7)
+    # mean spacings from rarely overlapping pulses to several in one shaping time
+    for spacing in (100.0, 20.0, 5.0, 1.0)
+        t = cumsum(spacing .* randexp(rng, 1500))
+        h = 10 .+ 100 .* rand(rng, 1500)
+        x, s, dom = BS._signal_peaks(t, h, τ)
+        expected = direct_peaks(t, h)
+        @test length(x) == length(expected)
+        @test x ≈ first.(expected)
+        @test s ≈ getindex.(expected, 2) rtol = 1.0e-10
+        @test dom == last.(expected)
     end
 end
 

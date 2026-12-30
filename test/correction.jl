@@ -44,11 +44,11 @@ end
     @testset "clamps ≤ 0 to ε; positives (including tiny) untouched" begin
         prep = zeros(Float32, 2, 2, 2)
         # Layout chosen so each (i,j,k) corner is a deliberate test case.
-        prep[1, 1, 1] = 1.0f0   # positive — untouched
-        prep[1, 2, 1] = -0.5f0  # negative — clamped
-        prep[2, 1, 1] = 0.0f0   # zero — clamped (kernel uses ≤)
-        prep[2, 2, 1] = 3.5f0   # positive — untouched
-        prep[1, 1, 2] = 2.0f0   # positive — untouched
+        prep[1, 1, 1] = 1.0f0 # positive — untouched
+        prep[1, 2, 1] = -0.5f0 # negative — clamped
+        prep[2, 1, 1] = 0.0f0 # zero — clamped (kernel uses ≤)
+        prep[2, 2, 1] = 3.5f0 # positive — untouched
+        prep[1, 1, 2] = 2.0f0 # positive — untouched
         prep[1, 2, 2] = -1.0f-6 # negative — clamped
         prep[2, 1, 2] = 1.0f-12 # tiny POSITIVE — untouched (kernel
         # only clamps ≤ 0; ε is the floor for

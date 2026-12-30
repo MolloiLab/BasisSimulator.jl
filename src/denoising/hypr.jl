@@ -297,7 +297,7 @@ function kernel_sums(
     guided = kernel.guided
     squared = power == 2
     try
-        AK.foreachindex(S) do idx
+        _foreachindex(S) do idx
             i = (idx - 1) % nc + 1
             r = ((idx - 1) ÷ nc) % nr + 1
             j = ((idx - 1) ÷ (nc * nr)) % nv + 1
@@ -522,7 +522,7 @@ function guided_pool(
     out = to_backend(zeros(Float32, nx, ny, nz))
     guided = kernel.guided
     try
-        AK.foreachindex(out) do idx
+        _foreachindex(out) do idx
             i = (idx - 1) % nx + 1
             j = ((idx - 1) ÷ nx) % ny + 1
             z = (idx - 1) ÷ (nx * ny) + 1

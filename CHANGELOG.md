@@ -12,6 +12,54 @@ onward they are written by hand, and releases are cut by hand — see
 
 ## [Unreleased]
 
+### Added
+
+- **Two more clinical scanners: `BRILLIANCE_ICT` (Philips Brilliance iCT) and `AQUILION_ONE` (Canon
+  Aquilion ONE).** Every value has its source in the docstring. The flat filters, which the
+  manufacturers do not publish, are set so that the half-value layers at 80, 100 and 120 kVp agree
+  with published measurements within 0.1 mm of aluminum.
+
+### Changed
+
+- **Projection is about 2 to 3.5 times as fast on a GPU, with less than half the workspace memory.**
+  The projector reads the phantom's labels from 4 × 4 × 4 bricks, so views along every direction
+  take the same time, and it adds up runs of the same material before it touches the material
+  table. On an RTX PRO 6000 a SOMATOM Force scan of 1200 views with scatter takes 5.2 s (was
+  18.0 s) and its workspace 1.4 GiB (was 3.4 GiB); a NAEOTOM Alpha scan of 360 views takes 2.9 s
+  (was 5.8 s) and 3.1 GiB (was 7.4 GiB). The results agree with the previous version to the
+  rounding of Float32.
+- **Photon-counting calibration (flat field and pile-up) is faster**: the source's transmission per
+  ray (bowtie, heel effect, anti-scatter grid) and the air response are multiplied out on the
+  device, not on the host for each of its 50 calibration scans.
+- **A scanner's scatter library loads about twice as fast.** The first scan with scatter in a session
+  takes the single scatter out of every kernel; the detector's rows mirror each other, so half of
+  them now give both (on one thread 27.6 → 14 s for the NAEOTOM Alpha, 16.2 → 8.4 s for the
+  Revolution Apex; the values agree to 3e-16).
+- **The pile-up matrices are computed about 6 times as fast**, and are bit-identical: the simulated
+  dexel's signal is stepped with two running sums, not by summing every pulse at every sample.
+- **The matched back-projection of iterative reconstruction is 2.3 to 2.7 times as fast on a GPU**
+  (SOMATOM Definition Flash, 12 rows: 16.1 → 7.1 ms; Revolution Apex, 16 rows: 7.3 → 2.7 ms), with
+  identical results.
+- The energy integrators' air reference comes from the same device sum, with compensated
+  summation, so it adds no rounding of its own to a line integral.
+
+### Fixed
+
+- **Kernels compile correctly on every CUDA toolchain tried.** A package extension compiles
+  BasisSimulator's CUDA kernels with `always_inline = true`. Without it, CUDA_Compiler_jll 0.6.6
+  with GPUCompiler 2.23.4 made the projection of a four-material phantom 22 to 29 % wrong with no
+  error.
+- **The pile-up calibration no longer amplifies rounding.** Several correction matrices take the
+  calibration's water rays to the same counts, and the rounding of the scans picked among them: on
+  two toolchains or devices the NAEOTOM Alpha at 52 mA differed by up to 1.6 HU at 400 mg/mL of
+  calcium (40 keV; 0.06 %), noise-free. A weak pull to "no correction" now picks one. Relative noise of
+  1e-6 in the scans moves the corrected line integrals by 1e-8 instead of 5e-4 (rms), and at 52 mA
+  their error against the pile-up-free scan falls from 6.4e-4 to 4.4e-4; at 174 to 347 mA the
+  error stays within 2 %.
+- **A photon-counting scan whose expected counts are not finite no longer hangs.** The Poisson
+  sampler's rejection loop never ended on a mean of `NaN` or `Inf`, which on a GPU stalled the
+  session; the value now reaches the sinogram, where it can be seen.
+
 ## [0.16.8](https://github.com/MolloiLab/BasisSimulator.jl/compare/v0.16.7...v0.16.8) (2026-11-12)
 
 ### Fixed

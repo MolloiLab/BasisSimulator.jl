@@ -271,9 +271,9 @@ diffusion_sigma(d, p::ChargeTransport) = sqrt(
 """Width (mm, per axis) a cloud of `energy_keV` gains by its own repulsion while drifting `d` mm."""
 function repulsion_sigma(energy_keV, d, p::ChargeTransport)
     Q = energy_keV * 1000 / p.pair_energy_eV * 1.602176634e-19 # C
-    ε = 8.8541878128e-12 * p.relative_permittivity             # F/m
-    E = p.bias_V / (p.thickness_mm * 1.0e-3)                   # V/m
-    R = cbrt(3 * Q * max(d, 0.0) * 1.0e-3 / (4π * ε * E))      # m
+    ε = 8.8541878128e-12 * p.relative_permittivity # F/m
+    E = p.bias_V / (p.thickness_mm * 1.0e-3) # V/m
+    R = cbrt(3 * Q * max(d, 0.0) * 1.0e-3 / (4π * ε * E)) # m
     return R * 1.0e3 / sqrt(5)
 end
 

@@ -144,13 +144,13 @@ function get_region_materials()
     materials = fill(XA.Materials.air, 27)
 
     # Map region indices to materials
-    materials[1] = XA.Materials.air   # REGION_BACKGROUND = 0
-    materials[2] = XA.Materials.air   # REGION_AIR = 1
+    materials[1] = XA.Materials.air # REGION_BACKGROUND = 0
+    materials[2] = XA.Materials.air # REGION_AIR = 1
     materials[3] = XA.Materials.water # REGION_WATER = 2
-    materials[4] = solid_water        # REGION_SOLID_WATER = 3
+    materials[4] = solid_water # REGION_SOLID_WATER = 3
 
     # Calcium inserts (REGION 10-16 -> indices 11-17)
-    materials[11] = Ca_50  # REGION_CA_50 = 10
+    materials[11] = Ca_50 # REGION_CA_50 = 10
     materials[12] = Ca_100 # REGION_CA_100 = 11
     materials[13] = Ca_200 # REGION_CA_200 = 12
     materials[14] = Ca_300 # REGION_CA_300 = 13
@@ -159,10 +159,10 @@ function get_region_materials()
     materials[17] = Ca_600 # REGION_CA_600 = 16
 
     # Iodine inserts (REGION 20-26 -> indices 21-27)
-    materials[21] = I_2_0  # REGION_I_2_0 = 20
-    materials[22] = I_2_5  # REGION_I_2_5 = 21
-    materials[23] = I_5_0  # REGION_I_5_0 = 22
-    materials[24] = I_7_5  # REGION_I_7_5 = 23
+    materials[21] = I_2_0 # REGION_I_2_0 = 20
+    materials[22] = I_2_5 # REGION_I_2_5 = 21
+    materials[23] = I_5_0 # REGION_I_5_0 = 22
+    materials[24] = I_7_5 # REGION_I_7_5 = 23
     materials[25] = I_10_0 # REGION_I_10_0 = 24
     materials[26] = I_15_0 # REGION_I_15_0 = 25
     materials[27] = I_20_0 # REGION_I_20_0 = 26

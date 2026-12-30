@@ -83,7 +83,7 @@ function joint_bf_2ch_gpu!(
     radius² = Int32(radius * radius)
     r_i32 = Int32(radius)
 
-    AK.foreachindex(in1) do idx
+    _foreachindex(in1) do idx
         i0 = idx - 1
         ci = (i0 % n_col) + 1
         ri = ((i0 ÷ n_col) % n_row) + 1
@@ -166,7 +166,7 @@ function joint_bf_4ch_gpu!(
     radius² = Int32(radius * radius)
     r_i32 = Int32(radius)
 
-    AK.foreachindex(in1) do idx
+    _foreachindex(in1) do idx
         i0 = idx - 1
         ci = (i0 % n_col) + 1
         ri = ((i0 ÷ n_col) % n_row) + 1

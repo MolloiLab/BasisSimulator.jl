@@ -237,8 +237,8 @@ end
     )
 end
 
-const _DOSE_DR = 0.1              # cm, radial ring width
-const _DOSE_DZ = 0.5              # cm, axial bin width
+const _DOSE_DR = 0.1 # cm, radial ring width
+const _DOSE_DZ = 0.5 # cm, axial bin width
 const _DOSE_PHANTOM_LENGTH = 15.0 # cm
 # fixed, so the result does not depend on nthreads
 const _DOSE_N_CHUNKS = 32

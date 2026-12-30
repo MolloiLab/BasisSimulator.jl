@@ -227,7 +227,7 @@ function create_μ_volume!(μ_volume::AbstractArray{T, 3}, mask::AbstractArray{
     # Fast path: μ_table already on GPU — skip CPU→GPU copy per energy bin
     if ws_μ_table_gpu !== nothing && energy_idx > 0
         let tbl = ws_μ_table_gpu, e = energy_idx
-            AK.foreachindex(mask) do idx
+            _foreachindex(mask) do idx
                 region_idx = Int(mask[idx]) + 1
                 μ_volume[idx] = tbl[region_idx, e]
             end
@@ -254,7 +254,7 @@ function create_μ_volume!(μ_volume::AbstractArray{T, 3}, mask::AbstractArray{
     copyto!(μ_at_energy, μ_at_energy_cpu)
 
     # Use AcceleratedKernels.jl for parallel execution
-    AK.foreachindex(mask) do idx
+    _foreachindex(mask) do idx
         region_idx = Int(mask[idx]) + 1 # Convert 0-based region to 1-based array index
         μ_volume[idx] = μ_at_energy[region_idx]
     end
@@ -421,9 +421,6 @@ function _forward_project_poly!(sinogram::AbstractArray{T, 3}, mask::AbstractArr
     3,
 }, geom::CTGeometry, energies::Vector, weights::Vector, materials::Vector;
     # Workspace kwargs for zero-allocation path
-    ws_μ_volume = nothing,
-    ws_sino_mono = nothing,
-    ws_I_transmitted = nothing,
     ws_weights_norm::Union{Nothing, Vector{T}} = nothing,
     ws_μ_lut_cpu::Union{Nothing, Vector{T}} = nothing,
     ws_μ_lut_gpu = nothing,
@@ -576,7 +573,7 @@ function _forward_project_poly!(sinogram::AbstractArray{T, 3}, mask::AbstractArr
         n_tiles = cld(n_energies, TILE_K)
 
         # Subset buffers (small allocations: μ=1.7KB, w=64B, bt=512KB)
-        I_transmitted = ws_I_transmitted !== nothing ? ws_I_transmitted : similar(sinogram)
+        I_transmitted = similar(sinogram)
         μ_sub = similar(sinogram, T, size(ws_μ_table_gpu, 1), TILE_K)
         w_sub = similar(sinogram, T, TILE_K)
         has_bt = ws_bowtie_spectral !== nothing
@@ -617,14 +614,14 @@ function _forward_project_poly!(sinogram::AbstractArray{T, 3}, mask::AbstractArr
 
                 # Accumulate: undo -log, add partial Beer-Lambert sum
                 let I_trans = I_transmitted, out = out
-                    AK.foreachindex(out) do idx
+                    _foreachindex(out) do idx
                         I_trans[idx] += exp(-out[idx])
                     end
                 end
             end
 
             let I_trans = I_transmitted, out = out, eps_val = T(1.0e-10)
-                AK.foreachindex(out) do idx
+                _foreachindex(out) do idx
                     out[idx] = -log(max(I_trans[idx], eps_val))
                 end
             end
@@ -643,10 +640,9 @@ function _forward_project_poly!(sinogram::AbstractArray{T, 3}, mask::AbstractArr
         ws_weights_norm :
         T.(weights ./ sum(weights))
 
-    # Use workspace buffers or allocate
-    μ_volume = ws_μ_volume !== nothing ? ws_μ_volume : similar(sinogram, T, size(mask))
-    sino_mono = ws_sino_mono !== nothing ? ws_sino_mono : similar(sinogram)
-    I_transmitted = ws_I_transmitted !== nothing ? ws_I_transmitted : similar(sinogram)
+    μ_volume = similar(sinogram, T, size(mask))
+    sino_mono = similar(sinogram)
+    I_transmitted = similar(sinogram)
 
     # Initialize transmitted intensity
     fill!(I_transmitted, zero(T))
@@ -695,7 +691,7 @@ function _forward_project_poly!(sinogram::AbstractArray{T, 3}, mask::AbstractArr
                 nr = nr,
                 I_trans = I_transmitted,
                 sm = sino_mono
-                AK.foreachindex(I_trans) do idx
+                _foreachindex(I_trans) do idx
                     idx_0 = Int32(idx - 1)
                     col = (idx_0 % Int32(nc)) + Int32(1)
                     row = ((idx_0 ÷ Int32(nc)) % Int32(nr)) + Int32(1)
@@ -706,7 +702,7 @@ function _forward_project_poly!(sinogram::AbstractArray{T, 3}, mask::AbstractArr
         else
             # Scalar-weight path (no bowtie)
             let w = w, I_trans = I_transmitted, sm = sino_mono
-                AK.foreachindex(I_trans) do idx
+                _foreachindex(I_trans) do idx
                     I_trans[idx] += w * exp(-sm[idx])
                 end
             end
@@ -715,7 +711,7 @@ function _forward_project_poly!(sinogram::AbstractArray{T, 3}, mask::AbstractArr
 
     # Convert back to line integral: sinogram = -log(I / I₀)
     let I_trans = I_transmitted, eps_val = T(1.0e-10)
-        AK.foreachindex(sinogram) do idx
+        _foreachindex(sinogram) do idx
             sinogram[idx] = -log(max(I_trans[idx], eps_val))
         end
     end

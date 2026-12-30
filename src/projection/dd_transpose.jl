@@ -6,32 +6,66 @@ export dd_backproject!
 
 const _DD_BP_Z_TILE = Int32(4)
 
-@inline function _dd_arc_row_bounds(
-    iz::Int32,
-    vmz::T,
-    vsz::T,
-    sz::T,
-    dcz::T,
-    sd_xy::T,
-    rho_min::T,
-    rho_max::T,
-    prm::T,
-    rc::T,
-    nr::Int32,
+# What the walk needs of every detector column at every view, `columns[k, col, angle]`: its footprint on
+# the iso-plane (k = 1, 2), the ray's transaxial offset there (3) and its magnification to the
+# iso-plane (4), `_dd_col_setup`'s. A voxel meets the same columns as its neighbours, so they are
+# worked out once.
+function _dd_column_table(
+    volume::AbstractArray{T, 3},
+    nc,
+    na,
+    sp,
+    dc,
+    du,
+    mag,
+    ps,
+    cc,
+    dγ,
 ) where {T}
-    half = T(0.5)
-    zlo = vmz + T(iz - Int32(1)) * vsz - sz
-    zhi = vmz + T(iz) * vsz - sz
-    a = (sz + sd_xy * zlo / rho_min - dcz) / prm + rc
-    b = (sz + sd_xy * zlo / rho_max - dcz) / prm + rc
-    c = (sz + sd_xy * zhi / rho_min - dcz) / prm + rc
-    d = (sz + sd_xy * zhi / rho_max - dcz) / prm + rc
-    rmin = min(a, b, c, d)
-    rmax = max(a, b, c, d)
-    return (
-        max(Int32(1), unsafe_trunc(Int32, ceil(rmin - half)) - Int32(1)),
-        min(nr, unsafe_trunc(Int32, floor(rmax + half)) + Int32(1)),
-    )
+    columns = similar(volume, T, 4, Int(nc), Int(na))
+    let columns = columns,
+        sp = sp,
+        dc = dc,
+        du = du,
+        nc = nc,
+        mag = mag,
+        ps = ps,
+        cc = cc,
+        dγ = dγ
+        _foreachindex(view(columns, 1, :, :)) do idx
+            q = Int32(idx - 1)
+            col = q % nc + Int32(1)
+            angle = q ÷ nc + Int32(1)
+            o = one(T)
+            # the voxel grid's entries of `_dd_col_setup` are not used here
+            setup = _dd_col_setup(
+                col,
+                sp[1, angle],
+                sp[2, angle],
+                sp[3, angle],
+                dc[1, angle],
+                dc[2, angle],
+                du[1, angle],
+                du[2, angle],
+                mag,
+                ps,
+                cc,
+                Int32(1),
+                Int32(1),
+                o,
+                o,
+                o,
+                o,
+                true,
+                dγ,
+            )
+            columns[1, col, angle] = setup[5]
+            columns[2, col, angle] = setup[6]
+            columns[3, col, angle] = setup[8]
+            columns[4, col, angle] = setup[9]
+        end
+    end
+    return columns
 end
 
 @inline function _dd_project_point(
@@ -89,8 +123,9 @@ end
 end
 
 # Arc-detector HIR hot path.  Four active z voxels share all transverse
-# voxel/view geometry while retaining an independent accumulator whose update
-# order is angle -> column -> row, exactly as in the scalar reference kernel.
+# voxel/view geometry and one walk over the detector rows they cover, while
+# retaining an independent accumulator whose update order is
+# angle -> column -> row, exactly as in the scalar reference kernel.
 # The fixed tile avoids dynamic local arrays (and their GPU address-space
 # lowering) on both Metal and CUDA; the final tile is simply predicated.
 function _dd_backproject_arc_tile4!(
@@ -130,6 +165,7 @@ function _dd_backproject_arc_tile4!(
     rc = (T(nr) + one(T)) / T(2)
     dγ = T(geom.pixel_size / geom.SAD)
     radius_sq = T(min(bounds[1], bounds[2]) / 2)^2
+    columns = _dd_column_table(volume, nc, na, sp, dc, du, mag, ps, cc, dγ)
     # Only the shape is used for iteration.  `ntiles <= active_nz <= nz`.
     tile_domain = view(volume, :, :, Int(z_first):(Int(z_first) + Int(ntiles) - 1))
 
@@ -153,15 +189,15 @@ function _dd_backproject_arc_tile4!(
         vsy = vsy,
         vsz = vsz,
         mag = mag,
-        ps = ps,
         prs = prs,
         prm = prm,
         cc = cc,
         rc = rc,
         dγ = dγ,
         circular_support = circular_support,
-        radius_sq = radius_sq
-        AK.foreachindex(tile_domain) do idx
+        radius_sq = radius_sq,
+        columns = columns
+        _foreachindex(tile_domain) do idx
             idx0 = Int32(idx - 1)
             ix = (idx0 % nx) + Int32(1)
             iy = ((idx0 ÷ nx) % ny) + Int32(1)
@@ -217,296 +253,81 @@ function _dd_backproject_arc_tile4!(
                 tvlo = min(t0, t1)
                 tvhi = max(t0, t1)
 
-                # Shared fan-angle and radial extrema for all four z lanes.
+                # The detector columns whose footprint meets [tvlo, tvhi]: a point t of the iso-plane is
+                # seen at the fan angle atan(across, along), which turns by at most dt / |s_long|. (The
+                # 0.05 of a column or row is for rounding: a column or row that does not meet the
+                # voxel adds nothing.)
                 sdx = dcx - sx
                 sdy = dcy - sy
                 sd_xy = sqrt(sdx * sdx + sdy * sdy)
-                cmin = T(Inf)
-                cmax = T(-Inf)
-                bx = Int32(-1)
-                while bx <= Int32(1)
-                    by = Int32(-1)
-                    while by <= Int32(1)
-                        svx = xc + T(bx) * half * vsx - sx
-                        svy = yc + T(by) * half * vsy - sy
-                        along = (svx * sdx + svy * sdy) / sd_xy
-                        across = svx * ux + svy * uy
-                        c = atan(across, along) / dγ + cc
-                        cmin = min(cmin, c)
-                        cmax = max(cmax, c)
-                        by += Int32(2)
-                    end
-                    bx += Int32(2)
-                end
-                c0 = max(Int32(1), unsafe_trunc(Int32, ceil(cmin - half)) - Int32(1))
-                c1 = min(nc, unsafe_trunc(Int32, floor(cmax + half)) + Int32(1))
+                t_mid = half * (tvlo + tvhi)
+                svx = vertical ? t_mid - sx : -sx
+                svy = vertical ? -sy : t_mid - sy
+                c_mid = atan(svx * ux + svy * uy, (svx * sdx + svy * sdy) / sd_xy) / dγ + cc
+                reach = half * (tvhi - tvlo) / (abs(s_long) * dγ) + half + T(0.05)
+                col = max(Int32(1), unsafe_trunc(Int32, ceil(c_mid - reach)))
+                c1 = min(nc, unsafe_trunc(Int32, floor(c_mid + reach)))
 
-                x0 = xc - half * vsx
-                x1 = xc + half * vsx
-                y0 = yc - half * vsy
-                y1 = yc + half * vsy
-                qx = sx - clamp(sx, x0, x1)
-                qy = sy - clamp(sy, y0, y1)
-                rho_min = max(sqrt(qx * qx + qy * qy), T(1.0e-12))
-                rho_max_sq = zero(T)
-                bx = Int32(-1)
-                while bx <= Int32(1)
-                    by = Int32(-1)
-                    while by <= Int32(1)
-                        qxc = xc + T(bx) * half * vsx - sx
-                        qyc = yc + T(by) * half * vsy - sy
-                        rho_max_sq = max(rho_max_sq, qxc * qxc + qyc * qyc)
-                        by += Int32(2)
-                    end
-                    bx += Int32(2)
-                end
-                rho_max = sqrt(rho_max_sq)
+                # The five z faces of the four lanes on the iso-plane
+                z0 = _dd_edge(sz, vmz, T(iz1 - Int32(1)), vsz, mf)
+                z1 = _dd_edge(sz, vmz, T(iz1), vsz, mf)
+                z2 = _dd_edge(sz, vmz, T(iz2), vsz, mf)
+                z3 = _dd_edge(sz, vmz, T(iz3), vsz, mf)
+                z4 = _dd_edge(sz, vmz, T(iz4), vsz, mf)
+                z_end = use4 ? z4 : use3 ? z3 : use2 ? z2 : z1
 
-                # Lane-local axial candidate ranges and projected voxel bounds.
-                z01 = _dd_edge(sz, vmz, T(iz1 - Int32(1)), vsz, mf)
-                z11 = _dd_edge(sz, vmz, T(iz1), vsz, mf)
-                z02 = _dd_edge(sz, vmz, T(iz2 - Int32(1)), vsz, mf)
-                z12 = _dd_edge(sz, vmz, T(iz2), vsz, mf)
-                z03 = _dd_edge(sz, vmz, T(iz3 - Int32(1)), vsz, mf)
-                z13 = _dd_edge(sz, vmz, T(iz3), vsz, mf)
-                z04 = _dd_edge(sz, vmz, T(iz4 - Int32(1)), vsz, mf)
-                z14 = _dd_edge(sz, vmz, T(iz4), vsz, mf)
-
-                r01, r11 = _dd_arc_row_bounds(
-                    iz1,
-                    vmz,
-                    vsz,
-                    sz,
-                    dcz,
-                    sd_xy,
-                    rho_min,
-                    rho_max,
-                    prm,
-                    rc,
-                    nr,
-                )
-                r02, r12 = _dd_arc_row_bounds(
-                    iz2,
-                    vmz,
-                    vsz,
-                    sz,
-                    dcz,
-                    sd_xy,
-                    rho_min,
-                    rho_max,
-                    prm,
-                    rc,
-                    nr,
-                )
-                r03, r13 = _dd_arc_row_bounds(
-                    iz3,
-                    vmz,
-                    vsz,
-                    sz,
-                    dcz,
-                    sd_xy,
-                    rho_min,
-                    rho_max,
-                    prm,
-                    rc,
-                    nr,
-                )
-                r04, r14 = _dd_arc_row_bounds(
-                    iz4,
-                    vmz,
-                    vsz,
-                    sz,
-                    dcz,
-                    sd_xy,
-                    rho_min,
-                    rho_max,
-                    prm,
-                    rc,
-                    nr,
-                )
-
-                col = c0
                 while col <= c1
-                    valid_x,
-                        _,
-                        s_long_c,
-                        _,
-                        dXlo,
-                        dXhi,
-                        detXstep,
-                        deltaT,
-                        scale_col,
-                        _,
-                        _,
-                        _,
-                        _,
-                        v_long_c,
-                        _ = _dd_col_setup(
-                        col,
-                        sx,
-                        sy,
-                        sz,
-                        dcx,
-                        dcy,
-                        ux,
-                        uy,
-                        mag,
-                        ps,
-                        cc,
-                        nx,
-                        ny,
-                        vmx,
-                        vmy,
-                        vsx,
-                        vsy,
-                        true,
-                        dγ,
-                    )
-                    if valid_x
-                        ox = _dd_overlap(dXlo, dXhi, tvlo, tvhi)
-                        if ox > zero(T)
-                            row = r01
-                            while row <= r11
-                                valid_z, dZlo, dZhi, norm = _dd_row_setup(
-                                    row,
-                                    sz,
-                                    dcz,
-                                    vz,
-                                    mag,
-                                    prs,
-                                    rc,
-                                    scale_col,
-                                    s_long_c,
-                                    deltaT,
-                                    v_long_c,
-                                    detXstep,
-                                )
-                                if valid_z
-                                    oz = _dd_overlap(
-                                        dZlo,
-                                        dZhi,
-                                        min(z01, z11),
-                                        max(z01, z11),
-                                    )
+                    dXlo = columns[1, col, angle]
+                    dXhi = columns[2, col, angle]
+                    ox = _dd_overlap(dXlo, dXhi, tvlo, tvhi)
+                    detXstep = dXhi - dXlo
+                    if detXstep > T(1.0e-12) && ox > zero(T)
+                        deltaT = columns[3, col, angle]
+                        scale_col = columns[4, col, angle]
+                        # the detector rows that meet the lanes, inverse of `_dd_row_setup`
+                        ra = ((z0 - sz) / scale_col + sz - dcz) / (vz * prm) + rc
+                        rb = ((z_end - sz) / scale_col + sz - dcz) / (vz * prm) + rc
+                        row = max(
+                            Int32(1),
+                            unsafe_trunc(Int32, ceil(min(ra, rb) - half - T(0.05))),
+                        )
+                        r1 = min(
+                            nr,
+                            unsafe_trunc(Int32, floor(max(ra, rb) + half + T(0.05))),
+                        )
+                        while row <= r1
+                            valid_z, dZlo, dZhi, norm = _dd_row_setup(
+                                row,
+                                sz,
+                                dcz,
+                                vz,
+                                mag,
+                                prs,
+                                rc,
+                                scale_col,
+                                s_long,
+                                deltaT,
+                                v_long,
+                                detXstep,
+                            )
+                            if valid_z
+                                signal = sino[col, row, angle] * ox
+                                oz = _dd_overlap(dZlo, dZhi, z0, z1)
+                                oz > zero(T) && (acc1 = fma(signal * oz, norm, acc1))
+                                oz = _dd_overlap(dZlo, dZhi, z1, z2)
+                                use2 &&
                                     oz > zero(T) &&
-                                        (
-                                            acc1 = fma(
-                                                sino[col, row, angle] * ox * oz,
-                                                norm,
-                                                acc1,
-                                            )
-                                        )
-                                end
-                                row += Int32(1)
+                                    (acc2 = fma(signal * oz, norm, acc2))
+                                oz = _dd_overlap(dZlo, dZhi, z2, z3)
+                                use3 &&
+                                    oz > zero(T) &&
+                                    (acc3 = fma(signal * oz, norm, acc3))
+                                oz = _dd_overlap(dZlo, dZhi, z3, z4)
+                                use4 &&
+                                    oz > zero(T) &&
+                                    (acc4 = fma(signal * oz, norm, acc4))
                             end
-                            if use2
-                                row = r02
-                                while row <= r12
-                                    valid_z, dZlo, dZhi, norm = _dd_row_setup(
-                                        row,
-                                        sz,
-                                        dcz,
-                                        vz,
-                                        mag,
-                                        prs,
-                                        rc,
-                                        scale_col,
-                                        s_long_c,
-                                        deltaT,
-                                        v_long_c,
-                                        detXstep,
-                                    )
-                                    if valid_z
-                                        oz = _dd_overlap(
-                                            dZlo,
-                                            dZhi,
-                                            min(z02, z12),
-                                            max(z02, z12),
-                                        )
-                                        oz > zero(T) &&
-                                            (
-                                                acc2 = fma(
-                                                    sino[col, row, angle] * ox * oz,
-                                                    norm,
-                                                    acc2,
-                                                )
-                                            )
-                                    end
-                                    row += Int32(1)
-                                end
-                            end
-                            if use3
-                                row = r03
-                                while row <= r13
-                                    valid_z, dZlo, dZhi, norm = _dd_row_setup(
-                                        row,
-                                        sz,
-                                        dcz,
-                                        vz,
-                                        mag,
-                                        prs,
-                                        rc,
-                                        scale_col,
-                                        s_long_c,
-                                        deltaT,
-                                        v_long_c,
-                                        detXstep,
-                                    )
-                                    if valid_z
-                                        oz = _dd_overlap(
-                                            dZlo,
-                                            dZhi,
-                                            min(z03, z13),
-                                            max(z03, z13),
-                                        )
-                                        oz > zero(T) &&
-                                            (
-                                                acc3 = fma(
-                                                    sino[col, row, angle] * ox * oz,
-                                                    norm,
-                                                    acc3,
-                                                )
-                                            )
-                                    end
-                                    row += Int32(1)
-                                end
-                            end
-                            if use4
-                                row = r04
-                                while row <= r14
-                                    valid_z, dZlo, dZhi, norm = _dd_row_setup(
-                                        row,
-                                        sz,
-                                        dcz,
-                                        vz,
-                                        mag,
-                                        prs,
-                                        rc,
-                                        scale_col,
-                                        s_long_c,
-                                        deltaT,
-                                        v_long_c,
-                                        detXstep,
-                                    )
-                                    if valid_z
-                                        oz = _dd_overlap(
-                                            dZlo,
-                                            dZhi,
-                                            min(z04, z14),
-                                            max(z04, z14),
-                                        )
-                                        oz > zero(T) &&
-                                            (
-                                                acc4 = fma(
-                                                    sino[col, row, angle] * ox * oz,
-                                                    norm,
-                                                    acc4,
-                                                )
-                                            )
-                                    end
-                                    row += Int32(1)
-                                end
-                            end
+                            row += Int32(1)
                         end
                     end
                     col += Int32(1)
@@ -628,7 +449,7 @@ function dd_backproject!(
         z_first = z_first,
         circular_support = circular_support,
         radius_sq = radius_sq
-        AK.foreachindex(active_volume) do idx
+        _foreachindex(active_volume) do idx
             idx0 = Int32(idx - 1)
             ix = (idx0 % nx) + Int32(1)
             iy = ((idx0 ÷ nx) % ny) + Int32(1)

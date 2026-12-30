@@ -115,7 +115,7 @@ function _wfbp_rebin!(
         nc = n_cols,
         nr = n_rows,
         nv = n_views
-        AK.foreachindex(reb) do idx
+        _foreachindex(reb) do idx
             idx_0 = Int32(idx - 1)
             ti = (idx_0 % nc) + Int32(1)
             idx_0 = idx_0 ÷ nc
@@ -127,8 +127,8 @@ function _wfbp_rebin!(
             if s > T(-0.999) && s < T(0.999)
                 γ = asin(s)
                 θ = (T(j) - one(T)) * Δβ # unwrapped parallel angle
-                β = θ - γ                # unwrapped fan view angle
-                jf = β / Δβ + one(T)     # fractional view index
+                β = θ - γ # unwrapped fan view angle
+                jf = β / Δβ + one(T) # fractional view index
                 col_f = if arc_det
                     γ / dγ_arc + cc # equiangular: column IS the angle
                 else
@@ -226,7 +226,7 @@ function _wfbp_backproject!(
     inv_n_half = one(T) / T(n_half)
 
     let reb = reb, volume = volume, cover = cover
-        AK.foreachindex(volume) do idx
+        _foreachindex(volume) do idx
             idx_0 = Int32(idx - 1)
             ix = (idx_0 % nx) + Int32(1)
             idx_0 = idx_0 ÷ nx
@@ -258,7 +258,7 @@ function _wfbp_backproject!(
                         z_s = z_start + feed * β / twoπ
                         cosγ = cos(γ)
                         l̂ = x * sinθ + y * cosθ # in-plane depth along the ray
-                        denom = l̂ + R * cosγ    # source→voxel in-plane distance
+                        denom = l̂ + R * cosγ # source→voxel in-plane distance
                         if denom > T(1.0e-3)
                             # wedge row coordinate: z magnified source→detector
                             v = use_arc ?

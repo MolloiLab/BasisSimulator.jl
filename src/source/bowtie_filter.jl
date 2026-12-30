@@ -73,9 +73,9 @@ where tᵢ(θ) is the thickness of material i at angle θ.
 - `name`: Filter name/type
 """
 struct BowtieFilter
-    angles::Vector{Float64}    # Fan angles in radians
+    angles::Vector{Float64} # Fan angles in radians
     thickness::Matrix{Float64} # [n_angles, n_materials] in cm
-    materials::Vector{String}  # Material names
+    materials::Vector{String} # Material names
     name::String
 end
 
@@ -351,62 +351,41 @@ function compute_bowtie_attenuation_spectral(
     geom::CTGeometry,
     energies::Vector{Float64},
 )
-    n_cols = geom.n_cols
-    n_rows = geom.n_rows
-    n_energies = length(energies)
-
-    # Compute μ for each material at each energy
-    n_materials = length(filter.materials)
-    μ_matrix = zeros(n_materials, n_energies)
-    for (i, mat) in enumerate(filter.materials)
-        for (j, E) in enumerate(energies)
-            μ_matrix[i, j] = get_bowtie_mu(mat, E)
-        end
-    end
-
-    pixel_size_det = geom.pixel_size * (geom.SDD / geom.SAD)
-    pixel_row_size_det = geom.pixel_row_size * (geom.SDD / geom.SAD)
-    transmission = zeros(Float64, n_cols, n_rows, n_energies)
-
-    # The bowtie thickness depends on the fan angle only, so it is interpolated once per column
-    # rather than once per (column, row); and the per-energy sum is a scalar loop, not two
-    # temporary vectors per (column, row, energy) — 6.6 M pairs of allocations on a clinical
-    # detector. Same operations in the same order: the table is bit-identical.
-    thickness = Vector{Vector{Float64}}(undef, n_cols)
-    for col in 1:n_cols
-        # :arc — the column IS the fan angle (equiangular); :flat — planar atan
-        fan_angle = if is_arc(geom)
-            (col - column_center(Float64, geom)) * (geom.pixel_size / geom.SAD)
-        else
-            u_offset = (col - column_center(Float64, geom)) * pixel_size_det
-            atan(u_offset / geom.SDD)
-        end
-        thickness[col] = interpolate_thickness(filter, fan_angle)
-    end
-
-    # rows in parallel: each writes its own slice, with the same operations in the same order
-    Threads.@threads for row in 1:n_rows
-        thickness_corrected = zeros(Float64, n_materials)
-        v_offset = (row - (n_rows + 1) / 2) * pixel_row_size_det
-        cone_angle = atan(v_offset / geom.SDD)
-        cos_alpha = cos(cone_angle)
-
-        for col in 1:n_cols
-            thickness_vec = thickness[col]
-            for m in 1:n_materials
-                thickness_corrected[m] = thickness_vec[m] / cos_alpha
+    (; μ, thickness, cos_cone) = _bowtie_factors(filter, geom, energies)
+    transmission = zeros(Float64, geom.n_cols, geom.n_rows, length(energies))
+    Threads.@threads for row in 1:geom.n_rows
+        for k in eachindex(energies), col in 1:geom.n_cols
+            μt = 0.0
+            for m in axes(μ, 1)
+                μt += μ[m, k] * (thickness[m, col] / cos_cone[row])
             end
-            for k in 1:n_energies
-                μt_total = μ_matrix[1, k] * thickness_corrected[1]
-                for m in 2:n_materials
-                    μt_total += μ_matrix[m, k] * thickness_corrected[m]
-                end
-                transmission[col, row, k] = exp(-μt_total)
-            end
+            transmission[col, row, k] = exp(-μt)
         end
     end
-
     return transmission
+end
+
+# The factors of the bowtie's transmission `exp(-Σ_m μ[m, energy] · thickness[m, col] / cos_cone[row])`:
+# each material's attenuation (1/cm), its thickness along the fan (cm), and the cone angle's cosine.
+function _bowtie_factors(filter::BowtieFilter, geom::CTGeometry, energies::Vector{Float64})
+    μ = [get_bowtie_mu(material, E) for material in filter.materials, E in energies]
+    to_detector = geom.SDD / geom.SAD
+    # the thickness depends on the fan angle only
+    thickness = stack(1:geom.n_cols) do col
+        # :arc — the column IS the fan angle (equiangular); :flat — planar atan
+        offset = col - column_center(Float64, geom)
+        fan_angle = is_arc(geom) ?
+            offset * (geom.pixel_size / geom.SAD) :
+            atan(offset * geom.pixel_size * to_detector / geom.SDD)
+        interpolate_thickness(filter, fan_angle)
+    end
+    cos_cone = [
+        cos(atan(
+            (row - (geom.n_rows + 1) / 2) * geom.pixel_row_size * to_detector / geom.SDD,
+        ))
+        for row in 1:geom.n_rows
+    ]
+    return (; μ, thickness, cos_cone)
 end
 
 # =============================================================================

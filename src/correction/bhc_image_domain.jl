@@ -103,7 +103,7 @@ function apply_bhc_image_domain(
         μ_w_ref = μ_w_ref,
         hu_low_T = hu_low_T,
         hu_high_T = hu_high_T
-        AK.foreachindex(recon_μ) do idx
+        _foreachindex(recon_μ) do idx
             μ_val = recon_μ[idx]
             hu_val = T(1000) * (μ_val - μ_w_ref) / μ_w_ref
 
@@ -133,7 +133,7 @@ function apply_bhc_image_domain(
     # Step 4: subtract scaled error image from original.
     sf = T(scale_factor)
     let recon_μ = recon_μ, error_image = error_image, sf = sf
-        AK.foreachindex(recon_μ) do idx
+        _foreachindex(recon_μ) do idx
             recon_μ[idx] = recon_μ[idx] - sf * error_image[idx]
         end
     end
