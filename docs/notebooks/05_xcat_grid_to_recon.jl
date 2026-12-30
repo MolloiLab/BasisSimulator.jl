@@ -8,7 +8,14 @@ using InteractiveUtils
 macro bind(def, element)
     #! format: off
     return quote
-        local iv = try Base.loaded_modules[Base.PkgId(Base.UUID("6e696c72-6542-2067-7265-42206c756150"), "AbstractPlutoDingetjes")].Bonds.initial_value catch; b -> missing; end
+        local iv = try
+            Base.loaded_modules[Base.PkgId(
+                Base.UUID("6e696c72-6542-2067-7265-42206c756150"),
+                "AbstractPlutoDingetjes",
+            )].Bonds.initial_value
+        catch
+            b -> missing
+        end
         local el = $(esc(element))
         global $(esc(def)) = Core.applicable(Base.get, el) ? Base.get(el) : iv(el)
         el
@@ -24,7 +31,7 @@ md"""
 reconstructed image, axial and helical.**
 
 A simulation has two voxel grids: the **phantom grid** (the ground truth, here an XCAT 3.0 chest
-read at 0.4 mm) and the **reconstruction grid** (a centred stack of axial slices). Organ ROI
+read at 0.4 mm) and the **reconstruction grid** (a centered stack of axial slices). Organ ROI
 statistics, segmentation scores and partial-volume fractions all need the map between them. This
 notebook builds that map with two affines and one resampler, and proves it exact.
 """
@@ -36,7 +43,7 @@ let
         ["The Phantom", "The Scan", "The Map"],
         [
             "XCAT Chest, Cropped to the Heart",
-            "Axial and Helical, Centred on the Isocentre",
+            "Axial and Helical, at the Isocenter",
             "Two Grids, One World Frame",
         ];
         limits = [(-18.5, 18.5, -13, 13), (-7.5, 7.5, -7.5, 7.5), (-6.4, 6.4, -6.4, 6.4)],
@@ -54,13 +61,13 @@ let
     )
     Mke.text!(
         axes[1],
-        10.1,
-        7.4;
+        9.5,
+        8.0;
         text = "Crop",
         color = COLORS.cyan,
-        fontsize = 19,
+        fontsize = 30,
         font = :bold,
-        align = (:left, :top),
+        align = (:right, :bottom),
     )
 
     # the cropped block alone in the gantry, inside the 14 cm field
@@ -80,7 +87,7 @@ let
         linestyle = :dash,
     )
 
-    # the phantom grid and the reconstruction grid, both centred on the isocentre
+    # the phantom grid and the reconstruction grid, both centered on the isocenter
     grid!(axes[3], (0.0, 0.0), (9, 7), 1.0; color = COLORS.violet, linewidth = 1.8)
     grid!(axes[3], (0.0, 0.0), (5, 5), 1.55; color = COLORS.cyan, linewidth = 2.6)
     Mke.scatter!(
@@ -96,7 +103,7 @@ let
         -3.9;
         text = "Phantom",
         color = COLORS.violet,
-        fontsize = 18,
+        fontsize = 29,
         font = :bold,
         align = (:left, :top),
     )
@@ -106,7 +113,7 @@ let
         4.1;
         text = "Recon",
         color = COLORS.cyan,
-        fontsize = 18,
+        fontsize = 29,
         font = :bold,
         align = (:right, :bottom),
     )
@@ -118,8 +125,8 @@ md"""
 **The pipeline.** Read the export, find and crop the heart, scan the crop twice, and resample the
 labels onto each reconstruction. Three facts carry the notebook:
 
-1. The reconstruction grid is **always centred on the isocentre** (`ReconOptions` has no
-   off-centre field). To scan a sub-region, crop the **phantom** so the region sits there.
+1. The reconstruction grid is **always centered on the isocenter** (`ReconOptions` has no
+   off-center field). To scan a sub-region, crop the **phantom** so the region sits there.
 2. `BS.phantom_to_world_affine(phantom)` and `BS.recon_to_world_affine(geom, matrix_size)` are the
    two grids' 4 × 4 voxel → world (cm) matrices.
 3. `BS.resample_to_recon(phantom, geom, matrix_size; method = :nearest | :linear)` carries the
@@ -129,17 +136,17 @@ labels onto each reconstruction. Three facts carry the notebook:
 # ╔═╡ a7131b46-c595-4264-9b65-4bf37ef4848c
 let
     Mke.set_theme!(THEME)
-    fig = Mke.Figure(size = (1500, 360))
+    fig = Mke.Figure(size = (1500, 248))
     nodes = Dict(
-        :xcat => (0.0, 2.0, "XCAT Export", "0.2 mm Labels"),
-        :read => (4.0, 2.0, "Read at 0.4 mm", "Nearest, Step 2"),
-        :heart => (8.0, 2.0, "Find the Heart", "Labels by Name"),
-        :crop => (12.0, 2.0, "Crop + 1 cm", "Centred on the Isocentre"),
-        :axial => (16.0, 3.3, "Scan A: Axial", "BHC → FDK → HU", COLORS.cyan),
-        :helical => (16.0, 0.7, "Scan B: Helical", "BHC → WFBP → HU", COLORS.cyan),
+        :xcat => (0.0, 0.0, "XCAT Export", "0.2 mm Labels"),
+        :read => (0.0, -1.7, "Read at 0.4 mm", "Nearest, Step 2"),
+        :heart => (5.3, -1.7, "Find the Heart", "Labels by Name"),
+        :crop => (5.3, 0.0, "Crop + 1 cm", "Around the Isocenter"),
+        :axial => (10.6, 0.0, "Scan A: Axial", "BHC → FDK → HU", COLORS.cyan),
+        :helical => (10.6, -1.7, "Scan B: Helical", "BHC → WFBP → HU", COLORS.cyan),
         :resample => (
-            20.0,
-            2.0,
+            15.9,
+            -0.85,
             "resample_to_recon",
             "Labels on the HU Image",
             COLORS.green,
@@ -154,7 +161,14 @@ let
         :axial => :resample,
         :helical => :resample,
     ]
-    flow_chart!(fig[1, 1], nodes, edges; limits = (-1.9, 21.9, 0.0, 4.0), w = 3.4, h = 1.2)
+    flow_chart!(
+        fig[1, 1],
+        nodes,
+        edges;
+        limits = (-2.35, 18.25, -2.42, 0.72),
+        w = 4.4,
+        h = 1.15,
+    )
     fig
 end
 
@@ -208,12 +222,12 @@ PlutoUI.TableOfContents()
 md"""
 ### Figure Style
 
-BasisSimulator's colours and type, and the drawing helpers every figure uses (the same cells in
+BasisSimulator's colors and type, and the drawing helpers every figure uses (the same cells in
 every example notebook), then this notebook's own: a sketch of the chest and a voxel grid.
 """
 
 # ╔═╡ 1da9cf11-165f-4c4d-a06e-4d2533dc40bb
-# BasisSimulator's colours: the docs site's warm paper and ink, its violet and cyan accents
+# BasisSimulator's colors: the docs site's warm paper and ink, its violet and cyan accents
 COLORS = (
     paper = Mke.RGBf(0.973, 0.969, 0.957), # #f8f7f4, every figure's background
     card = Mke.RGBf(0.941, 0.925, 0.894),  # #f0ece4, boxes in diagrams
@@ -238,7 +252,7 @@ COLORS = (
 # ╔═╡ f0f47d18-a4a7-4845-a8d0-6a5fae3a3d02
 # Large, uncluttered type on warm paper for every figure
 THEME = Mke.Theme(
-    fontsize = 18,
+    fontsize = 29,
     backgroundcolor = COLORS.paper,
     textcolor = COLORS.ink,
     figure_padding = (12, 24, 12, 12),
@@ -253,15 +267,15 @@ THEME = Mke.Theme(
     ],),
     Axis = (
         backgroundcolor = COLORS.paper,
-        titlesize = 22,
+        titlesize = 35,
         titlealign = :left,
         titlegap = 12,
-        subtitlesize = 17,
+        subtitlesize = 27,
         subtitlecolor = COLORS.muted,
-        xlabelsize = 19,
-        ylabelsize = 19,
-        xticklabelsize = 16,
-        yticklabelsize = 16,
+        xlabelsize = 30,
+        ylabelsize = 30,
+        xticklabelsize = 26,
+        yticklabelsize = 26,
         xgridcolor = (COLORS.ink, 0.07),
         ygridcolor = (COLORS.ink, 0.07),
         leftspinecolor = COLORS.rule,
@@ -274,13 +288,13 @@ THEME = Mke.Theme(
         ylabelpadding = 12,
     ),
     Legend = (
-        labelsize = 17,
+        labelsize = 27,
         framevisible = false,
         backgroundcolor = COLORS.paper,
         patchsize = (30, 14),
         rowgap = 8,
     ),
-    Colorbar = (labelsize = 18, ticklabelsize = 15),
+    Colorbar = (labelsize = 29, ticklabelsize = 24),
     Lines = (linewidth = 2.5,),
 );
 
@@ -295,7 +309,7 @@ begin
         return ax
     end
 
-    """The corners of a rectangle centred at `c`, `w` × `h`, its corners rounded by `r`."""
+    """The corners of a rectangle centered at `c`, `w` × `h`, its corners rounded by `r`."""
     function rounded_rect(c, w, h, r)
         x0, y0, x1, y1 = c[1] - w / 2, c[2] - h / 2, c[1] + w / 2, c[2] + h / 2
         r = min(r, w / 2, h / 2)
@@ -311,34 +325,49 @@ begin
         )
     end
 
-    """A straight arrow from `a` to `b`; `head` is the arrowhead's size in pixels."""
+    """An arrow through `points` (two or more): its tip is on the last one, or `gap` pixels before it."""
     function arrow!(
         ax,
-        a,
-        b;
-        color = COLORS.muted,
-        linewidth = 2.5,
-        head = 15,
+        points...;
+        color = COLORS.ink,
+        linewidth = 3,
+        head = 20,
         linestyle = :solid,
+        gap = 0,
     )
-        a, b = Mke.Point2f(a), Mke.Point2f(b)
-        Mke.lines!(ax, [a, b]; color, linewidth, linestyle)
-        t = b - a
-        Mke.scatter!(
+        scene = ax.scene
+        # in pixels, so that the head keeps its shape and the line ends where the head begins
+        shape = Mke.lift(scene.camera.projectionview, scene.viewport) do _, _
+            path = [
+                Mke.Point2f(Mke.Makie.project(scene, Mke.Point2f(p))[1:2])
+                for p in points
+            ]
+            way = path[end] - path[end - 1]
+            along = way / max(hypot(way...), 1.0f-6)
+            across = Mke.Point2f(-along[2], along[1])
+            tip = path[end] - gap * along
+            base = tip - head * along
+            (
+                line = [path[1:(end - 1)]; [base + along]],
+                head = [tip, base + 0.42f0 * head * across, base - 0.42f0 * head * across],
+            )
+        end
+        Mke.lines!(
             ax,
-            [b];
-            marker = :utriangle,
-            markersize = head,
-            rotation = atan(t[2], t[1]) - π / 2,
+            Mke.lift(s -> s.line, shape);
+            space = :pixel,
             color,
-            markerspace = :pixel,
+            linewidth,
+            linestyle,
+            joinstyle = :round,
         )
+        Mke.poly!(ax, Mke.lift(s -> s.head, shape); space = :pixel, color, strokewidth = 0)
         return nothing
     end
 
     """
-    A box in a flow chart: centred at `c`, `w` × `h`, a bold `title` and an optional smaller
-    `subtitle`. `accent` colours its outline (and a strip down its left edge).
+    A box in a flow chart: centered at `c`, `w` × `h`, a bold `title` and an optional smaller
+    `subtitle`. `accent` colors its outline.
     """
     function node!(
         ax,
@@ -351,8 +380,8 @@ begin
         fill = COLORS.card,
         textcolor = COLORS.ink,
         subcolor = COLORS.muted,
-        titlesize = 19,
-        subtitlesize = 15,
+        titlesize = 30,
+        subtitlesize = 24,
         code = false,
     )
         Mke.poly!(
@@ -362,13 +391,11 @@ begin
             strokecolor = accent,
             strokewidth = 2,
         )
-        strip = rounded_rect((c[1] - w / 2 + 0.06, c[2]), 0.12, h - 0.1, 0.05)
-        Mke.poly!(ax, strip; color = accent)
         font = code ? "DejaVu Sans Mono Bold" : :bold
-        dy = isempty(subtitle) ? 0.0 : 0.17 * h
+        dy = isempty(subtitle) ? 0.0 : 0.19 * h
         Mke.text!(
             ax,
-            c[1] + 0.05,
+            c[1],
             c[2] + dy;
             text = title,
             align = (:center, :center),
@@ -379,8 +406,8 @@ begin
         isempty(subtitle) ||
             Mke.text!(
                 ax,
-                c[1] + 0.05,
-                c[2] - 0.22 * h;
+                c[1],
+                c[2] - 0.24 * h;
                 text = subtitle,
                 align = (:center, :center),
                 fontsize = subtitlesize,
@@ -417,17 +444,11 @@ begin
             p, q = port(from, to)
             if abs(p[1] - q[1]) < 1.0e-6 || abs(p[2] - q[2]) < 1.0e-6
                 # straight across or straight down
-                arrow!(ax, p, q)
+                arrow!(ax, p, q; gap = 5)
             else
                 # a right-angled connector: across to the gap's middle, along it, then in
                 mx = (p[1] + q[1]) / 2
-                Mke.lines!(
-                    ax,
-                    Mke.Point2f[p, (mx, p[2]), (mx, q[2])];
-                    color = COLORS.muted,
-                    linewidth = 2.5,
-                )
-                arrow!(ax, (mx, q[2]), q)
+                arrow!(ax, p, (mx, p[2]), (mx, q[2]), q; gap = 5)
             end
             haskey(labels, from => to) &&
                 Mke.text!(
@@ -436,7 +457,7 @@ begin
                     q[2] + 0.12;
                     text = labels[from => to],
                     align = (:center, :bottom),
-                    fontsize = 15,
+                    fontsize = 24,
                     color = COLORS.muted,
                 )
         end
@@ -455,9 +476,9 @@ begin
     end
 
     """
-    A CT gantry seen along z, centred at the origin: the source(s) at radius `sid` (one per entry
+    A CT gantry seen along z, centered at the origin: the source(s) at radius `sid` (one per entry
     of `angles`, degrees), the fan, the detector arc at `sdd` from each source, and a round object
-    of radius `r_object`. Draws on `ax` in the colours of `dark` (the locator band) or paper.
+    of radius `r_object`. Draws on `ax` in the colors of `dark` (the locator band) or paper.
     """
     function gantry!(
         ax;
@@ -502,7 +523,7 @@ begin
                 s * 1.18;
                 text = labels[mod1(k, end)],
                 align = (:center, :center),
-                fontsize = 17,
+                fontsize = 27,
                 font = :bold,
                 color = ink,
             )
@@ -537,7 +558,7 @@ begin
             Mke.Label(
                 fig[2, i],
                 titles[i];
-                fontsize = 25,
+                fontsize = 40,
                 font = :bold,
                 color = COLORS.night_ink,
                 tellwidth = false,
@@ -545,7 +566,7 @@ begin
             Mke.Label(
                 fig[3, i],
                 subtitles[i];
-                fontsize = 17,
+                fontsize = 27,
                 color = COLORS.night_muted,
                 tellwidth = false,
             )
@@ -558,9 +579,9 @@ end;
 
 # ╔═╡ 0f569ee4-d4d2-4c27-9f52-aa48118ad858
 """
-A simplified axial chest, centred at `c`, `s` units per cm (about 34 × 23 cm across): the body,
+A simplified axial chest, centered at `c`, `s` units per cm (about 34 × 23 cm across): the body,
 the two lungs, the heart (to the patient's left, the viewer's right), the sternum and the spine.
-`dark` draws it in the locator band's colours.
+`dark` draws it in the locator band's colors.
 """
 function chest_sketch!(ax; c = (0.0, 0.0), s = 1.0, dark = false)
     p(x, y) = Mke.Point2f(c[1] + s * x, c[2] + s * y)
@@ -596,7 +617,7 @@ function chest_sketch!(ax; c = (0.0, 0.0), s = 1.0, dark = false)
 end
 
 # ╔═╡ 809f415d-0a41-4856-ab1f-309db255eac7
-"""A regular grid of `n = (nx, ny)` cells of `pitch`, centred at `c`, drawn in `color`."""
+"""A regular grid of `n = (nx, ny)` cells of `pitch`, centered at `c`, drawn in `color`."""
 function grid!(ax, c, n, pitch; color = COLORS.violet, linewidth = 1.2)
     x0 = c[1] - n[1] * pitch / 2
     y0 = c[2] - n[2] * pitch / 2
@@ -843,7 +864,7 @@ end
 materials_full = HAS_XCAT ? load_xcat_materials(xcat.sheet) : nothing;
 
 # ╔═╡ 05000004-0000-4000-8000-000000000012
-# one colour per label ID in every map
+# one color per label ID in every map
 const LABEL_RANGE = (0, materials_full === nothing ? 1 : maximum(keys(materials_full)));
 
 # ╔═╡ 05000004-0000-4000-8000-000000000011
@@ -959,7 +980,7 @@ else
         vmm = round(VOXEL_SIZE_CM[1] * 10; digits = 2)
         fig = Mke.Figure(size = (1500, 1240))
 
-        # the physical picture: the box in the chest, then the box alone at the isocentre
+        # the physical picture: the box in the chest, then the box alone at the isocenter
         ax = canvas(fig[1, 1], (-18.5, 18.5, -12.5, 12.5))
         ax.title = "Cut a Box Around the Heart"
         chest_sketch!(ax)
@@ -972,7 +993,7 @@ else
             linestyle = :dash,
         )
         ax = canvas(fig[1, 2], (-7.2, 7.2, -7.2, 7.2))
-        ax.title = "Only the Box Is Scanned, Centred"
+        ax.title = "Only the Box Is Scanned"
         gantry!(ax; labels = ("X-Ray Tube",), object = false, dark = false)
         Mke.poly!(
             ax,
@@ -992,9 +1013,9 @@ else
             ax,
             0.0,
             -1.4;
-            text = "Isocentre",
+            text = "Isocenter",
             align = (:center, :top),
-            fontsize = 16,
+            fontsize = 26,
             color = COLORS.ink,
         )
 
@@ -1040,8 +1061,8 @@ else
         Mke.hidedecorations!(ax)
         Mke.Label(
             fig[3, 1:2],
-            "Label Maps (Colour = Label ID) · Anterior at the Top, the Patient's Left on the Right";
-            fontsize = 17,
+            "Label Maps (Color = Label ID) · Anterior at the Top, the Patient's Left on the Right";
+            fontsize = 27,
             color = COLORS.muted,
             tellwidth = false,
         )
@@ -1057,12 +1078,12 @@ end
 
 # ╔═╡ a9ef1c11-fd34-49f5-8468-b7c28abacc2d
 md"""
-## 3. Two Grids, Two Affines
+## 3. Two Grids, Two Affines (`phantom_to_world_affine`, `recon_to_world_affine`)
 
 ### The Phantom and Its Affine
 
-Without an `origin`, `Phantom` centres the block on the isocentre
-(`origin = -extent/2 + voxel/2`), exactly where the centred reconstruction grid will look. Two
+Without an `origin`, `Phantom` centers the block on the isocenter
+(`origin = -extent/2 + voxel/2`), exactly where the centered reconstruction grid will look. Two
 phantoms are built from the same crop: `phantom_cpu` keeps the XCAT labels, for the resampling,
 and the simulation phantom is `compact_materials(phantom_cpu)` on the device, the same
 attenuation with the labels renumbered densely (the sheet's IDs are sparse).
@@ -1098,7 +1119,7 @@ if phantom_cpu === nothing
 else
     let A = BS.phantom_to_world_affine(phantom_cpu)
         rows = ["| " * join(round.(A[i, :]; digits = 4), " | ") * " |" for i in 1:4]
-        centre = phantom_cpu.origin .+
+        center = phantom_cpu.origin .+
             phantom_cpu.extent ./ 2 .-
             phantom_cpu.voxel_size ./ 2
         Markdown.parse(
@@ -1111,7 +1132,7 @@ else
 
         Voxel $(round.(phantom_cpu.voxel_size .* 10; digits = 2)) mm, extent
         $(round.(phantom_cpu.extent; digits = 3)) cm, origin $(round.(phantom_cpu.origin; digits = 3)) cm;
-        the centre of the block is $(round.(centre; digits = 6)) cm, the isocentre.
+        the center of the block is $(round.(center; digits = 6)) cm, the isocenter.
         """,
         )
     end
@@ -1175,7 +1196,7 @@ sim_opts = BS.SimOptions(seed = 1234, projector = :dd_fast, view_samples = 5);
 # ╔═╡ 0500000b-0000-4000-8000-000000000001
 md"""
 The reconstruction grid is a **14 cm × 14 cm** field on 384 × 384 pixels (0.365 mm), eight 0.625
-mm slices over the 5 mm beam. It is centred on the isocentre, where the block sits, and it is
+mm slices over the 5 mm beam. It is centered on the isocenter, where the block sits, and it is
 deliberately smaller than the block in x: a reconstruction grid need not contain the object.
 """
 
@@ -1192,7 +1213,7 @@ md"""
 
 The reconstruction grid can be inspected before anything is simulated: `CTGeometry` is built from
 the scanner, the protocol and the grid, as the workspace builds it. Its affine has the phantom's
-form, with the pixel size `fov / matrix_size` and the centred origin `-fov/2 + pixel/2`.
+form, with the pixel size `fov / matrix_size` and the centered origin `-fov/2 + pixel/2`.
 """
 
 # ╔═╡ 0500000b-0000-4000-8000-000000000030
@@ -1219,7 +1240,7 @@ let A = BS.recon_to_world_affine(geom_inspect, recon_opts.matrix_size)
 
     Matrix $(join(n, " × ")), pixel $(join(round.(fov ./ n .* 10; digits = 3), " × ")) mm, field
     $(join(round.(fov; digits = 3), " × ")) cm, origin
-    $(join(round.(-1 .* fov ./ 2 .+ fov ./ n ./ 2; digits = 4), ", ")) cm: centred on the isocentre.
+    $(join(round.(-1 .* fov ./ 2 .+ fov ./ n ./ 2; digits = 4), ", ")) cm: centered on the isocenter.
     """,
     )
 end
@@ -1263,7 +1284,7 @@ else
         ax = Mke.Axis(
             fig[1, 1];
             title = "The Whole Field, to Scale",
-            subtitle = "Phantom Block and Reconstruction Field, World cm",
+            subtitle = "Phantom Block and Reconstruction Field",
             xlabel = "x (cm)",
             ylabel = "y (cm)",
             aspect = Mke.DataAspect(),
@@ -1309,7 +1330,7 @@ else
             min(op[2], or[2]) - 1.25;
             text = "● Phantom Voxel (0, 0)",
             align = (:left, :top),
-            fontsize = 16,
+            fontsize = 26,
             color = COLORS.violet,
         )
         Mke.text!(
@@ -1318,16 +1339,16 @@ else
             min(op[2], or[2]) - 0.3;
             text = "● Recon Pixel (0, 0)",
             align = (:left, :top),
-            fontsize = 16,
+            fontsize = 26,
             color = COLORS.cyan,
         )
         Mke.text!(
             ax,
             lo[1] + 0.3,
             lo[2] + ext[2] - 0.3;
-            text = "Phantom Block, $(round(ext[1]; digits = 1)) × $(round(ext[2]; digits = 1)) cm",
+            text = "Phantom Block\n$(round(ext[1]; digits = 1)) × $(round(ext[2]; digits = 1)) cm",
             align = (:left, :top),
-            fontsize = 16,
+            fontsize = 26,
             color = COLORS.violet,
         )
         Mke.text!(
@@ -1336,26 +1357,26 @@ else
             fov[2] / 2 + 0.25;
             text = "Recon Field, $(round(fov[1]; digits = 1)) cm",
             align = (:right, :bottom),
-            fontsize = 16,
+            fontsize = 26,
             color = COLORS.cyan,
         )
         Mke.text!(
             ax,
             0.3,
             0.3;
-            text = "Isocentre",
+            text = "Isocenter",
             align = (:left, :bottom),
-            fontsize = 16,
+            fontsize = 26,
             color = COLORS.ink,
         )
         half = max(ext[1], ext[2], fov[1]) / 2 + 2.6
         Mke.limits!(ax, -half, half, -half, half)
 
-        # near the isocentre, to scale (mm): the two grids do not line up
+        # near the isocenter, to scale (mm): the two grids do not line up
         ax = Mke.Axis(
             fig[1, 2];
-            title = "Near the Isocentre, to Scale",
-            subtitle = "Voxel Edges (Lines) and Centres (Dots)",
+            title = "Near the Isocenter, to Scale",
+            subtitle = "Voxel Edges (Lines) and Centers (Dots)",
             xlabel = "x (mm)",
             ylabel = "y (mm)",
             aspect = Mke.DataAspect(),
@@ -1366,7 +1387,7 @@ else
             for i in 0:m
             if abs(10 * (o - v / 2 + v * i)) <= w
         ]
-        centres(o, v, m) = [
+        centers(o, v, m) = [
             10 * (o + v * i)
             for i in 0:(m - 1)
             if abs(10 * (o + v * i)) <= w
@@ -1381,7 +1402,7 @@ else
                 ax,
                 [
                     Mke.Point2f(x, y)
-                    for x in centres(o[1], v[1], m[1]), y in centres(o[2], v[2], m[2])
+                    for x in centers(o[1], v[1], m[1]), y in centers(o[2], v[2], m[2])
                 ][:];
                 color,
                 markersize = 11,
@@ -1405,7 +1426,7 @@ else
             [
                 "Phantom Voxels ($(round(10 * vp[1]; digits = 3)) mm)",
                 "Recon Pixels ($(round(10 * vr[1]; digits = 3)) mm)",
-                "Isocentre",
+                "Isocenter",
             ];
             orientation = :horizontal,
             tellheight = true,
@@ -1471,7 +1492,7 @@ $(round(bhc.reference_energy_keV; digits = 1)) keV
 
 # ╔═╡ 0500000e-0000-4000-8000-000000000001
 md"""
-## 5. Labels on the Reconstruction
+## 5. Labels on the Reconstruction (`resample_to_recon`)
 
 `resample_to_recon` takes each reconstruction pixel's world coordinate from `A_recon`, maps it to
 a continuous phantom index through `inv(A_phantom)`, and samples the phantom there:
@@ -1490,24 +1511,24 @@ let
     Mke.set_theme!(THEME)
     fig = Mke.Figure(size = (1500, 560))
     titles = [
-        "One Recon Pixel Over the Phantom",
+        "One Recon Pixel",
         "Nearest: Copy One Label",
         "Linear on a 0/1 Mask: A Fraction",
     ]
     subtitles = [
-        "Phantom Voxels Inside the Heart Shaded",
+        "Over the Phantom, Heart Shaded",
         "The Closest Phantom Voxel Wins",
         "Bilinear Weights Here, Trilinear in 3-D",
     ]
     in_heart(x, y) = x + 0.8 * y < 3.6 # a boundary through the patch
-    p = Mke.Point2f(1.82, 2.3)         # the recon pixel's centre, in phantom voxel units
+    p = Mke.Point2f(1.82, 2.3)         # the recon pixel's center, in phantom voxel units
     for k in 1:3
         ax = canvas(fig[1, k], (-0.3, 4.3, -0.3, 4.3))
-        Mke.Label(fig[2, k], titles[k]; fontsize = 20, font = :bold, tellwidth = false)
+        Mke.Label(fig[2, k], titles[k]; fontsize = 32, font = :bold, tellwidth = false)
         Mke.Label(
             fig[3, k],
             subtitles[k];
-            fontsize = 16,
+            fontsize = 26,
             color = COLORS.muted,
             tellwidth = false,
         )
@@ -1545,11 +1566,12 @@ let
             arrow!(ax, p, (1.56, 2.46); color = COLORS.violet, head = 14)
             Mke.text!(
                 ax,
-                1.5,
-                3.1;
+                2.0,
+                4.05;
                 text = "Label: Heart",
                 align = (:center, :bottom),
-                fontsize = 16,
+                fontsize = 27,
+                font = :bold,
                 color = COLORS.ink,
             )
         else
@@ -1568,7 +1590,7 @@ let
                     cx + (cx < p[1] ? -0.1 : 0.1),
                     cy + (cy < p[2] ? -0.12 : 0.12);
                     text = string(round(wgt; digits = 2)),
-                    fontsize = 16,
+                    fontsize = 26,
                     font = :bold,
                     color = COLORS.ink,
                     align = (cx < p[1] ? :right : :left, cy < p[2] ? :top : :bottom),
@@ -1580,7 +1602,7 @@ let
                 4.05;
                 text = "Fraction = $(round(fraction; digits = 2))",
                 align = (:center, :bottom),
-                fontsize = 17,
+                fontsize = 27,
                 font = :bold,
                 color = COLORS.ink,
             )
@@ -1661,7 +1683,7 @@ else
         ax = Mke.Axis(
             fig[1, 2];
             title = "HU Reconstruction",
-            subtitle = "Slice $(z) of $(size(recon_HU, 3)) · $(recon_opts.fov_cm) cm Field, Centred",
+            subtitle = "Slice $(z) of $(size(recon_HU, 3)) · $(recon_opts.fov_cm) cm Field, Centered",
             square...,
         )
         hm = Mke.heatmap!(ax, hu; hu_kw...)
@@ -1829,8 +1851,8 @@ else
         |---|---|---|---|
         $(join(rows, "\n"))
 
-        The centre of the reconstruction grid maps to phantom index $(round.((vc[1], vc[2], vc[3]); digits = 2)),
-        the centre of the cropped block ($(round.(pc; digits = 2))).
+        The center of the reconstruction grid maps to phantom index $(round.((vc[1], vc[2], vc[3]); digits = 2)),
+        the center of the cropped block ($(round.(pc; digits = 2))).
         """,
         )
     end
@@ -1894,10 +1916,10 @@ md"""
 ### The Helical Acquisition
 
 `pitch` and `n_rotations` make the protocol helical: 10 mm of collimation at pitch 1.0 over 8
-rotations is 8 cm of table travel, centred on the isocentre. The geometry becomes a z-ramped
+rotations is 8 cm of table travel, centered on the isocenter. The geometry becomes a z-ramped
 trajectory that `:dd_fast` projects unchanged (each sub-view of the view integration advanced
 along z by its share of the table feed), and `reconstruct!` recognises the helical geometry and
-runs rebinned weighted FBP. The reconstruction grid is still a centred stack of axial slices, so
+runs rebinned weighted FBP. The reconstruction grid is still a centered stack of axial slices, so
 the affines apply as before.
 """
 
@@ -1976,7 +1998,7 @@ else
         $(join(rows, "\n"))
 
         $(recon_opts_helical.matrix_size[3]) slices over $(recon_opts_helical.z_cm) cm, against Scan A's
-        $(recon_opts.matrix_size[3]) over $(recon_opts.z_cm) cm; the same centred origin rule.
+        $(recon_opts.matrix_size[3]) over $(recon_opts.z_cm) cm; the same centered origin rule.
         """,
         )
     end
@@ -2011,7 +2033,7 @@ resampled with `:nearest`, which snaps every pixel to the single closest phantom
 boundaries stair-step onto the grid. Right: the cardiac coverage from `:linear` on the 0/1 mask, a
 fully 3-D partial-volume fraction that also catches pixels straddling a surface in z.
 
-Trilinear sampling at the voxel centre equals the true covered fraction when the two grids are of
+Trilinear sampling at the voxel center equals the true covered fraction when the two grids are of
 similar resolution, as here (0.4 mm phantom, 0.365 × 0.625 mm reconstruction); for a phantom
 much finer than the reconstruction, a volume fraction needs box averaging instead.
 """
@@ -2055,8 +2077,8 @@ else
         z_crop = size(phantom_cropped_tall, 3) * VOXEL_SIZE_CM[3]
         p = protocol_helical
         travel = p.n_rotations * p.pitch * p.collimation_mm / 10
-        half = z_crop / 2 + 0.4
-        ax = canvas(fig[1, 1:4], (-half, half, -2.15, 1.95))
+        half = z_crop / 2 + 0.8
+        ax = canvas(fig[1, 1:4], (-half, half, -2.5, 1.7))
         Mke.poly!(
             ax,
             rounded_rect((0.0, 0.0), z_crop, 1.6, 0.1);
@@ -2087,7 +2109,7 @@ else
             -1.08;
             text = "Slice $(z) of $(nz)",
             align = (:center, :top),
-            fontsize = 18,
+            fontsize = 29,
             font = :bold,
             color = COLORS.violet,
         )
@@ -2097,16 +2119,16 @@ else
             0.62;
             text = "Taller Crop: $(round(z_crop; digits = 1)) cm",
             align = (:left, :top),
-            fontsize = 17,
+            fontsize = 27,
             color = COLORS.ink,
         )
         Mke.text!(
             ax,
-            -travel / 2,
+            -z_crop / 2,
             0.92;
             text = "Tube Path: $(round(Int, p.n_rotations)) Rotations at Pitch $(p.pitch), $(round(travel; digits = 1)) cm",
             align = (:left, :bottom),
-            fontsize = 17,
+            fontsize = 27,
             color = COLORS.beam,
             font = :bold,
         )
@@ -2116,32 +2138,32 @@ else
             0.92;
             text = "Reconstructed: $(z_slab) cm, $(nz) Slices",
             align = (:left, :bottom),
-            fontsize = 17,
+            fontsize = 27,
             color = COLORS.cyan,
             font = :bold,
         )
         # a ruler in cm along z
         ticks = collect(-2 * floor(z_crop / 4):2:(2 * floor(z_crop / 4)))
-        Mke.lines!(ax, [ticks[1], ticks[end]], [-1.55, -1.55]; color = COLORS.muted)
+        Mke.lines!(ax, [ticks[1], ticks[end]], [-1.85, -1.85]; color = COLORS.muted)
         for t in ticks
-            Mke.lines!(ax, [t, t], [-1.55, -1.45]; color = COLORS.muted)
+            Mke.lines!(ax, [t, t], [-1.85, -1.75]; color = COLORS.muted)
             Mke.text!(
                 ax,
                 t,
-                -1.62;
+                -1.92;
                 text = "$(round(Int, t))",
                 align = (:center, :top),
-                fontsize = 15,
+                fontsize = 24,
                 color = COLORS.muted,
             )
         end
         Mke.text!(
             ax,
             ticks[end] + 0.3,
-            -1.55;
+            -1.85;
             text = "z (cm)",
             align = (:left, :center),
-            fontsize = 16,
+            fontsize = 26,
             color = COLORS.muted,
         )
 
@@ -2217,7 +2239,7 @@ reconstruction's point-spread function, not the mapping.
 affine_audit = sim === nothing ?
     nothing :
     let
-        # the affine's world coordinate vs the back-projector's voxel-centre rule, and A⁻¹·A·v − v
+        # the affine's world coordinate vs the back-projector's voxel-center rule, and A⁻¹·A·v − v
         function audit(name, geom, ms)
             A = BS.recon_to_world_affine(geom, ms)
             Ainv = inv(A)
@@ -2397,8 +2419,8 @@ else
         ## Summary
 
         - **Crop the phantom, not the reconstruction.** The cardiac block is $(crop_pct) % of the
-          $(join(size(phantom_full_uhr), " × ")) phantom; only it was ray-traced, centred on the
-          isocentre where the reconstruction grid always sits.
+          $(join(size(phantom_full_uhr), " × ")) phantom; only it was ray-traced, centered on the
+          isocenter where the reconstruction grid always sits.
         - **Two affines and one resampler.** `phantom_to_world_affine` and `recon_to_world_affine` map
           each grid to world centimetres; `resample_to_recon` composes them (`:nearest` for labels,
           `:linear` for fields and coverage fractions), and `inv(A_phantom) * A_recon` hands the map
@@ -2519,7 +2541,7 @@ end
 # ╠═05000012-0000-4000-8000-000000000030
 # ╠═05000016-0000-4000-8000-000000000010
 # ╟─05000015-0000-4000-8000-000000000001
-# ╠═05000015-0000-4000-8000-000000000010
+# ╟─05000015-0000-4000-8000-000000000010
 # ╟─05000016-0000-4000-8000-000000000020
 # ╟─05000017-0000-4000-8000-000000000001
 # ╠═31a6b64b-6059-4946-810b-1ec91e518c35

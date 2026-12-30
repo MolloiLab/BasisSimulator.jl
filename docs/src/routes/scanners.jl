@@ -48,12 +48,8 @@ let BASE = get(ENV, "BASISSIM_BASE", "")
             return P(:class => prose, xs..., ".")
         end
 
-        # A scanner's keywords, read from the scanner itself (the one source of truth)
+        # A scanner's values, read from the scanner itself (the one source of truth)
         shown(x) = repr(x; context = :compact => true)
-        param_table(s) = table(
-            ["Keyword", "Value"],
-            [[c(String(f)), c(shown(getproperty(s, f)))] for f in propertynames(s)],
-        )
         # The keywords in which the variant `v` differs from the constant `s`
         diff_table(s, v, name_s, name_v) = table(
             ["Keyword", name_s, name_v],
@@ -63,20 +59,22 @@ let BASE = get(ENV, "BASISSIM_BASE", "")
                 if getproperty(s, f) != getproperty(v, f)
             ],
         )
-        # A constructor's defaults, read from a scanner built from them; each row names its keywords
-        default_value(s, f) = f === :energy_thresholds ?
-            "required" :
-            shown(getproperty(s, f))
-        default_table(s, rows) = table(
-            ["Keyword", "Default", "Meaning"],
-            [
+        # Every keyword with its meaning and unit; related ones share a row, one line each
+        stacked(xs) = Div(:class => "bs-stack", [c(x) for x in xs]...)
+        keyword_table(
+            s,
+            rows;
+            value = "Value",
+            read = (f -> shown(getproperty(s, f))),
+        ) = Div(
+            :class => "bs-keywords",
+            table(
+                ["Keyword", value, "Meaning"],
                 [
-                    c(join(String.(fs), " / ")),
-                    c(join([default_value(s, f) for f in fs], " / ")),
-                    meaning,
-                ]
-                for (fs, meaning) in rows
-            ],
+                    [stacked(String.(fs)), stacked(read.(fs)), meaning]
+                    for (fs, meaning) in rows
+                ],
+            ),
         )
 
         eict_defaults = BS.EICTScanner()
@@ -84,7 +82,7 @@ let BASE = get(ENV, "BASISSIM_BASE", "")
         geometry_rows = [
             ((:source_to_isocenter, :source_to_detector), "distances, mm"),
             ((:detector_rows, :detector_cols), "the physical detector array"),
-            ((:detector_row_size, :detector_col_size), "element size at the isocentre, mm"),
+            ((:detector_row_size, :detector_col_size), "element size at the isocenter, mm"),
             (
                 (:detector_row_offset, :detector_col_offset),
                 "offsets, rows and columns (0.25: quarter-detector)",
@@ -125,7 +123,7 @@ let BASE = get(ENV, "BASISSIM_BASE", "")
             ),
             (
                 (:use_optical_crosstalk, :use_lag),
-                "light spread to the neighbouring dexels; the scintillator's afterglow from view to view",
+                "light spread to the neighboring dexels; the scintillator's afterglow from view to view",
             ),
             (
                 (:gain_spread, :offset_spread_keV, :defect_seed),
@@ -161,12 +159,23 @@ let BASE = get(ENV, "BASISSIM_BASE", "")
                 error("scanners.jl: the defaults tables miss $(missing_keywords)")
         end
 
+        param_table(s) = keyword_table(
+            s,
+            [geometry_rows; s isa BS.EICTScanner ? eict_rows : pcct_rows],
+        )
+        default_table(s, rows) = keyword_table(
+            s,
+            rows;
+            value = "Default",
+            read = f -> f === :energy_thresholds ? "required" : shown(getproperty(s, f)),
+        )
+
         sections = [
             ("overview", "What a Scanner Is"),
-            ("ge-revolution-apex-elite", "1 · GE Revolution Apex Elite"),
-            ("siemens-naeotom-alpha", "2 · Siemens NAEOTOM Alpha"),
-            ("somatom-force", "3 · Siemens SOMATOM Force"),
-            ("somatom-definition-flash", "4 · Siemens SOMATOM Definition Flash"),
+            ("ge-revolution-apex-elite", "1. GE Revolution Apex Elite"),
+            ("siemens-naeotom-alpha", "2. Siemens NAEOTOM Alpha"),
+            ("somatom-force", "3. Siemens SOMATOM Force"),
+            ("somatom-definition-flash", "4. Siemens SOMATOM Definition Flash"),
             ("dual-source", "Dual-Source Scans"),
             ("varying", "Varying a Scanner"),
             ("defaults", "Constructor Defaults"),
@@ -214,7 +223,7 @@ scanner_narrow = BS.EICTScanner(BS.SOMATOM_FORCE; detector_rows = 48) # a varian
                         H2(
                             :id => "ge-revolution-apex-elite",
                             :class => h2_cls,
-                            "1 · GE Revolution Apex Elite",
+                            "1. GE Revolution Apex Elite",
                         ),
                         p(
                             """
@@ -245,7 +254,7 @@ scanner = BS.EICTScanner(BS.REVOLUTION_APEX; electronic_noise = 0.0)""",
                         H2(
                             :id => "siemens-naeotom-alpha",
                             :class => h2_cls,
-                            "2 · Siemens NAEOTOM Alpha",
+                            "2. Siemens NAEOTOM Alpha",
                         ),
                         p(
                             """
@@ -287,7 +296,7 @@ scanner = BS.EICTScanner(BS.REVOLUTION_APEX; electronic_noise = 0.0)""",
                         H2(
                             :id => "somatom-force",
                             :class => h2_cls,
-                            "3 · Siemens SOMATOM Force",
+                            "3. Siemens SOMATOM Force",
                         ),
                         p(
                             """
@@ -320,7 +329,7 @@ scanner = BS.EICTScanner(BS.REVOLUTION_APEX; electronic_noise = 0.0)""",
                         H2(
                             :id => "somatom-definition-flash",
                             :class => h2_cls,
-                            "4 · Siemens SOMATOM Definition Flash",
+                            "4. Siemens SOMATOM Definition Flash",
                         ),
                         p(
                             """
@@ -328,7 +337,7 @@ scanner = BS.EICTScanner(BS.REVOLUTION_APEX; electronic_noise = 0.0)""",
                   Geant4 table (`:ufc_flash`, BasisMonteCarlo notebook 05; within 0.5 % of the Force's). Rows and \
                   channels: FDA K133589, Siemens datasheet (2010); distances: the DICOM-CT-PD geometry of the AAPM \
                   low-dose CT projection data; anode, filtration and bore: the datasheet. Assumptions: the bowtie, \
-                  the filter as pure aluminium, the 1.4 mm crystal and fill factor, 1500 e⁻ of electronic noise (the \
+                  the filter as pure aluminum, the 1.4 mm crystal and fill factor, 1500 e⁻ of electronic noise (the \
                   Stellar detector) and no tube-B z offset.""",
                         ),
                         julia(raw"""scanner = BS.SOMATOM_DEFINITION_FLASH"""),

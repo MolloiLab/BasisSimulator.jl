@@ -80,14 +80,14 @@ wall-clock times are compared at the end.
 # ╔═╡ 882ffd5c-5b65-4173-94e5-530119393fae
 let
     Mke.set_theme!(THEME)
-    fig = Mke.Figure(size = (1500, 470))
+    fig = Mke.Figure(size = (1500, 369))
     nodes = Dict(
-        :phantom => (0.0, 2.0, "Gammex 472", "128² × 8, 2.7 mm Voxels"),
-        :setup => (4.6, 2.0, "Shared Scan", "Apex Elite · 120 kVp · 500 Views"),
-        :catsim => (9.6, 3.6, "CatSim (Python + C)", "Project → BHC → FDK", COLORS.beam),
-        :cpu => (9.6, 2.0, "BasisSim, CPU", "simulate! → BHC → reconstruct!"),
-        :gpu => (9.6, 0.4, "BasisSim, GPU", "Same Code, Device Mask", COLORS.cyan),
-        :compare => (14.6, 2.0, "Compare", "Images · Rod HU · Runtime", COLORS.green),
+        :phantom => (0.0, -1.7, "Gammex 472", "128² × 8, 2.7 mm Voxels"),
+        :setup => (5.3, -1.7, "Shared Scan", "120 kVp, 500 Views"),
+        :catsim => (10.6, 0.0, "CatSim", "Python + C, BHC → FDK", COLORS.beam),
+        :cpu => (10.6, -1.7, "BasisSim, CPU", "simulate! → BHC → FDK"),
+        :gpu => (10.6, -3.4, "BasisSim, GPU", "Same Code, Device Mask", COLORS.cyan),
+        :compare => (15.9, -1.7, "Compare", "Images, HU, Runtime", COLORS.green),
     )
     edges = [
         :phantom => :setup,
@@ -102,9 +102,9 @@ let
         fig[1, 1],
         nodes,
         edges;
-        limits = (-2.3, 16.9, -0.5, 4.5),
-        w = 4.2,
-        h = 1.25,
+        limits = (-2.35, 18.25, -4.12, 0.72),
+        w = 4.4,
+        h = 1.15,
     )
     fig
 end
@@ -308,13 +308,13 @@ gecatsim_fdk_patched = !HAS_GECATSIM ?
 md"""
 ### Figure Style
 
-BasisSimulator's colours and type, and the drawing helpers every figure uses (the same cells in
+BasisSimulator's colors and type, and the drawing helpers every figure uses (the same cells in
 every example notebook), then this notebook's own: the Gammex 472 rods and a sketch of the
 phantom.
 """
 
 # ╔═╡ 15786719-1413-4d88-82d0-35d24f115310
-# BasisSimulator's colours: the docs site's warm paper and ink, its violet and cyan accents
+# BasisSimulator's colors: the docs site's warm paper and ink, its violet and cyan accents
 COLORS = (
     paper = Mke.RGBf(0.973, 0.969, 0.957), # #f8f7f4, every figure's background
     card = Mke.RGBf(0.941, 0.925, 0.894),  # #f0ece4, boxes in diagrams
@@ -339,7 +339,7 @@ COLORS = (
 # ╔═╡ 02e8b3a2-43a7-48c1-bce9-97d39c28493d
 # Large, uncluttered type on warm paper for every figure
 THEME = Mke.Theme(
-    fontsize = 18,
+    fontsize = 29,
     backgroundcolor = COLORS.paper,
     textcolor = COLORS.ink,
     figure_padding = (12, 24, 12, 12),
@@ -354,15 +354,15 @@ THEME = Mke.Theme(
     ],),
     Axis = (
         backgroundcolor = COLORS.paper,
-        titlesize = 22,
+        titlesize = 35,
         titlealign = :left,
         titlegap = 12,
-        subtitlesize = 17,
+        subtitlesize = 27,
         subtitlecolor = COLORS.muted,
-        xlabelsize = 19,
-        ylabelsize = 19,
-        xticklabelsize = 16,
-        yticklabelsize = 16,
+        xlabelsize = 30,
+        ylabelsize = 30,
+        xticklabelsize = 26,
+        yticklabelsize = 26,
         xgridcolor = (COLORS.ink, 0.07),
         ygridcolor = (COLORS.ink, 0.07),
         leftspinecolor = COLORS.rule,
@@ -375,13 +375,13 @@ THEME = Mke.Theme(
         ylabelpadding = 12,
     ),
     Legend = (
-        labelsize = 17,
+        labelsize = 27,
         framevisible = false,
         backgroundcolor = COLORS.paper,
         patchsize = (30, 14),
         rowgap = 8,
     ),
-    Colorbar = (labelsize = 18, ticklabelsize = 15),
+    Colorbar = (labelsize = 29, ticklabelsize = 24),
     Lines = (linewidth = 2.5,),
 );
 
@@ -396,7 +396,7 @@ begin
         return ax
     end
 
-    """The corners of a rectangle centred at `c`, `w` × `h`, its corners rounded by `r`."""
+    """The corners of a rectangle centered at `c`, `w` × `h`, its corners rounded by `r`."""
     function rounded_rect(c, w, h, r)
         x0, y0, x1, y1 = c[1] - w / 2, c[2] - h / 2, c[1] + w / 2, c[2] + h / 2
         r = min(r, w / 2, h / 2)
@@ -412,34 +412,49 @@ begin
         )
     end
 
-    """A straight arrow from `a` to `b`; `head` is the arrowhead's size in pixels."""
+    """An arrow through `points` (two or more): its tip is on the last one, or `gap` pixels before it."""
     function arrow!(
         ax,
-        a,
-        b;
-        color = COLORS.muted,
-        linewidth = 2.5,
-        head = 15,
+        points...;
+        color = COLORS.ink,
+        linewidth = 3,
+        head = 20,
         linestyle = :solid,
+        gap = 0,
     )
-        a, b = Mke.Point2f(a), Mke.Point2f(b)
-        Mke.lines!(ax, [a, b]; color, linewidth, linestyle)
-        t = b - a
-        Mke.scatter!(
+        scene = ax.scene
+        # in pixels, so that the head keeps its shape and the line ends where the head begins
+        shape = Mke.lift(scene.camera.projectionview, scene.viewport) do _, _
+            path = [
+                Mke.Point2f(Mke.Makie.project(scene, Mke.Point2f(p))[1:2])
+                for p in points
+            ]
+            way = path[end] - path[end - 1]
+            along = way / max(hypot(way...), 1.0f-6)
+            across = Mke.Point2f(-along[2], along[1])
+            tip = path[end] - gap * along
+            base = tip - head * along
+            (
+                line = [path[1:(end - 1)]; [base + along]],
+                head = [tip, base + 0.42f0 * head * across, base - 0.42f0 * head * across],
+            )
+        end
+        Mke.lines!(
             ax,
-            [b];
-            marker = :utriangle,
-            markersize = head,
-            rotation = atan(t[2], t[1]) - π / 2,
+            Mke.lift(s -> s.line, shape);
+            space = :pixel,
             color,
-            markerspace = :pixel,
+            linewidth,
+            linestyle,
+            joinstyle = :round,
         )
+        Mke.poly!(ax, Mke.lift(s -> s.head, shape); space = :pixel, color, strokewidth = 0)
         return nothing
     end
 
     """
-    A box in a flow chart: centred at `c`, `w` × `h`, a bold `title` and an optional smaller
-    `subtitle`. `accent` colours its outline (and a strip down its left edge).
+    A box in a flow chart: centered at `c`, `w` × `h`, a bold `title` and an optional smaller
+    `subtitle`. `accent` colors its outline.
     """
     function node!(
         ax,
@@ -452,8 +467,8 @@ begin
         fill = COLORS.card,
         textcolor = COLORS.ink,
         subcolor = COLORS.muted,
-        titlesize = 19,
-        subtitlesize = 15,
+        titlesize = 30,
+        subtitlesize = 24,
         code = false,
     )
         Mke.poly!(
@@ -463,13 +478,11 @@ begin
             strokecolor = accent,
             strokewidth = 2,
         )
-        strip = rounded_rect((c[1] - w / 2 + 0.06, c[2]), 0.12, h - 0.1, 0.05)
-        Mke.poly!(ax, strip; color = accent)
         font = code ? "DejaVu Sans Mono Bold" : :bold
-        dy = isempty(subtitle) ? 0.0 : 0.17 * h
+        dy = isempty(subtitle) ? 0.0 : 0.19 * h
         Mke.text!(
             ax,
-            c[1] + 0.05,
+            c[1],
             c[2] + dy;
             text = title,
             align = (:center, :center),
@@ -480,8 +493,8 @@ begin
         isempty(subtitle) ||
             Mke.text!(
                 ax,
-                c[1] + 0.05,
-                c[2] - 0.22 * h;
+                c[1],
+                c[2] - 0.24 * h;
                 text = subtitle,
                 align = (:center, :center),
                 fontsize = subtitlesize,
@@ -518,17 +531,11 @@ begin
             p, q = port(from, to)
             if abs(p[1] - q[1]) < 1.0e-6 || abs(p[2] - q[2]) < 1.0e-6
                 # straight across or straight down
-                arrow!(ax, p, q)
+                arrow!(ax, p, q; gap = 5)
             else
                 # a right-angled connector: across to the gap's middle, along it, then in
                 mx = (p[1] + q[1]) / 2
-                Mke.lines!(
-                    ax,
-                    Mke.Point2f[p, (mx, p[2]), (mx, q[2])];
-                    color = COLORS.muted,
-                    linewidth = 2.5,
-                )
-                arrow!(ax, (mx, q[2]), q)
+                arrow!(ax, p, (mx, p[2]), (mx, q[2]), q; gap = 5)
             end
             haskey(labels, from => to) &&
                 Mke.text!(
@@ -537,7 +544,7 @@ begin
                     q[2] + 0.12;
                     text = labels[from => to],
                     align = (:center, :bottom),
-                    fontsize = 15,
+                    fontsize = 24,
                     color = COLORS.muted,
                 )
         end
@@ -556,9 +563,9 @@ begin
     end
 
     """
-    A CT gantry seen along z, centred at the origin: the source(s) at radius `sid` (one per entry
+    A CT gantry seen along z, centered at the origin: the source(s) at radius `sid` (one per entry
     of `angles`, degrees), the fan, the detector arc at `sdd` from each source, and a round object
-    of radius `r_object`. Draws on `ax` in the colours of `dark` (the locator band) or paper.
+    of radius `r_object`. Draws on `ax` in the colors of `dark` (the locator band) or paper.
     """
     function gantry!(
         ax;
@@ -603,7 +610,7 @@ begin
                 s * 1.18;
                 text = labels[mod1(k, end)],
                 align = (:center, :center),
-                fontsize = 17,
+                fontsize = 27,
                 font = :bold,
                 color = ink,
             )
@@ -638,7 +645,7 @@ begin
             Mke.Label(
                 fig[2, i],
                 titles[i];
-                fontsize = 25,
+                fontsize = 40,
                 font = :bold,
                 color = COLORS.night_ink,
                 tellwidth = false,
@@ -646,7 +653,7 @@ begin
             Mke.Label(
                 fig[3, i],
                 subtitles[i];
-                fontsize = 17,
+                fontsize = 27,
                 color = COLORS.night_muted,
                 tellwidth = false,
             )
@@ -689,9 +696,9 @@ GAMMEX_RODS = vcat(
 
 # ╔═╡ bcd32d72-7c5f-437e-b982-1ef79a472a94
 """
-The Gammex 472 of `BS.create_gammex_472` in cm, centred at the origin: the 33 cm solid-water body
+The Gammex 472 of `BS.create_gammex_472` in cm, centered at the origin: the 33 cm solid-water body
 and the 14 rods of `GAMMEX_RODS`, shaded by concentration. `labels` writes each rod's
-concentration on it; `dark` draws in the locator band's colours.
+concentration on it; `dark` draws in the locator band's colors.
 """
 function gammex_sketch!(ax; dark = false, labels = false)
     edge = dark ? COLORS.night_muted : COLORS.rule
@@ -719,7 +726,7 @@ function gammex_sketch!(ax; dark = false, labels = false)
                     string(round(Int, rod.conc)) :
                     string(rod.conc),
                 align = (:center, :center),
-                fontsize = 14,
+                fontsize = 22,
                 font = :bold,
                 color = rod.level > 0.4 ? COLORS.paper : COLORS.ink,
             )
@@ -825,7 +832,7 @@ configuration:
 
 | | what the wrapper does |
 |---|---|
-| **Geometry** | BasisSimulator gives the dexel pitch at the isocentre; CatSim wants it at the detector face, so it is multiplied by `SDD/SID`. Every column is its own module with no gap (`detectorColsPerMod = 1`, `detectorColSkip = 0`); without that CatSim braids or squashes the sinogram. |
+| **Geometry** | BasisSimulator gives the dexel pitch at the isocenter; CatSim wants it at the detector face, so it is multiplied by `SDD/SID`. Every column is its own module with no gap (`detectorColsPerMod = 1`, `detectorColSkip = 0`); without that CatSim braids or squashes the sinogram. |
 | **Beam** | CatSim's 120 kVp tungsten spectrum for a 10° target (the protocol's anode angle), the scanner's flat filter plus the protocol's filters, the same `large.txt` bowtie, target angle and focal spot, and no graphite detector prefilter (BasisSimulator models none). |
 | **Views** | One angular sample per view (`physics.viewSampleCount = 1`), BasisSimulator's `view_samples = 1`. |
 | **Preprocessing** | CatSim's own water BHC, `Prep_BHC_Accurate`: a degree-5 polynomial per dexel fitted to air scans through 1–50 cm of water, mapped to the same monoenergetic water μ that `calibrate_bhc_water` uses; HU conversion uses that μ too. |
@@ -871,7 +878,7 @@ function catsim_configure_scanner!(ct, scanner, protocol)
     ct.scanner.sdd = scanner.source_to_detector
     ct.scanner.detectorColCount = scanner.detector_cols
     ct.scanner.detectorRowCount = n_rows
-    # isocentre → face
+    # isocenter → face
     ct.scanner.detectorColSize = scanner.detector_col_size * magnification
     ct.scanner.detectorRowSize = scanner.detector_row_size * magnification
     ct.scanner.detectorColOffset = scanner.detector_col_offset
@@ -1229,14 +1236,14 @@ let
     Mke.Label(
         fig[2, 1],
         "The Central Slice, From Above";
-        fontsize = 20,
+        fontsize = 32,
         font = :bold,
         tellwidth = false,
     )
     Mke.Label(
         fig[3, 1],
         "Calcium (Red, mg/mL) Inside, Iodine (Green, mg/mL) Outside";
-        fontsize = 16,
+        fontsize = 26,
         color = COLORS.muted,
         tellwidth = false,
     )
@@ -1286,20 +1293,20 @@ let
         -2.3;
         text = "Detector: $(round(Int, protocol.collimation_mm)) mm of Rows",
         align = (:center, :top),
-        fontsize = 16,
+        fontsize = 26,
         color = COLORS.ink,
     )
     Mke.Label(
         fig[2, 2],
         "Which Slice, From the Side";
-        fontsize = 20,
+        fontsize = 32,
         font = :bold,
         tellwidth = false,
     )
     Mke.Label(
         fig[3, 2],
         "Slice $(k) of $(nz) (0.5 mm Each) Across the Beam";
-        fontsize = 16,
+        fontsize = 26,
         color = COLORS.muted,
         tellwidth = false,
     )
@@ -1374,7 +1381,7 @@ let
         Mke.Label(
             fig[2, 1],
             "CatSim's Image, $(titlecase(catsim_aligned.transform))\nCorrelation With BasisSim: $(round(catsim_aligned.correlation; digits = 4))";
-            fontsize = 18,
+            fontsize = 29,
             color = COLORS.ink,
             tellwidth = false,
             tellheight = false,
@@ -1559,7 +1566,7 @@ let
             y;
             text = name,
             align = (:left, :center),
-            fontsize = 19,
+            fontsize = 30,
             font = :bold,
             color = accent,
         )
@@ -1574,7 +1581,7 @@ let
                 h = 1.15,
                 accent = file ? COLORS.rule : accent,
                 fill = file ? COLORS.paper : COLORS.card,
-                titlesize = 16,
+                titlesize = 26,
             )
             i < length(steps) && arrow!(ax, (x + 1.55, y), (x + 2.05, y); head = 11)
         end
@@ -1602,9 +1609,9 @@ let
         ax,
         13.0,
         0.9;
-        text = "Grey Boxes: Files on Disk. Coloured: Compute.",
+        text = "Gray Boxes: Files on Disk. Colored: Compute.",
         align = (:left, :center),
-        fontsize = 16,
+        fontsize = 26,
         color = COLORS.muted,
     )
     fig
@@ -1636,7 +1643,7 @@ let
         ylabel = "Wall-Clock (s)",
         xticks = (1:3, [r[1] for r in rows]),
         yscale = log10,
-        xticklabelsize = 18,
+        xticklabelsize = 29,
     )
     Mke.barplot!(
         ax,
@@ -1660,7 +1667,7 @@ let
             t * 1.18;
             text = label,
             align = (:center, :bottom),
-            fontsize = 19,
+            fontsize = 30,
             font = :bold,
         )
     end

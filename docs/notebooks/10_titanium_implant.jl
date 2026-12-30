@@ -86,15 +86,15 @@ designed for metal; the notebook measures how much artifact is left.
 # ╔═╡ 1000b39a-4f11-4af1-b5ac-b87b6d95ffc8
 let
     Mke.set_theme!(THEME)
-    fig = Mke.Figure(size = (1500, 400))
+    fig = Mke.Figure(size = (1250, 409))
     nodes = Dict(
-        :ti => (0.0, 0.8, "Titanium", "XA.Material, Ti 4.54 g/cm³", METAL),
-        :water => (0.0, -0.8, "Water", "XA.Materials.water", COLORS.blue),
-        :ph_ti => (4.0, 0.8, "Titanium Phantom", "Two Rods in 26 cm Water"),
-        :ph_ref => (4.0, -0.8, "Reference Phantom", "The Rods Made of Water"),
-        :scan => (8.0, 0.0, "scan_hu", "simulate!, Water BHC, FDK", COLORS.cyan),
-        :images => (12.0, 0.0, "Two HU Images", "Same Noise Seed", COLORS.cyan),
-        :diff => (16.0, 0.0, "Difference", "The Artifact Alone", COLORS.green),
+        :ti => (0.0, 0.0, "Titanium", "XA.Material, Ti 4.54 g/cm³", METAL),
+        :water => (0.0, -1.7, "Water", "XA.Materials.water", COLORS.blue),
+        :ph_ti => (5.3, 0.0, "Titanium Phantom", "Two Rods in 26 cm Water"),
+        :ph_ref => (5.3, -1.7, "Reference Phantom", "The Rods Made of Water"),
+        :scan => (10.6, 0.0, "scan_hu", "simulate!, Water BHC, FDK", COLORS.cyan),
+        :images => (10.6, -1.7, "Two HU Images", "Same Noise Seed", COLORS.cyan),
+        :diff => (10.6, -3.4, "Difference", "The Artifact Alone", COLORS.green),
     )
     edges = [
         :ti => :ph_ti,
@@ -104,7 +104,14 @@ let
         :scan => :images,
         :images => :diff,
     ]
-    flow_chart!(fig[1, 1], nodes, edges; limits = (-1.9, 17.9, -1.5, 1.6), w = 3.4)
+    flow_chart!(
+        fig[1, 1],
+        nodes,
+        edges;
+        limits = (-2.35, 12.95, -4.12, 0.72),
+        w = 4.4,
+        h = 1.15,
+    )
     fig
 end
 
@@ -160,11 +167,11 @@ PlutoUI.TableOfContents()
 md"""
 ## Figure Style
 
-BasisSimulator's colours and type, and the drawing helpers every notebook's figures share.
+BasisSimulator's colors and type, and the drawing helpers every notebook's figures share.
 """
 
 # ╔═╡ 2a39ebed-e4a9-43b9-bc7b-af934a4859a6
-# BasisSimulator's colours: the docs site's warm paper and ink, its violet and cyan accents
+# BasisSimulator's colors: the docs site's warm paper and ink, its violet and cyan accents
 COLORS = (
     paper = Mke.RGBf(0.973, 0.969, 0.957), # #f8f7f4, every figure's background
     card = Mke.RGBf(0.941, 0.925, 0.894),  # #f0ece4, boxes in diagrams
@@ -189,7 +196,7 @@ COLORS = (
 # ╔═╡ 008737ed-a53e-4517-a391-e00ae54bb545
 # Large, uncluttered type on warm paper for every figure
 THEME = Mke.Theme(
-    fontsize = 18,
+    fontsize = 29,
     backgroundcolor = COLORS.paper,
     textcolor = COLORS.ink,
     figure_padding = (12, 24, 12, 12),
@@ -204,15 +211,15 @@ THEME = Mke.Theme(
     ],),
     Axis = (
         backgroundcolor = COLORS.paper,
-        titlesize = 22,
+        titlesize = 35,
         titlealign = :left,
         titlegap = 12,
-        subtitlesize = 17,
+        subtitlesize = 27,
         subtitlecolor = COLORS.muted,
-        xlabelsize = 19,
-        ylabelsize = 19,
-        xticklabelsize = 16,
-        yticklabelsize = 16,
+        xlabelsize = 30,
+        ylabelsize = 30,
+        xticklabelsize = 26,
+        yticklabelsize = 26,
         xgridcolor = (COLORS.ink, 0.07),
         ygridcolor = (COLORS.ink, 0.07),
         leftspinecolor = COLORS.rule,
@@ -225,13 +232,13 @@ THEME = Mke.Theme(
         ylabelpadding = 12,
     ),
     Legend = (
-        labelsize = 17,
+        labelsize = 27,
         framevisible = false,
         backgroundcolor = COLORS.paper,
         patchsize = (30, 14),
         rowgap = 8,
     ),
-    Colorbar = (labelsize = 18, ticklabelsize = 15),
+    Colorbar = (labelsize = 29, ticklabelsize = 24),
     Lines = (linewidth = 2.5,),
 );
 
@@ -246,7 +253,7 @@ function canvas(position, limits; background = COLORS.paper)
 end;
 
 # ╔═╡ a3a1767d-a580-4031-bc66-2b81cf9034a7
-"""The corners of a rectangle centred at `c`, `w` × `h`, its corners rounded by `r`."""
+"""The corners of a rectangle centered at `c`, `w` × `h`, its corners rounded by `r`."""
 function rounded_rect(c, w, h, r)
     x0, y0, x1, y1 = c[1] - w / 2, c[2] - h / 2, c[1] + w / 2, c[2] + h / 2
     r = min(r, w / 2, h / 2)
@@ -263,35 +270,47 @@ function rounded_rect(c, w, h, r)
 end;
 
 # ╔═╡ 31541e14-f64f-44fa-959b-a1cbd5f2785a
-"""A straight arrow from `a` to `b`; `head` is the arrowhead's size in pixels."""
+"""An arrow through `points` (two or more): its tip is on the last one, or `gap` pixels before it."""
 function arrow!(
     ax,
-    a,
-    b;
-    color = COLORS.muted,
-    linewidth = 2.5,
-    head = 15,
+    points...;
+    color = COLORS.ink,
+    linewidth = 3,
+    head = 20,
     linestyle = :solid,
+    gap = 0,
 )
-    a, b = Mke.Point2f(a), Mke.Point2f(b)
-    Mke.lines!(ax, [a, b]; color, linewidth, linestyle)
-    t = b - a
-    Mke.scatter!(
+    scene = ax.scene
+    # in pixels, so that the head keeps its shape and the line ends where the head begins
+    shape = Mke.lift(scene.camera.projectionview, scene.viewport) do _, _
+        path = [Mke.Point2f(Mke.Makie.project(scene, Mke.Point2f(p))[1:2]) for p in points]
+        way = path[end] - path[end - 1]
+        along = way / max(hypot(way...), 1.0f-6)
+        across = Mke.Point2f(-along[2], along[1])
+        tip = path[end] - gap * along
+        base = tip - head * along
+        (
+            line = [path[1:(end - 1)]; [base + along]],
+            head = [tip, base + 0.42f0 * head * across, base - 0.42f0 * head * across],
+        )
+    end
+    Mke.lines!(
         ax,
-        [b];
-        marker = :utriangle,
-        markersize = head,
-        rotation = atan(t[2], t[1]) - π / 2,
+        Mke.lift(s -> s.line, shape);
+        space = :pixel,
         color,
-        markerspace = :pixel,
+        linewidth,
+        linestyle,
+        joinstyle = :round,
     )
+    Mke.poly!(ax, Mke.lift(s -> s.head, shape); space = :pixel, color, strokewidth = 0)
     return nothing
 end;
 
 # ╔═╡ 72a7326c-0f5a-4a23-a2be-8e4b47b0e3bc
 """
-A box in a flow chart: centred at `c`, `w` × `h`, a bold `title` and an optional smaller
-`subtitle`. `accent` colours its outline (and a strip down its left edge).
+A box in a flow chart: centered at `c`, `w` × `h`, a bold `title` and an optional smaller
+`subtitle`. `accent` colors its outline.
 """
 function node!(
     ax,
@@ -304,8 +323,8 @@ function node!(
     fill = COLORS.card,
     textcolor = COLORS.ink,
     subcolor = COLORS.muted,
-    titlesize = 19,
-    subtitlesize = 15,
+    titlesize = 30,
+    subtitlesize = 24,
     code = false,
 )
     Mke.poly!(
@@ -315,13 +334,11 @@ function node!(
         strokecolor = accent,
         strokewidth = 2,
     )
-    strip = rounded_rect((c[1] - w / 2 + 0.06, c[2]), 0.12, h - 0.1, 0.05)
-    Mke.poly!(ax, strip; color = accent)
     font = code ? "DejaVu Sans Mono Bold" : :bold
-    dy = isempty(subtitle) ? 0.0 : 0.17 * h
+    dy = isempty(subtitle) ? 0.0 : 0.19 * h
     Mke.text!(
         ax,
-        c[1] + 0.05,
+        c[1],
         c[2] + dy;
         text = title,
         align = (:center, :center),
@@ -332,8 +349,8 @@ function node!(
     isempty(subtitle) ||
         Mke.text!(
             ax,
-            c[1] + 0.05,
-            c[2] - 0.22 * h;
+            c[1],
+            c[2] - 0.24 * h;
             text = subtitle,
             align = (:center, :center),
             fontsize = subtitlesize,
@@ -371,17 +388,11 @@ function flow_chart!(position, nodes, edges; limits, w = 3.0, h = 1.0, labels = 
         p, q = port(from, to)
         if abs(p[1] - q[1]) < 1.0e-6 || abs(p[2] - q[2]) < 1.0e-6
             # straight across or straight down
-            arrow!(ax, p, q)
+            arrow!(ax, p, q; gap = 5)
         else
             # a right-angled connector: across to the gap's middle, along it, then in
             mx = (p[1] + q[1]) / 2
-            Mke.lines!(
-                ax,
-                Mke.Point2f[p, (mx, p[2]), (mx, q[2])];
-                color = COLORS.muted,
-                linewidth = 2.5,
-            )
-            arrow!(ax, (mx, q[2]), q)
+            arrow!(ax, p, (mx, p[2]), (mx, q[2]), q; gap = 5)
         end
         haskey(labels, from => to) &&
             Mke.text!(
@@ -390,7 +401,7 @@ function flow_chart!(position, nodes, edges; limits, w = 3.0, h = 1.0, labels = 
                 q[2] + 0.12;
                 text = labels[from => to],
                 align = (:center, :bottom),
-                fontsize = 15,
+                fontsize = 24,
                 color = COLORS.muted,
             )
     end
@@ -410,9 +421,9 @@ end;
 
 # ╔═╡ 44d77da6-14f1-4237-ac17-ab43a5ad0327
 """
-A CT gantry seen along z, centred at the origin: the source(s) at radius `sid` (one per entry
+A CT gantry seen along z, centered at the origin: the source(s) at radius `sid` (one per entry
 of `angles`, degrees), the fan, the detector arc at `sdd` from each source, and a round object
-of radius `r_object`. Draws on `ax` in the colours of `dark` (the locator band) or paper.
+of radius `r_object`. Draws on `ax` in the colors of `dark` (the locator band) or paper.
 """
 function gantry!(
     ax;
@@ -457,7 +468,7 @@ function gantry!(
             s * 1.18;
             text = labels[mod1(k, end)],
             align = (:center, :center),
-            fontsize = 17,
+            fontsize = 27,
             font = :bold,
             color = ink,
         )
@@ -493,7 +504,7 @@ function locator_band(titles, subtitles; limits, size = (1500, 560))
         Mke.Label(
             fig[2, i],
             titles[i];
-            fontsize = 25,
+            fontsize = 40,
             font = :bold,
             color = COLORS.night_ink,
             tellwidth = false,
@@ -501,7 +512,7 @@ function locator_band(titles, subtitles; limits, size = (1500, 560))
         Mke.Label(
             fig[3, i],
             subtitles[i];
-            fontsize = 17,
+            fontsize = 27,
             color = COLORS.night_muted,
             tellwidth = false,
         )
@@ -512,17 +523,17 @@ function locator_band(titles, subtitles; limits, size = (1500, 560))
 end;
 
 # ╔═╡ 379819f6-ec19-4686-b775-b62f1f55edd4
-"""The colour titanium is drawn in: a steel grey."""
+"""The color titanium is drawn in: a steel gray."""
 const METAL = Mke.RGBf(0.45, 0.47, 0.5)
 
 # ╔═╡ d34b7681-4255-43a5-9586-69277b9922c1
 """
-The phantom `mask` slice (0 air, 1 water, 2 rod) drawn on `ax` in cm, centred, `vox` cm per
-voxel, air left clear; `rod` colours the rods, `alpha` the water.
+The phantom `mask` slice (0 air, 1 water, 2 rod) drawn on `ax` in cm, centered, `vox` cm per
+voxel, air left clear; `rod` colors the rods, `alpha` the water.
 """
 function draw_rods!(ax, mask, vox; rod = METAL, alpha = 0.45)
     n1, n2 = size(mask)
-    colours = Dict(
+    colors = Dict(
         0 => Mke.RGBAf(0, 0, 0, 0),
         1 => Mke.RGBAf(COLORS.blue.r, COLORS.blue.g, COLORS.blue.b, alpha),
         2 => Mke.RGBAf(rod),
@@ -531,14 +542,14 @@ function draw_rods!(ax, mask, vox; rod = METAL, alpha = 0.45)
         ax,
         (-n1 / 2 * vox, n1 / 2 * vox),
         (-n2 / 2 * vox, n2 / 2 * vox),
-        [colours[Int(m)] for m in mask];
+        [colors[Int(m)] for m in mask];
         interpolate = false,
     )
     return ax
 end
 
 # ╔═╡ cdb1aad2-9e72-44d7-82ac-9acb38dfa757
-"""The rectangle (cm) that pixels `is × js` cover on an `n`-pixel grid of `dx` cm pixels, centred."""
+"""The rectangle (cm) that pixels `is × js` cover on an `n`-pixel grid of `dx` cm pixels, centered."""
 function pixel_rect(is, js, n, dx)
     x0 = (first(is) - 0.5 - (n + 1) / 2) * dx
     y0 = (first(js) - 0.5 - (n + 1) / 2) * dx
@@ -561,7 +572,7 @@ function dimension!(
     text;
     align = (:center, :bottom),
     offset = (0, 6),
-    fontsize = 16,
+    fontsize = 26,
 )
     m = (Mke.Point2f(a) + Mke.Point2f(b)) / 2
     arrow!(ax, m, a; linewidth = 1.8, head = 11)
@@ -572,7 +583,7 @@ end
 
 # ╔═╡ 10000003-0000-4000-8000-000000000001
 md"""
-## 1. Titanium as a Custom `XA.Material`
+## 1. Titanium as a Custom Material (`XA.Material`)
 
 Titanium is exposed by `XrayAttenuation.jl` as an `Element`, not a prebuilt `Material`, so we
 construct the material ourselves: pure Ti (``Z = 22``, mass fraction 1.0) at 4.54 g/cm³. `ZA_ratio`
@@ -599,10 +610,10 @@ not.
 # ╔═╡ 960697ce-01d5-4059-84fd-ae1e3db2494a
 let
     Mke.set_theme!(THEME)
-    fig = Mke.Figure(size = (1200, 860))
+    fig = Mke.Figure(size = (1200, 940))
 
     # the physical situation: one beam through each slab
-    ax0 = canvas(fig[1, 1], (-1, 23, -0.6, 5.6))
+    ax0 = canvas(fig[1, 1], (0, 25, -0.1, 6.0))
     water = Mke.RGBAf(COLORS.blue.r, COLORS.blue.g, COLORS.blue.b, 0.45)
     slabs = [
         (4.0, "1.5 cm of Water", water, 6, 0.85, "Most of the Beam\nGets Through"),
@@ -615,11 +626,11 @@ let
             "Only the Highest\nEnergies Get Through",
         ),
     ]
-    for (y, name, colour, width, alpha, outcome) in slabs
+    for (y, name, color, width, alpha, outcome) in slabs
         Mke.poly!(
             ax0,
             Mke.Rect2f(8.5, y - 0.8, 3.0, 1.6);
-            color = colour,
+            color = color,
             strokecolor = COLORS.ink,
             strokewidth = 1,
         )
@@ -638,7 +649,7 @@ let
             y + 0.95;
             text = name,
             align = (:center, :bottom),
-            fontsize = 18,
+            fontsize = 29,
             font = :bold,
         )
         Mke.text!(
@@ -647,17 +658,17 @@ let
             y;
             text = outcome,
             align = (:left, :center),
-            fontsize = 16,
+            fontsize = 26,
             color = COLORS.muted,
         )
     end
     Mke.text!(
         ax0,
         1.0,
-        5.3;
+        4.6;
         text = "120 kVp Beam",
         align = (:left, :center),
-        fontsize = 16,
+        fontsize = 26,
         color = COLORS.muted,
     )
 
@@ -705,9 +716,9 @@ end
 
 # ╔═╡ 10000004-0000-4000-8000-000000000001
 md"""
-## 2. The Phantom: Water Cylinder and Two Titanium Rods
+## 2. The Phantom: Water Cylinder and Two Titanium Rods (`Phantom`)
 
-A 26 cm water cylinder with two 1.5 cm titanium rods, 4 cm either side of the centre (two rods,
+A 26 cm water cylinder with two 1.5 cm titanium rods, 4 cm either side of the center (two rods,
 so that the classic *between-rod dark band* appears). A second phantom is the same cylinder with
 the rods made of water: scanned identically, it is the artifact-free reference every measurement
 below is compared with.
@@ -782,7 +793,7 @@ let
 end
 
 # ╔═╡ 622bca5e-a57f-4cb2-9efc-1ee6f1d1782a
-"""The reference phantom's rods: water, the colour `draw_rods!` gives water, without transparency."""
+"""The reference phantom's rods: water, the color `draw_rods!` gives water, without transparency."""
 blend_water() = Mke.RGBf(
     0.45 * COLORS.blue.r + 0.55 * COLORS.paper.r,
     0.45 * COLORS.blue.g + 0.55 * COLORS.paper.g,
@@ -791,11 +802,11 @@ blend_water() = Mke.RGBf(
 
 # ╔═╡ 10000005-0000-4000-8000-000000000001
 md"""
-## 3. Scan and Reconstruct
+## 3. Scan and Reconstruct (`simulate!`, `reconstruct!`)
 
 A 120 kVp / 200 mA axial acquisition (360 views, 0.5 s) on the GE Revolution Apex
 (`REVOLUTION_APEX`, its Gemstone detector, bowtie and DAS) narrowed to a compact 16-row detector
-of 512 one-millimetre columns, each view integrated over the arc the gantry turns through while
+of 512 one-millimeter columns, each view integrated over the arc the gantry turns through while
 the detector reads it (`view_samples = 5`, notebook 01), then the standard chain:
 `calibrate_bhc_water` → `apply_bhc_water` → FDK → HU. The function below runs it for either
 phantom and also returns the largest line integral in the sinogram.
@@ -946,12 +957,12 @@ let
         (regions.away, COLORS.green, "Far From the Rods: Mean"),
         (regions.streaks, COLORS.violet, "Streak Region: σ"),
     ]
-    for (r, colour, _) in boxes
+    for (r, color, _) in boxes
         Mke.poly!(
             ax,
             pixel_rect(r[1], r[2], regions.n, regions.dx);
-            color = (colour, 0.35),
-            strokecolor = colour,
+            color = (color, 0.35),
+            strokecolor = color,
             strokewidth = 2.5,
         )
     end
@@ -965,9 +976,9 @@ let
         linewidth = 1.5,
     )
 
-    swatch(colour) = Mke.PolyElement(;
-        color = (colour, 0.5),
-        strokecolor = colour,
+    swatch(color) = Mke.PolyElement(;
+        color = (color, 0.5),
+        strokecolor = color,
         strokewidth = 2,
     )
     Mke.Legend(
@@ -1164,14 +1175,14 @@ end
 # ╟─0667efe5-5cb2-4a24-a21e-874bfce13247
 # ╟─1000b39a-4f11-4af1-b5ac-b87b6d95ffc8
 # ╟─10000002-0000-4000-8000-000000000002
-# ╟─10000001-0000-4000-8000-000000000001
+# ╠═10000001-0000-4000-8000-000000000001
 # ╠═10000001-0000-4000-8000-000000000002
-# ╟─10000001-0000-4000-8000-000000000003
-# ╟─10000001-0000-4000-8000-000000000007
-# ╟─10000001-0000-4000-8000-000000000004
-# ╟─10000001-0000-4000-8000-000000000005
+# ╠═10000001-0000-4000-8000-000000000003
+# ╠═10000001-0000-4000-8000-000000000007
+# ╠═10000001-0000-4000-8000-000000000004
+# ╠═10000001-0000-4000-8000-000000000005
 # ╠═10000001-0000-4000-8000-000000000006
-# ╟─10000002-0000-4000-8000-000000000003
+# ╠═10000002-0000-4000-8000-000000000003
 # ╟─e382ad41-4be6-45d7-8b93-383c4817a270
 # ╠═2a39ebed-e4a9-43b9-bc7b-af934a4859a6
 # ╠═008737ed-a53e-4517-a391-e00ae54bb545

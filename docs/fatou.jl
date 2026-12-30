@@ -14,6 +14,10 @@
 #   the docstrings of `src/` and `lib/BasisMonteCarlo/src/`. REPL transcripts (`julia>`), shell
 #   and text listings, and interpolated strings are left alone.
 #
+# - Comments, which Fatou leaves as they are, in all of those and in every other Julia file: one
+#   space before a remark at the end of a line, never a column of them, and a commented-out
+#   keyword spaced as Fatou would space it (`# seed = 1,`, not `# seed    = 1,`).
+#
 # Every piece goes through `fatou format -` with the repository's `fatou.toml`, so it gets
 # Fatou's defaults like every other file; a piece Fatou cannot parse fails the check. Lint the
 # notebooks by name: `fatou lint docs/notebooks/*.jl`.
@@ -32,6 +36,7 @@ const SNIPPET_PATHS = [
     "src",
     "lib/BasisMonteCarlo/src",
 ]
+const COMMENT_PATHS = ["ext", "test", "docs", "lib/BasisMonteCarlo/test"]
 
 const MARKER = r"^# ╔═╡ ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
 const PACKAGE_CELLS = (
@@ -44,6 +49,39 @@ const LISTING = r"\b(?:julia|CodeBlock)\(\s*(raw)?\"\"\"(.*?)\"\"\"([^)]*\))"s
 # A ```julia fence, in Markdown or in a docstring, closed at the same indentation
 const FENCE = r"^([ \t]*)```julia[ \t]*\n(.*?)^\1```[ \t]*$"ms
 
+"""
+`code` with its comments spaced as Fatou spaces code: one space before a remark that follows
+code, and one space around the `=` of a commented-out keyword, and before that keyword's remark.
+"""
+function tidy_comments(code::AbstractString)
+    out = IOBuffer()
+    line_start = true
+    gap = ""
+    for token in Base.JuliaSyntax.tokenize(code)
+        text = bytes(code, first(token.range), last(token.range))
+        kind = string(Base.JuliaSyntax.kind(token))
+        if kind == "Whitespace" && !occursin('\n', text)
+            gap = text
+            continue
+        end
+        if kind == "Comment"
+            write(out, line_start || isempty(gap) ? gap : " ")
+            keyword = match(r"^(#\s*\w+) *= *(.*?,)(?: +(#.*))?$", text)
+            if keyword !== nothing
+                name, value, remark = keyword.captures
+                text = "$(name) = $(value)" * (remark === nothing ? "" : " $(remark)")
+            end
+        else
+            write(out, gap)
+        end
+        write(out, text)
+        gap = ""
+        line_start = kind == "NewlineWs" || (line_start && all(isspace, text))
+    end
+    write(out, gap)
+    return String(take!(out))
+end
+
 """Fatou's formatting of `code`, or `nothing` and its message when it cannot parse it."""
 function fatou(code::AbstractString)
     out = IOBuffer()
@@ -55,7 +93,7 @@ function fatou(code::AbstractString)
         stderr = err,
     ))
     success(proc) || return nothing, String(take!(err))
-    return String(take!(out)), ""
+    return tidy_comments(String(take!(out))), ""
 end
 
 """Bytes `a:b` of `s` as a String (regex offsets are byte offsets)."""
@@ -189,6 +227,19 @@ function format_snippets(rel, text)
     return String(take!(out)), changed, failures
 end
 
+"""
+`(new_text, changed, failures)` for a whole file: its snippets, and the comments of a `.jl` file.
+"""
+function format_file(rel, text)
+    new, changed, failures = format_snippets(rel, text)
+    if endswith(rel, ".jl")
+        tidy = tidy_comments(new)
+        tidy == new || push!(changed, ("comments", new, tidy))
+        new = tidy
+    end
+    return new, changed, failures
+end
+
 is_notebook(text) = startswith(text, "### A Pluto.jl notebook ###")
 
 """Every `.jl` / `.md` file under `path` (or `path` itself)."""
@@ -224,7 +275,7 @@ function main(args)
     write_mode = "--write" in args
     given = [abspath(a) for a in args if !startswith(a, "--")]
     roots = isempty(given) ?
-        [joinpath(ROOT, p) for p in vcat(NOTEBOOK_DIRS, SNIPPET_PATHS)] :
+        [joinpath(ROOT, p) for p in vcat(NOTEBOOK_DIRS, SNIPPET_PATHS, COMMENT_PATHS)] :
         given
     paths = unique(reduce(
         vcat,
@@ -239,7 +290,7 @@ function main(args)
         text = read(path, String)
         new, changed, failures = is_notebook(text) ?
             format_notebook(text) :
-            format_snippets(rel, text)
+            format_file(rel, text)
         for (label, err) in failures
             n_failed += 1
             println("$(rel): Fatou cannot parse $(label): $(first(split(err, '\n')))")

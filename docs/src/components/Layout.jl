@@ -7,6 +7,7 @@ const NAV_ITEMS = [
     ("/getting-started/", "Getting Started"),
     ("/examples/", "Examples"),
     ("/scanners/", "Scanners"),
+    ("/credibility/", "Credibility"),
     ("/api/", "API"),
 ]
 
@@ -14,7 +15,7 @@ const GITHUB_ICON = """<svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="
 
 const _JL_SUFFIX = """<span style="color:var(--jl-dot)">.</span><span style="color:var(--jl-j)">j</span><span style="color:var(--jl-l)">l</span>"""
 
-"""BasisSimulator.jl wordmark: the name in EB Garamond, the `.jl` in Julia's colours."""
+"""BasisSimulator.jl wordmark: the name in EB Garamond, the `.jl` in Julia's colors."""
 function BasisSimulatorWordmark()
     return NavLink(
         "$(BASE)/",

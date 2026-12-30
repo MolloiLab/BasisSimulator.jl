@@ -92,7 +92,7 @@ doesn't allocate. Below the workspace API sit the ray-driven (Siddon) and distan
         intro = """
 CTDI is measured the way IEC 60601-2-44 defines it. The beam is transported by Monte Carlo
 through a PMMA cylinder (32 cm body or 16 cm head), and the air kerma is integrated over a
-100 mm pencil chamber at the centre and at the four peripheral holes. Because it's simulated
+100 mm pencil chamber at the center and at the four peripheral holes. Because it's simulated
 rather than looked up, it follows the spectrum, filtration and bowtie of the scanner being
 simulated.
 """,

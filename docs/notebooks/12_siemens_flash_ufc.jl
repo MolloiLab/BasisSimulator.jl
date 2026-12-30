@@ -30,7 +30,7 @@ let
             "Definition Flash: Two Tubes, 95° Apart",
             "Dual Power and Dual Energy",
         ];
-        limits = [(-19, 19, -19, 19), (-7.6, 7.6, -7.6, 7.6), (-0.5, 10.5, -3.4, 3.4)],
+        limits = [(-19, 19, -19, 19), (-7.6, 7.6, -7.6, 7.6), (-0.3, 10.3, -3.6, 3.6)],
     )
     gammex!(axes[1]; dark = true)
 
@@ -50,34 +50,34 @@ let
         5.4 * sind(185.0) + 0.75;
         text = "Tube B",
         align = (:center, :bottom),
-        fontsize = 17,
+        fontsize = 27,
         font = :bold,
         color = COLORS.night_ink,
     )
 
-    box(c, title, subtitle, accent; w = 4.6) = node!(
+    box(c, title, subtitle, accent; w = 4.9) = node!(
         axes[3],
         c,
         title;
         subtitle,
         w,
-        h = 1.25,
+        h = 1.7,
         accent,
         fill = COLORS.night_card,
         textcolor = COLORS.night_ink,
         subcolor = COLORS.night_muted,
     )
-    box((5.0, 2.2), "One Gantry", "Two Tubes, Two UFC Detectors", COLORS.cyan; w = 6.0)
+    box((5.0, 2.2), "One Gantry", "Two Tubes, Two Detectors", COLORS.cyan; w = 8.4)
     box((2.4, -1.6), "Dual Power", "120 / 120 kVp", COLORS.green)
     box((7.6, -1.6), "Dual Energy", "80 / Sn140 kVp", COLORS.violet)
     for x in (2.4, 7.6)
         Mke.lines!(
             axes[3],
-            Mke.Point2f[(5.0, 1.55), (5.0, 0.3), (x, 0.3), (x, -0.4)];
+            Mke.Point2f[(5.0, 1.3), (5.0, 0.3), (x, 0.3), (x, -0.2)];
             color = COLORS.night_muted,
             linewidth = 2.5,
         )
-        arrow!(axes[3], (x, -0.4), (x, -0.95); color = COLORS.night_muted)
+        arrow!(axes[3], (x, -0.2), (x, -0.72); color = COLORS.night_muted)
     end
     fig
 end
@@ -92,20 +92,19 @@ is scored by the checks at the end:
 # ╔═╡ 96e9486c-0785-4c59-a2a4-696981dd9661
 let
     Mke.set_theme!(THEME)
-    fig = Mke.Figure(size = (1500, 600))
+    fig = Mke.Figure(size = (1500, 369))
     nodes = Dict(
-        :phantom => (0.0, 2.6, "Gammex 472", "The Phantom"),
-        :scanner => (0.0, 1.3, "Definition Flash", "Flash UFC Geant4 Table"),
-        :protocols => (0.0, 0.0, "Three Protocols", "120 kVp; 80 / Sn140 kVp"),
-        :simulate => (3.9, 1.3, "simulate!", "One Projection per Tube", COLORS.cyan),
-        :calibration => (3.9, -1.3, "Calibration Draw", "Fixes the Pair", COLORS.beam),
-        :regular => (7.8, 2.6, "BHC + FDK", "Regular, Both Tubes", COLORS.cyan),
-        :de => (7.8, 1.3, "BHC + FDK", "Dual Energy, Each Tube", COLORS.cyan),
-        :vmi => (7.8, 0.0, "vmi_pipeline", "SpectralHYPR", COLORS.cyan),
-        :power => (11.7, 2.6, "Dual Power", "(A + B) / 2", COLORS.green),
-        :mixed => (11.7, 1.3, "Mixed Image", "0.5 A + 0.5 B", COLORS.green),
-        :vmis => (11.7, 0.0, "VMIs", "50 / 70 / 100 / 140 keV", COLORS.green),
-        :checks => (15.6, 1.3, "Verification", "Pass / Fail Gates", COLORS.red),
+        :phantom => (0.0, 0.0, "Gammex 472", "The Phantom"),
+        :scanner => (0.0, -1.7, "Definition Flash", "Flash UFC Geant4 Table"),
+        :protocols => (0.0, -3.4, "Three Protocols", "120 kVp; 80 / Sn140 kVp"),
+        :simulate => (5.3, -1.7, "simulate!", "One Projection per Tube", COLORS.cyan),
+        :calibration => (5.3, -3.4, "Calibration Draw", "Fixes the Pair", COLORS.beam),
+        :regular => (10.6, 0.0, "BHC + FDK", "Regular, Both Tubes", COLORS.cyan),
+        :de => (10.6, -1.7, "BHC + FDK", "Dual Energy, Each Tube", COLORS.cyan),
+        :vmi => (10.6, -3.4, "vmi_pipeline", "SpectralHYPR", COLORS.cyan),
+        :power => (15.9, 0.0, "Dual Power", "(A + B) / 2", COLORS.green),
+        :mixed => (15.9, -1.7, "Mixed Image", "0.5 A + 0.5 B", COLORS.green),
+        :vmis => (15.9, -3.4, "VMIs", "50 / 70 / 100 / 140 keV", COLORS.green),
     )
     edges = [
         :phantom => :simulate,
@@ -119,11 +118,15 @@ let
         :regular => :power,
         :de => :mixed,
         :vmi => :vmis,
-        :power => :checks,
-        :mixed => :checks,
-        :vmis => :checks,
     ]
-    flow_chart!(fig[1, 1], nodes, edges; limits = (-1.7, 17.3, -2.0, 3.3))
+    flow_chart!(
+        fig[1, 1],
+        nodes,
+        edges;
+        limits = (-2.35, 18.25, -4.12, 0.72),
+        w = 4.4,
+        h = 1.15,
+    )
     fig
 end
 
@@ -174,13 +177,13 @@ Markdown.parse("**Backend detected:** $(GPU_BACKEND.name)")
 md"""
 ## Figure Style
 
-BasisSimulator's figure kit (colours, theme, flow charts, the gantry and the locator band),
+BasisSimulator's figure kit (colors, theme, flow charts, the gantry and the locator band),
 shared by every example notebook, then this notebook's own drawings: the Gammex 472, a region on
 it, and one tube of the gantry to scale.
 """
 
 # ╔═╡ 14b7f814-8c4b-454a-aabd-9b3f4044b33c
-# BasisSimulator's colours: the docs site's warm paper and ink, its violet and cyan accents
+# BasisSimulator's colors: the docs site's warm paper and ink, its violet and cyan accents
 COLORS = (
     paper = Mke.RGBf(0.973, 0.969, 0.957), # #f8f7f4, every figure's background
     card = Mke.RGBf(0.941, 0.925, 0.894),  # #f0ece4, boxes in diagrams
@@ -205,7 +208,7 @@ COLORS = (
 # ╔═╡ 5c4ece81-ba40-40e1-8620-3678e69bd43e
 # Large, uncluttered type on warm paper for every figure
 THEME = Mke.Theme(
-    fontsize = 18,
+    fontsize = 29,
     backgroundcolor = COLORS.paper,
     textcolor = COLORS.ink,
     figure_padding = (12, 24, 12, 12),
@@ -220,15 +223,15 @@ THEME = Mke.Theme(
     ],),
     Axis = (
         backgroundcolor = COLORS.paper,
-        titlesize = 22,
+        titlesize = 35,
         titlealign = :left,
         titlegap = 12,
-        subtitlesize = 17,
+        subtitlesize = 27,
         subtitlecolor = COLORS.muted,
-        xlabelsize = 19,
-        ylabelsize = 19,
-        xticklabelsize = 16,
-        yticklabelsize = 16,
+        xlabelsize = 30,
+        ylabelsize = 30,
+        xticklabelsize = 26,
+        yticklabelsize = 26,
         xgridcolor = (COLORS.ink, 0.07),
         ygridcolor = (COLORS.ink, 0.07),
         leftspinecolor = COLORS.rule,
@@ -241,13 +244,13 @@ THEME = Mke.Theme(
         ylabelpadding = 12,
     ),
     Legend = (
-        labelsize = 17,
+        labelsize = 27,
         framevisible = false,
         backgroundcolor = COLORS.paper,
         patchsize = (30, 14),
         rowgap = 8,
     ),
-    Colorbar = (labelsize = 18, ticklabelsize = 15),
+    Colorbar = (labelsize = 29, ticklabelsize = 24),
     Lines = (linewidth = 2.5,),
 );
 
@@ -262,7 +265,7 @@ begin
         return ax
     end
 
-    """The corners of a rectangle centred at `c`, `w` × `h`, its corners rounded by `r`."""
+    """The corners of a rectangle centered at `c`, `w` × `h`, its corners rounded by `r`."""
     function rounded_rect(c, w, h, r)
         x0, y0, x1, y1 = c[1] - w / 2, c[2] - h / 2, c[1] + w / 2, c[2] + h / 2
         r = min(r, w / 2, h / 2)
@@ -278,34 +281,49 @@ begin
         )
     end
 
-    """A straight arrow from `a` to `b`; `head` is the arrowhead's size in pixels."""
+    """An arrow through `points` (two or more): its tip is on the last one, or `gap` pixels before it."""
     function arrow!(
         ax,
-        a,
-        b;
-        color = COLORS.muted,
-        linewidth = 2.5,
-        head = 15,
+        points...;
+        color = COLORS.ink,
+        linewidth = 3,
+        head = 20,
         linestyle = :solid,
+        gap = 0,
     )
-        a, b = Mke.Point2f(a), Mke.Point2f(b)
-        Mke.lines!(ax, [a, b]; color, linewidth, linestyle)
-        t = b - a
-        Mke.scatter!(
+        scene = ax.scene
+        # in pixels, so that the head keeps its shape and the line ends where the head begins
+        shape = Mke.lift(scene.camera.projectionview, scene.viewport) do _, _
+            path = [
+                Mke.Point2f(Mke.Makie.project(scene, Mke.Point2f(p))[1:2])
+                for p in points
+            ]
+            way = path[end] - path[end - 1]
+            along = way / max(hypot(way...), 1.0f-6)
+            across = Mke.Point2f(-along[2], along[1])
+            tip = path[end] - gap * along
+            base = tip - head * along
+            (
+                line = [path[1:(end - 1)]; [base + along]],
+                head = [tip, base + 0.42f0 * head * across, base - 0.42f0 * head * across],
+            )
+        end
+        Mke.lines!(
             ax,
-            [b];
-            marker = :utriangle,
-            markersize = head,
-            rotation = atan(t[2], t[1]) - π / 2,
+            Mke.lift(s -> s.line, shape);
+            space = :pixel,
             color,
-            markerspace = :pixel,
+            linewidth,
+            linestyle,
+            joinstyle = :round,
         )
+        Mke.poly!(ax, Mke.lift(s -> s.head, shape); space = :pixel, color, strokewidth = 0)
         return nothing
     end
 
     """
-    A box in a flow chart: centred at `c`, `w` × `h`, a bold `title` and an optional smaller
-    `subtitle`. `accent` colours its outline (and a strip down its left edge).
+    A box in a flow chart: centered at `c`, `w` × `h`, a bold `title` and an optional smaller
+    `subtitle`. `accent` colors its outline.
     """
     function node!(
         ax,
@@ -318,8 +336,8 @@ begin
         fill = COLORS.card,
         textcolor = COLORS.ink,
         subcolor = COLORS.muted,
-        titlesize = 19,
-        subtitlesize = 15,
+        titlesize = 30,
+        subtitlesize = 24,
         code = false,
     )
         Mke.poly!(
@@ -329,13 +347,11 @@ begin
             strokecolor = accent,
             strokewidth = 2,
         )
-        strip = rounded_rect((c[1] - w / 2 + 0.06, c[2]), 0.12, h - 0.1, 0.05)
-        Mke.poly!(ax, strip; color = accent)
         font = code ? "DejaVu Sans Mono Bold" : :bold
-        dy = isempty(subtitle) ? 0.0 : 0.17 * h
+        dy = isempty(subtitle) ? 0.0 : 0.19 * h
         Mke.text!(
             ax,
-            c[1] + 0.05,
+            c[1],
             c[2] + dy;
             text = title,
             align = (:center, :center),
@@ -346,8 +362,8 @@ begin
         isempty(subtitle) ||
             Mke.text!(
                 ax,
-                c[1] + 0.05,
-                c[2] - 0.22 * h;
+                c[1],
+                c[2] - 0.24 * h;
                 text = subtitle,
                 align = (:center, :center),
                 fontsize = subtitlesize,
@@ -384,17 +400,11 @@ begin
             p, q = port(from, to)
             if abs(p[1] - q[1]) < 1.0e-6 || abs(p[2] - q[2]) < 1.0e-6
                 # straight across or straight down
-                arrow!(ax, p, q)
+                arrow!(ax, p, q; gap = 5)
             else
                 # a right-angled connector: across to the gap's middle, along it, then in
                 mx = (p[1] + q[1]) / 2
-                Mke.lines!(
-                    ax,
-                    Mke.Point2f[p, (mx, p[2]), (mx, q[2])];
-                    color = COLORS.muted,
-                    linewidth = 2.5,
-                )
-                arrow!(ax, (mx, q[2]), q)
+                arrow!(ax, p, (mx, p[2]), (mx, q[2]), q; gap = 5)
             end
             haskey(labels, from => to) &&
                 Mke.text!(
@@ -403,7 +413,7 @@ begin
                     q[2] + 0.12;
                     text = labels[from => to],
                     align = (:center, :bottom),
-                    fontsize = 15,
+                    fontsize = 24,
                     color = COLORS.muted,
                 )
         end
@@ -422,9 +432,9 @@ begin
     end
 
     """
-    A CT gantry seen along z, centred at the origin: the source(s) at radius `sid` (one per entry
+    A CT gantry seen along z, centered at the origin: the source(s) at radius `sid` (one per entry
     of `angles`, degrees), the fan, the detector arc at `sdd` from each source, and a round object
-    of radius `r_object`. Draws on `ax` in the colours of `dark` (the locator band) or paper.
+    of radius `r_object`. Draws on `ax` in the colors of `dark` (the locator band) or paper.
     """
     function gantry!(
         ax;
@@ -469,7 +479,7 @@ begin
                 s * 1.18;
                 text = labels[mod1(k, end)],
                 align = (:center, :center),
-                fontsize = 17,
+                fontsize = 27,
                 font = :bold,
                 color = ink,
             )
@@ -504,7 +514,7 @@ begin
             Mke.Label(
                 fig[2, i],
                 titles[i];
-                fontsize = 25,
+                fontsize = 40,
                 font = :bold,
                 color = COLORS.night_ink,
                 tellwidth = false,
@@ -512,7 +522,7 @@ begin
             Mke.Label(
                 fig[3, i],
                 subtitles[i];
-                fontsize = 17,
+                fontsize = 27,
                 color = COLORS.night_muted,
                 tellwidth = false,
             )
@@ -547,12 +557,12 @@ end
 
 # ╔═╡ dd8cb654-bc25-45c7-b74f-1024ad950ce3
 # The Gammex 472 as the drawings show it, measured from the phantom's own labels (cm from the
-# centre): the body, and the centres of the calcium (labels 10–16) and iodine (20–26) rods
+# center): the body, and the centers of the calcium (labels 10–16) and iodine (20–26) rods
 GAMMEX = let
     mask = phantom_cpu.mask[:, :, 1]
     a = phantom_cpu.voxel_size[1]
     n = size(mask, 1)
-    function centre(label)
+    function center(label)
         idx = findall(==(UInt8(label)), mask)
         return (
             (sum(c -> c[1], idx) / length(idx) - (n + 1) / 2) * a,
@@ -562,16 +572,16 @@ GAMMEX = let
     (
         body_r = sqrt(count(!=(0), mask) * a^2 / π),
         rod_r = sqrt(count(==(UInt8(10)), mask) * a^2 / π),
-        calcium = [centre(l) for l in 10:16],
-        iodine = [centre(l) for l in 20:26],
+        calcium = [center(l) for l in 10:16],
+        iodine = [center(l) for l in 20:26],
     )
 end;
 
 # ╔═╡ a41b173b-f928-47e6-ba27-b5bf181124ed
 """
 Draw the Gammex 472 seen along z on `ax` (cm): the solid-water body, the seven calcium rods
-(inner ring) and the seven iodine rods (outer ring). `calcium` and `iodine` colour the rods (one
-colour, or one per rod); `scale` shrinks the drawing (into a gantry, say); `dark` draws it for the
+(inner ring) and the seven iodine rods (outer ring). `calcium` and `iodine` color the rods (one
+color, or one per rod); `scale` shrinks the drawing (into a gantry, say); `dark` draws it for the
 locator band.
 """
 function gammex!(
@@ -590,8 +600,8 @@ function gammex!(
         strokecolor = (ink, 0.6),
         strokewidth = 1.5,
     )
-    for (centres, colors) in ((g.calcium, calcium), (g.iodine, iodine))
-        for (k, c) in enumerate(centres)
+    for (centers, colors) in ((g.calcium, calcium), (g.iodine, iodine))
+        for (k, c) in enumerate(centers)
             color = colors isa AbstractVector ? colors[k] : colors
             Mke.poly!(
                 ax,
@@ -607,7 +617,7 @@ end
 
 # ╔═╡ fab85396-95ae-4bad-bb1d-74eee0da3059
 """
-Shade the in-plane region `mask` (a Bool matrix on a `fov_cm` grid centred on the isocentre) on a
+Shade the in-plane region `mask` (a Bool matrix on a `fov_cm` grid centered on the isocenter) on a
 drawing in cm.
 """
 function roi!(ax, mask, fov_cm; color = COLORS.violet, alpha = 0.75)
@@ -627,7 +637,7 @@ end
 
 # ╔═╡ d1d2e0b0-8f50-4be1-bd48-ca55bcc2efb4
 """
-One tube of a CT gantry to scale (cm, the isocentre at the origin): the focal spot at `sid` and
+One tube of a CT gantry to scale (cm, the isocenter at the origin): the focal spot at `sid` and
 angle `θ` (degrees), the fan that covers a field of view of diameter `fov`, and its detector arc at
 `sdd` from the focal spot. (The kit's `gantry!` gives every tube one fan; the Flash's two differ.)
 """
@@ -658,7 +668,7 @@ function tube_fan!(
         s * 1.16;
         text = label,
         align = (:center, :center),
-        fontsize = 17,
+        fontsize = 27,
         font = :bold,
         color = ink,
     )
@@ -690,14 +700,14 @@ At the same depth the Flash and Force tables differ only by their grids' geometr
 # ╔═╡ 12000002-0000-4000-8000-000000000030
 let
     Mke.set_theme!(THEME)
-    fig = Mke.Figure(size = (1500, 980))
+    fig = Mke.Figure(size = (1500, 1080))
 
     # the three fates of an x ray in 1.4 mm of UFC
-    sketch = canvas(fig[1, 1], (-3, 36, -0.4, 6.4))
+    sketch = canvas(fig[1, 1], (-3, 36, -0.4, 7.4))
     scenes = (
-        (6.0, "40 keV: Absorbed", :stop),
-        (18.0, "51 keV: The Gd K X Ray Escapes", :escape),
-        (30.0, "140 keV: Passes Through", :through),
+        (6.0, "40 keV:\nAbsorbed", :stop),
+        (18.0, "51 keV:\nThe Gd K X-Ray Escapes", :escape),
+        (30.0, "140 keV:\nPasses Through", :through),
     )
     for (x, title, fate) in scenes
         Mke.poly!(
@@ -710,10 +720,10 @@ let
         Mke.text!(
             sketch,
             x,
-            6.2;
+            7.3;
             text = title,
             align = (:center, :top),
-            fontsize = 19,
+            fontsize = 30,
             font = :bold,
         )
         stop = fate === :through ? 0.0 : 1.9
@@ -742,7 +752,7 @@ let
                 4.6;
                 text = "43 keV",
                 align = (:left, :center),
-                fontsize = 16,
+                fontsize = 26,
                 color = COLORS.red,
             )
         end
@@ -753,7 +763,7 @@ let
         1.8;
         text = "UFC\n1.4 mm",
         align = (:right, :center),
-        fontsize = 15,
+        fontsize = 24,
         color = COLORS.muted,
     )
 
@@ -773,7 +783,7 @@ let
         flash.efficiency;
         color = COLORS.violet,
         linewidth = 3.5,
-        label = "Flash UFC (UFC_FLASH_MC_EFFICIENCY_LUT)",
+        label = "Flash UFC",
     )
     Mke.lines!(
         ax,
@@ -796,10 +806,10 @@ let
     Mke.text!(
         ax,
         51.5,
-        0.56;
+        0.52;
         text = "Gd K-Edge, 50.24 keV",
         align = (:left, :bottom),
-        fontsize = 16,
+        fontsize = 26,
         color = COLORS.beam,
     )
     # the 140 keV values, marked on both UFC curves
@@ -815,14 +825,14 @@ let
         138.0,
         flash.efficiency[end] - 0.02;
         text = "140 keV: Flash $(round(flash.efficiency[end]; digits = 3)), Force $(round(force.efficiency[end]; digits = 3)) " *
-            "($(round(100 * (flash.efficiency[end] / force.efficiency[end] - 1); digits = 1)) %)",
+            "($(round(abs(100 * (flash.efficiency[end] / force.efficiency[end] - 1)); digits = 1)) % Apart)",
         align = (:right, :top),
-        fontsize = 16,
+        fontsize = 26,
         color = COLORS.violet,
     )
     Mke.ylims!(ax, 0.5, 1.02)
     Mke.Legend(fig[3, 1], ax; orientation = :horizontal)
-    Mke.rowsize!(fig.layout, 1, Mke.Relative(0.27))
+    Mke.rowsize!(fig.layout, 1, Mke.Relative(0.31))
     Mke.save(
         joinpath(@__DIR__, "..", "assets", "flash_ufc_lut_comparison.png"),
         fig;
@@ -833,7 +843,7 @@ end
 
 # ╔═╡ 12000003-0000-4000-8000-000000000001
 md"""
-## 2. The Phantom: Gammex 472
+## 2. The Phantom: Gammex 472 (`Phantom`)
 
 A 33 cm solid-water cylinder with seven calcium rods (50–600 mg/mL) on an inner ring and seven
 iodine rods (2–20 mg/mL) on an outer ring, voxelized at 512² over 35 cm, 16 slices over 1 cm.
@@ -860,7 +870,7 @@ phantom = BS.Phantom(
 
 # ╔═╡ 12000004-0000-4000-8000-000000000001
 md"""
-## 3. The Scanner: SOMATOM Definition Flash
+## 3. The Scanner: SOMATOM Definition Flash (`EICTScanner`)
 
 Second-generation dual source (2008, FDA K082220; Stellar detector K113342): two STRATON MX P
 tubes and two UFC detectors, 95° apart in one gantry. Detector A covers a 50 cm field, detector B
@@ -894,7 +904,7 @@ A; `SOMATOM_DEFINITION_FLASH_B` is detector B's 480 columns.
   `target_angle` keeps the true 7.0° (the heel effect would use it; it is off here).
 - **Bowtie**: Siemens' form filter is unpublished, so CatSim's **large-body** profile stands in (as
   in notebooks 04, 08 and 09).
-- **Flat-filter composition**: only the **Al equivalent**, 8.4 mm, is published, so it is modelled
+- **Flat-filter composition**: only the **Al equivalent**, 8.4 mm, is published, so it is modeled
   as 8.4 mm of aluminium. Unlike the Force's assumed Al + Ti stack (notebook 09), this figure is a
   measured datasheet value.
 - **Scintillator depth 1.4 mm, fill factor 0.9**: proprietary. 1.4 mm is the only UFC thickness
@@ -909,9 +919,9 @@ A; `SOMATOM_DEFINITION_FLASH_B` is detector B's 480 columns.
   TrueSignal's integrated ASIC; for the pre-2011 Flash (K082220, discrete photodiode and ASIC) set
   `electronic_noise = 3500`. At this notebook's well-exposed protocols it adds 1 % or less to the
   image σ; it matters when the model is reused at low dose.
-- **Tube B's z-offset**: unpublished for the Flash (the Force's is about 0.88 mm), so not modelled.
+- **Tube B's z-offset**: unpublished for the Flash (the Force's is about 0.88 mm), so not modeled.
   The Gammex is z-invariant, so an offset would change nothing; notebook 09 carries the mechanism.
-- **z flying focal spot not modelled**: 1152 views per rotation, one focal-spot position, half of
+- **z flying focal spot not modeled**: 1152 views per rotation, one focal-spot position, half of
   the 2304 interleaved readings.
 </details>
 
@@ -937,7 +947,7 @@ a noise realization, which is what section 6's √2 check tests.
 let
     Mke.set_theme!(THEME)
     fig = Mke.Figure(size = (1500, 760))
-    ax = canvas(fig[1, 1], (-75, 75, -72, 72))
+    ax = canvas(fig[1, 1], (-86, 76, -72, 72))
     ax.title = "The Definition Flash, to Scale"
     Mke.poly!(ax, Mke.Circle(Mke.Point2f(0, 0), 68.0); color = COLORS.card)
     Mke.poly!(ax, Mke.Circle(Mke.Point2f(0, 0), 39.0); color = COLORS.paper)
@@ -953,12 +963,12 @@ let
             linestyle = :dash,
             linewidth = 1.5,
         )
-        Mke.text!(ax, 0, y; text, align = (:center, y < 0 ? :top : :bottom), fontsize = 15)
+        Mke.text!(ax, 0, y; text, align = (:center, y < 0 ? :top : :bottom), fontsize = 24)
     end
 
     spec = canvas(fig[1, 2], (0, 10, 0, 10))
     rows = [
-        ("Focal Spot to Isocentre", "59.5 cm"),
+        ("Focal Spot to Isocenter", "59.5 cm"),
         ("Focal Spot to Detector", "108.56 cm"),
         ("Tube B Behind Tube A", "95°"),
         ("Detector A", "736 Columns, 50 cm"),
@@ -1010,7 +1020,7 @@ end
 
 # ╔═╡ 12000006-0000-4000-8000-000000000001
 md"""
-## 4. Physics Switches
+## 4. Physics Switches (`SimOptions`)
 
 `flash_opts` are the Flash's switches in the basis-spectral-denoising study, verbatim: every
 effect of the EICT forward model on, except the heel effect, and view integration.
@@ -1046,7 +1056,7 @@ end;
 
 # ╔═╡ 12000005-0000-4000-8000-000000000001
 md"""
-## 5. Protocols, Dose and Grid
+## 5. Protocols, Dose and Grid (`CTProtocol`, `ReconOptions`)
 
 **Dual energy** is the protocol of the physical Flash scan of the Gammex that
 basis-spectral-denoising compares its simulations with: **80 / Sn140 kVp** at 470 / 182 mA, the
@@ -1069,7 +1079,7 @@ doubling the power. Routine abdomen is 120 kV at 420 mA per tube (210 quality-re
     "up to 4,608 projections per 360° per data-acquisition unit"). In dual-energy mode tube A
     acquires a complete 1152-view rotation at 80 kV and tube B one at Sn140: full angular sampling
     per energy is dual source's defining advantage over rapid kVp switching. The 2,304 readings per
-    rotation are the z flying focal spot (not modelled), and cardiac quarter-rotation segments are a
+    rotation are the z flying focal spot (not modeled), and cardiac quarter-rotation segments are a
     reconstruction mode, not an acquisition split.
 """
 
@@ -1206,7 +1216,7 @@ roi_labels = BS.create_gammex_472(
     flash_detected_spectrum(protocol) -> (e, w_eta)
 
 Display helper: tube spectrum × flat filtration × protocol filters (IPEM, absolute flux) × the
-Flash UFC's signal per photon, `E·efficiency(E)`: what the detector integrates (centre ray, no
+Flash UFC's signal per photon, `E·efficiency(E)`: what the detector integrates (center ray, no
 bowtie).
 """
 function flash_detected_spectrum(protocol)
@@ -1230,7 +1240,7 @@ let
     fig = Mke.Figure(size = (1500, 1000))
 
     # each beam: its filters, then the UFC
-    sketch = canvas(fig[1, 1], (0, 40, 0, 6.6))
+    sketch = canvas(fig[1, 1], (-3, 39.5, 0, 6.6))
     beams = (
         (5.4, "Regular, 120 kVp", ["8.4 mm Al"], COLORS.green),
         (3.3, "Tube A, 80 kVp", ["8.4 mm Al"], COLORS.cyan),
@@ -1262,7 +1272,7 @@ let
                 y + 0.5;
                 text = f,
                 align = (:left, :bottom),
-                fontsize = 15,
+                fontsize = 24,
             )
         end
         Mke.poly!(sketch, Mke.Rect2f(35.0, y - 0.8, 0.7, 1.6); color)
@@ -1280,7 +1290,7 @@ let
     ax = Mke.Axis(
         fig[2, 1];
         title = "The Spectra the Detector Weighs",
-        subtitle = "Photons × Energy × Flash UFC Efficiency, Centre Ray, Each Normalized to Its Peak",
+        subtitle = "Photons × Energy × Flash UFC Efficiency, Center Ray, Each Normalized to Its Peak",
         xlabel = "Photon Energy (keV)",
         ylabel = "Relative Detected Signal",
     )
@@ -1309,7 +1319,7 @@ let
         1.0;
         text = "Gd K-Edge",
         align = (:right, :top),
-        fontsize = 16,
+        fontsize = 26,
         color = COLORS.beam,
     )
     Mke.xlims!(ax, 15, 145)
@@ -1444,7 +1454,7 @@ hu_reg = (
 hu_reg_combined = 0.5f0 .* hu_reg.a .+ 0.5f0 .* hu_reg.b;
 
 # ╔═╡ 12000007-0000-4000-8000-000000000030
-# Accuracy in the eroded solid water; noise in a 12-pixel disc at the centre (≈ 7.7 mm at 0.645 mm
+# Accuracy in the eroded solid water; noise in a 12-pixel disc at the center (≈ 7.7 mm at 0.645 mm
 # per pixel), every slice
 dp_stats = let
     ERODE_PX = 12.0
@@ -1520,7 +1530,7 @@ let
 
     bottom = fig[2, 1] = Mke.GridLayout()
     sketch = canvas(bottom[1, 1], (-18, 18, -18, 18))
-    sketch.title = "Where: The Centre"
+    sketch.title = "Where: The Center"
     gammex!(sketch; calcium = COLORS.rule, iodine = COLORS.rule)
     roi!(
         sketch,
@@ -1539,7 +1549,7 @@ let
     σ_pred = 0.5 * (σs[1] + σs[2]) / sqrt(2.0)
     ax = Mke.Axis(
         bottom[1, 2];
-        title = "Noise in the Centre",
+        title = "Noise in the Center",
         subtitle = "Two Independent Tubes Average to σ / √2",
         ylabel = "σ (HU)",
         xticks = (1:3, [e[1] for e in entries]),
@@ -1561,7 +1571,7 @@ let
             text = "σ = $(round(σ, digits = 2)) HU",
             align = (:center, :bottom),
             offset = (0, 6),
-            fontsize = 17,
+            fontsize = 27,
         )
     end
     Mke.ylims!(ax, 0, 1.4 * maximum(σs))
@@ -1578,7 +1588,7 @@ end
 
 # ╔═╡ 12000008-0000-4000-8000-000000000001
 md"""
-## 7. The Dual-Energy Acquisition: One Projection per Tube, Three Draws
+## 7. The Dual-Energy Acquisition: One Projection per Tube, Three Draws (`simulate!`)
 
 `acquire` builds each tube's workspace and **projects it once**: everything before the noise is
 the same for every draw, so the first draw keeps the projection (`keep_projection = true`) and the
@@ -1724,10 +1734,10 @@ let
     Mke.scatter!(sketch, [d]; color = COLORS.red, markersize = 16)
     Mke.text!(
         sketch,
-        d + Mke.Point2f(0.2, -0.4);
+        Mke.Point2f(0.0, d[2] - 0.5);
         text = "One Dexel Column",
-        align = (:left, :top),
-        fontsize = 15,
+        align = (:center, :top),
+        fontsize = 24,
         color = COLORS.red,
     )
 
@@ -1894,7 +1904,7 @@ let
             text = "$(round(e[2].mean, digits = 1)) HU\nσ = $(round(e[2].std, digits = 1)) HU",
             align = (:center, :bottom),
             offset = (0, 20),
-            fontsize = 17,
+            fontsize = 27,
         )
     end
     Mke.xlims!(ax, 0.4, 3.6)
@@ -1910,7 +1920,7 @@ end
 
 # ╔═╡ 1200000a-0000-4000-8000-000000000001
 md"""
-## 9. The VMI Chain
+## 9. The VMI Chain (`vmi_pipeline`)
 
 **The spectral basis.** `acquire` merged the two tubes' bases with
 `spectral_basis_from_acquisitions`: their energy grids onto one union grid, each tube's per-ray
@@ -2101,13 +2111,14 @@ let
         :b => (0.0, -0.75, "Tube B Sinogram", "Sn140 kVp", COLORS.violet),
         :fit => (4.4, 0.0, "Per-Ray ML Fit", "K = 2, Every Row"),
         :basis => (8.8, 0.0, "Basis Sinograms", "Iodine + Water"),
-        :images => (13.2, 0.0, "Basis Images", "FDK, ACNR, Image HYPR", COLORS.green),
+        :images => (13.2, 0.0, "Basis Images", "FDK, ACNR, HYPR", COLORS.green),
     )
     flow_chart!(
         fig[1, 1:4],
         nodes,
         [:a => :fit, :b => :fit, :fit => :basis, :basis => :images];
-        limits = (-1.7, 14.9, -1.4, 1.4),
+        limits = (-1.95, 15.15, -1.4, 1.4),
+        w = 3.5,
     )
 
     mid_row = size(de_vmi.sinograms.iodine, 2) ÷ 2 + 1
@@ -2155,7 +2166,7 @@ let
             label = unit,
         )
     end
-    Mke.rowsize!(fig.layout, 1, Mke.Relative(0.16))
+    Mke.rowsize!(fig.layout, 1, Mke.Relative(0.18))
     fig
 end
 
@@ -2257,7 +2268,7 @@ let
             fig[r + 1, 1],
             label;
             rotation = π / 2,
-            fontsize = 22,
+            fontsize = 35,
             font = :bold,
             tellheight = false,
         )
@@ -2346,7 +2357,7 @@ let
             0.62 * y_max;
             text = "$(round(m, digits = 1)) HU\nRef. $(round(r, digits = 1))",
             align = (:center, :center),
-            fontsize = 16,
+            fontsize = 26,
         )
     end
     Mke.ylims!(ax, -y_max, y_max)
@@ -2383,8 +2394,8 @@ let
                 σ;
                 text = "$(round(σ; digits = 1))",
                 align = (:center, side > 0 ? :bottom : :top),
-                offset = (0, 12 * side),
-                fontsize = 16,
+                offset = (E == 70 && side > 0 ? 26 : 0, 14 * side),
+                fontsize = 26,
                 color,
             )
         end
@@ -2542,15 +2553,15 @@ let
     sketch = canvas(fig[1:2, 1], (-19, 19, -19, 19))
     sketch.title = "The Rods, in mg/mL"
     gammex!(sketch; calcium = colors.Ca, iodine = colors.I)
-    for (group, centres) in ((:Ca, GAMMEX.calcium), (:I, GAMMEX.iodine))
-        for (k, c) in enumerate(centres)
+    for (group, centers) in ((:Ca, GAMMEX.calcium), (:I, GAMMEX.iodine))
+        for (k, c) in enumerate(centers)
             Mke.text!(
                 sketch,
-                c[1],
-                c[2] - GAMMEX.rod_r - 0.3;
+                c[1] * (1 + 2.9 / hypot(c...)),
+                c[2] * (1 + 2.9 / hypot(c...));
                 text = replace(ROD_NAMES[group][k], " mg/mL" => ""),
-                align = (:center, :top),
-                fontsize = 14,
+                align = (:center, :center),
+                fontsize = 22,
             )
         end
     end
@@ -2560,7 +2571,7 @@ let
         -18.5;
         text = "Calcium (Red) and Iodine (Green)",
         align = (:center, :bottom),
-        fontsize = 15,
+        fontsize = 24,
         color = COLORS.muted,
     )
 
@@ -2594,7 +2605,7 @@ let
 
         ax2 = Mke.Axis(
             fig[2, col + 1];
-            title = "$(name): Measured Against Theory",
+            title = "Measured vs Theory",
             xlabel = "Theoretical HU",
             ylabel = col == 1 ? "Measured HU" : "",
         )
@@ -2876,7 +2887,7 @@ let
         """
     ## Summary
 
-    The Definition Flash modelled as itself, not as a re-badged Force: its own Geant4 detector
+    The Definition Flash modeled as itself, not as a re-badged Force: its own Geant4 detector
     table, its published geometry (595 / 1085.6 mm, 64 × 736 dexels at 0.70473 mm), anode angle
     (7°) and flat filtration (8.4 mm Al equivalent), and the physical Flash scan's dual-energy
     protocol (80 / Sn140 kVp with 0.4 mm Sn, dose-matched to its CTDIvol).
