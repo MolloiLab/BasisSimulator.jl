@@ -7,8 +7,8 @@
 nchannel_controls = (
     iodine_bounds = (-0.1f0, 0.4f0), # g/cm²
     water_bounds = (-2.0f0, 50.0f0), # g/cm²
-    outer_iterations = 16,           # numerical ceiling, not regularization
-    inner_iterations = 12,           # numerical ceiling, not regularization
+    outer_iterations = 16, # numerical ceiling, not regularization
+    inner_iterations = 12, # numerical ceiling, not regularization
     max_iodine_step = 0.05f0,
     max_water_step = 5.0f0,
     parameter_tolerance = 5.0f-5,

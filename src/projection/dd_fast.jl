@@ -274,7 +274,7 @@ end
 @inline function _dd_plen_walk(
     ::Val{M},
     lanes,
-    mask,
+    bricks,
     col::Int32,
     row::Int32,
     angle::Int32,
@@ -323,7 +323,7 @@ end
         norm,
         n_t,
         v_t,
-        vmin_t,
+        _,
         n_long,
         v_long,
         vmin_long,
@@ -356,41 +356,70 @@ end
 
     plens = ntuple(_ -> zero(T), Val(M))
     valid || return plens
+    nbx = _bricks_along(nx)
+    nbxy = nbx * _bricks_along(ny)
 
     # segment `seg` of `n_seg` along the integration axis (the whole walk by default)
     per_seg = cld(n_long, n_seg)
     il = seg * per_seg + Int32(1)
     il_end = min(n_long, (seg + Int32(1)) * per_seg)
+
+    # The voxels a ray crosses come in long runs of one material: a run's overlaps are summed in one
+    # register, and the lanes are touched only where the material changes.
+    run_mat = Int32(1)
+    run = zero(T)
+
+    # The footprint in voxels from the volume's centre (the isocentre), on each slab: the ray through
+    # the boundary `d` of the iso-plane is at d + lp · (s − d) / s_long at depth `lp`. Measured from
+    # the isocentre, not from the source, nothing large cancels in Float32.
+    inv_t = one(T) / v_t
+    inv_z = one(T) / vsz
+    inv_long = one(T) / s_long
+    tlo = dXlo * inv_t
+    thi = dXhi * inv_t
+    zlo = dZlo * inv_z
+    zhi = dZhi * inv_z
+    slope_tlo = (s_tran - dXlo) * inv_long * inv_t
+    slope_thi = (s_tran - dXhi) * inv_long * inv_t
+    slope_zlo = (sz - dZlo) * inv_long * inv_z
+    slope_zhi = (sz - dZhi) * inv_long * inv_z
+    area = v_t * vsz # of a voxel's face
+    half_t = T(n_t) * T(0.5)
+    half_z = T(nz) * T(0.5)
     while il <= il_end
         lp = fma(T(il) - T(0.5), v_long, vmin_long)
-        mag_fac = s_long / (s_long - lp)
-        inv_mf = one(T) / mag_fac
-        (it_s, it_e) = _dd_bounds(dXlo, dXhi, s_tran, vmin_t, v_t, inv_mf, n_t)
-        (ip_s, ip_e) = _dd_bounds(dZlo, dZhi, sz, vmz, vsz, inv_mf, nz)
-        it = it_s
-        while it <= it_e
-            t0 = _dd_edge(s_tran, vmin_t, T(it - Int32(1)), v_t, mag_fac)
-            t1 = _dd_edge(s_tran, vmin_t, T(it), v_t, mag_fac)
-            ox = _dd_overlap(dXlo, dXhi, min(t0, t1), max(t0, t1))
-            if ox > zero(T)
+        t_lo = max(fma(slope_tlo, lp, tlo), -half_t)
+        t_hi = min(fma(slope_thi, lp, thi), half_t)
+        z_lo = max(fma(slope_zlo, lp, zlo), -half_z)
+        z_hi = min(fma(slope_zhi, lp, zhi), half_z)
+        if t_hi > t_lo && z_hi > z_lo
+            inv_m = (s_long - lp) * inv_long # one over the slab's magnification
+            face = area / (inv_m * inv_m) # a voxel's face, projected onto the iso-plane
+            it = unsafe_trunc(Int32, t_lo + half_t)
+            iz = unsafe_trunc(Int32, z_lo + half_z)
+            while T(it) - half_t < t_hi
+                ox = (min(t_hi, T(it + Int32(1)) - half_t) - max(t_lo, T(it) - half_t)) *
+                    face
+                it += Int32(1)
                 ixv = vertical ? it : il
                 iyv = vertical ? il : it
-                ip = ip_s
-                while ip <= ip_e
-                    z0 = _dd_edge(sz, vmz, T(ip - Int32(1)), vsz, mag_fac)
-                    z1 = _dd_edge(sz, vmz, T(ip), vsz, mag_fac)
-                    oz = _dd_overlap(dZlo, dZhi, min(z0, z1), max(z0, z1))
-                    if oz > zero(T)
-                        mat = Int32(mask[ixv, iyv, ip]) + Int32(1)
-                        plens = _lane_add(plens, lanes, mat, ox * oz, norm)
-                    end
+                ip = iz
+                while T(ip) - half_z < z_hi
+                    oz = min(z_hi, T(ip + Int32(1)) - half_z) - max(z_lo, T(ip) - half_z)
                     ip += Int32(1)
+                    mat = Int32(bricks[_brick_index(ixv, iyv, ip, nbx, nbxy)]) + Int32(1)
+                    if mat != run_mat
+                        plens = _lane_add(plens, lanes, run_mat, run, norm)
+                        run_mat = mat
+                        run = zero(T)
+                    end
+                    run = fma(ox, oz, run)
                 end
             end
-            it += Int32(1)
         end
         il += Int32(1)
     end
+    plens = _lane_add(plens, lanes, run_mat, run, norm)
     return plens
 end
 
@@ -438,7 +467,8 @@ function _dd_fused_poly_plen!(
 ) where {M, T <: AbstractFloat}
     n_E = Int32(length(wη_gpu))
 
-    let mask = mask,
+    bricks = _bricks(mask)
+    let bricks = bricks,
         μ_tbl = μ_table_gpu,
         wη = wη_gpu,
         arc_det = arc_det,
@@ -471,7 +501,7 @@ function _dd_fused_poly_plen!(
         w2 = w2_gpu,
         o2 = out2,
         h2 = has2
-        AK.foreachindex(sinogram) do idx
+        _foreachindex(sinogram) do idx
             idx_0 = Int32(idx - 1)
             col = (idx_0 % nc) + Int32(1)
             idx_0 = idx_0 ÷ nc
@@ -481,7 +511,7 @@ function _dd_fused_poly_plen!(
             plens = _dd_plen_walk(
                 Val(M),
                 lanes,
-                mask,
+                bricks,
                 col,
                 row,
                 angle,
@@ -524,6 +554,7 @@ function _dd_fused_poly_plen!(
             )
         end
     end
+    release_backend!(bricks; collect = false)
     return sinogram
 end
 
@@ -619,7 +650,8 @@ function _dd_fused_spectral_plen!(
     arc_det::Bool,
     dγ::T,
 ) where {M, NB, T <: AbstractFloat}
-    let mask = mask,
+    bricks = _bricks(mask)
+    let bricks = bricks,
         μ_tbl = μ_table_gpu,
         W = W_gpu,
         ts = ts,
@@ -652,7 +684,7 @@ function _dd_fused_spectral_plen!(
         rc = row_center,
         ncnr = nc_nr,
         hbt = has_src_spectral
-        AK.foreachindex(pilot) do idx
+        _foreachindex(pilot) do idx
             idx_0 = Int32(idx - 1)
             col = (idx_0 % nc) + Int32(1)
             idx_0 = idx_0 ÷ nc
@@ -662,7 +694,7 @@ function _dd_fused_spectral_plen!(
             plens = _dd_plen_walk(
                 Val(M),
                 lanes,
-                mask,
+                bricks,
                 col,
                 row,
                 angle,
@@ -710,6 +742,7 @@ function _dd_fused_spectral_plen!(
             end
         end
     end
+    release_backend!(bricks; collect = false)
     return outputs_flat
 end
 
@@ -996,7 +1029,8 @@ function _dd_material_paths!(
     # write addresses `paths` by its four indices.
     domain = @view paths[1, :, :, :]
 
-    let mask = mask,
+    bricks = _bricks(mask)
+    let bricks = bricks,
         paths = paths,
         domain = domain,
         arc_det = arc_det,
@@ -1023,7 +1057,7 @@ function _dd_material_paths!(
         prs = prs,
         cc = col_center,
         rc = row_center
-        AK.foreachindex(domain) do idx
+        _foreachindex(domain) do idx
             idx_0 = Int32(idx - 1)
             col = (idx_0 % nc) + Int32(1)
             idx_0 = idx_0 ÷ nc
@@ -1033,7 +1067,7 @@ function _dd_material_paths!(
             plens = _dd_plen_walk(
                 Val(M),
                 lanes,
-                mask,
+                bricks,
                 col,
                 row,
                 angle,
@@ -1066,6 +1100,7 @@ function _dd_material_paths!(
             end
         end
     end
+    release_backend!(bricks; collect = false)
     return paths
 end
 
@@ -1104,7 +1139,8 @@ function _dd_lane_sums_split!(
     domain = @view partial[1, :, :, :, :]
     n_seg = Int32(size(partial, 5))
     n_views = Int32(size(partial, 4))
-    let mask = mask,
+    bricks = _bricks(mask)
+    let bricks = bricks,
         partial = partial,
         domain = domain,
         arc_det = arc_det,
@@ -1132,7 +1168,7 @@ function _dd_lane_sums_split!(
         prs = prs,
         cc = col_center,
         rc = row_center
-        AK.foreachindex(domain) do idx
+        _foreachindex(domain) do idx
             idx_0 = Int32(idx - 1)
             col = (idx_0 % nc) + Int32(1)
             idx_0 = idx_0 ÷ nc
@@ -1144,7 +1180,7 @@ function _dd_lane_sums_split!(
             plens = _dd_plen_walk(
                 Val(M),
                 lanes,
-                mask,
+                bricks,
                 col,
                 row,
                 angle,
@@ -1179,6 +1215,7 @@ function _dd_lane_sums_split!(
             end
         end
     end
+    release_backend!(bricks; collect = false)
     return partial
 end
 
@@ -1234,7 +1271,7 @@ function _dd_poly_from_paths!(
         w2 = w2_gpu,
         o2 = out2,
         h2 = has2
-        AK.foreachindex(sinogram) do idx
+        _foreachindex(sinogram) do idx
             idx_0 = Int32(idx - 1)
             col = (idx_0 % nc) + Int32(1)
             idx_0 = idx_0 ÷ nc

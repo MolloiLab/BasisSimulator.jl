@@ -745,7 +745,7 @@ _ts("entering add_system_noise_floor! testset")
             ref = copy(vol)
             ret = BS.add_system_noise_floor!(vol, σ)
             @test ret === vol # in-place identity contract
-            @test vol == ref  # bit-identical
+            @test vol == ref # bit-identical
         end
     end
 
@@ -791,7 +791,7 @@ _ts("entering add_system_noise_floor! testset")
         # at the same global-RNG state: with and without the seeded floor
         # call between them.
         Random.seed!(123)
-        _ = randn(Float32, 5)      # advance to a known state
+        _ = randn(Float32, 5) # advance to a known state
         target = randn(Float32, 5) # next 5 draws
 
         Random.seed!(123)
@@ -1053,7 +1053,7 @@ _ts("entering build_physics_config testset")
         )
     end
     energies = collect(20.0:1.0:120.0) # flat-ish proxy
-    weights = ones(length(energies))   # uniform — mean ≈ midpoint
+    weights = ones(length(energies)) # uniform — mean ≈ midpoint
 
     @testset "all toggles off → all-nothing PhysicsConfig" begin
         sc = BS.EICTScanner(
@@ -1699,8 +1699,6 @@ _ts("entering Workspace ctors — PCCT field invariants testset")
         for b in 1:length(s.scanner.energy_thresholds)
             @test size(ws.bins[b]) == sino_shape
         end
-        @test size(ws.sino_buf) == sino_shape
-        @test size(ws.scratch) == sino_shape
 
         # Spectral arrays sized to bin / energy counts.
         @test size(ws.I0, 3) == length(s.scanner.energy_thresholds)
@@ -1721,7 +1719,6 @@ _ts("entering Workspace ctors — PCCT field invariants testset")
         @test s.scanner.binning_factor == 1 # toy uses default
         @test ws.native_geom === nothing
         @test ws.native_bins === nothing
-        @test ws.native_sino_buf === nothing
         @test ws.native_outputs_flat === nothing
 
         # Tiled spectral buffers always allocated (the only forward-projection path).
@@ -1753,9 +1750,6 @@ _ts("entering Workspace ctors — EICT field invariants testset")
         sino_shape = (s.scanner.detector_cols, s.scanner.detector_rows, s.protocol.views)
 
         @test size(ws.sinogram) == sino_shape
-        @test size(ws.μ_volume) == size(s.phantom.mask)
-        @test size(ws.sino_mono) == sino_shape
-        @test size(ws.I_transmitted) == sino_shape
         @test size(ws.dispersion) == sino_shape
         @test size(ws.air_reference) == sino_shape[1:2]
         @test size(ws.physics_output) == sino_shape

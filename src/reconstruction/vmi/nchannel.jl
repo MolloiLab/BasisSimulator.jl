@@ -513,7 +513,7 @@ function nchannel_profile_tile!(
     fisher_condition_limit = controls.fisher_condition_limit
     air_gate = controls.air_gate
 
-    AK.foreachindex(sino_I) do idx
+    _foreachindex(sino_I) do idx
         # Ray coordinates, so a response that varies across the detector (a bowtie, or
         # per-acquisition air scaling) is looked up per ray. A response that does not vary is
         # stored with singleton ray axes; these collapse to 1, bit-identical to indexing Φ[e, k].

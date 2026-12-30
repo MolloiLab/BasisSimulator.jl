@@ -78,7 +78,7 @@ function _capture_pcct_raw_counts(
             i0 = I0,
             m = n_rays,
             off = Int32(b - 1) * n_rays
-            AK.foreachindex(input) do idx
+            _foreachindex(input) do idx
                 out[idx] = i0[(Int32(idx - 1) % m) + Int32(1) + off] * exp(-input[idx])
             end
         end
@@ -150,7 +150,7 @@ end
 function _scale_to_pixels!(native::AbstractArray{<:Real, 3}, binned, I0, bf::Integer)
     pixels = CartesianIndices(size(binned))
     n = Int32(bf)
-    AK.foreachindex(binned) do idx
+    _foreachindex(binned) do idx
         c, r, v = Tuple(pixels[idx])
         target = @inbounds I0[c, r] * exp(-binned[idx])
         c0, r0 = (Int32(c) - Int32(1)) * n, (Int32(r) - Int32(1)) * n
@@ -288,9 +288,6 @@ function simulate!(
                 weights = weights,
                 materials = mats,
                 ws_bins = ws.bins,
-                ws_μ_volume = ws.μ_volume,
-                ws_sino_buf = ws.sino_buf,
-                ws_scratch = ws.scratch,
                 ws_thresholds_T = ws.thresholds_T,
                 ws_R = ws.R,
                 ws_I0 = ws.I0,
@@ -304,8 +301,6 @@ function simulate!(
                 volume_extent = phantom.extent,
                 # Native-resolution forward projection path (used when bf > 1)
                 native_geom = ng_view,
-                ws_native_bins = ws.native_bins,
-                ws_native_sino_buf = ws.native_sino_buf,
                 ws_native_source_positions = ws.native_geom_source_positions,
                 ws_native_detector_centers = ws.native_geom_detector_centers,
                 ws_native_detector_u = ws.native_geom_detector_u,
@@ -547,9 +542,6 @@ function simulate!(
                 energies,
                 ws.weights,
                 mats;
-                ws_μ_volume = ws.μ_volume,
-                ws_sino_mono = ws.sino_mono,
-                ws_I_transmitted = ws.I_transmitted,
                 ws_weights_norm = ws.weights_norm,
                 ws_μ_lut_cpu = ws.μ_lut_cpu,
                 ws_μ_lut_gpu = ws.μ_lut_gpu,
@@ -572,7 +564,7 @@ function simulate!(
 
         # The dispersion of each ray, S₂/S₁: its signal variance per unit mean signal
         let d = ws.dispersion, s = ws.sinogram
-            AK.foreachindex(d) do idx
+            _foreachindex(d) do idx
                 d[idx] = exp(s[idx] - d[idx])
             end
         end
@@ -647,7 +639,7 @@ function simulate!(
         σ = σ,
         noisy = sim_opts.use_noise,
         linear = corrects_scatter
-        AK.foreachindex(sino) do idx
+        _foreachindex(sino) do idx
             λ = I0v * exp(-sino[idx])
             if noisy
                 λ += sqrt(max(disp[idx] * λ, zero(T))) * rg[idx] + σ * eg[idx]
@@ -667,7 +659,7 @@ function simulate!(
             g = copyto!(similar(ws.air_reference), T.(flat_field.gain)),
             o = copyto!(similar(ws.air_reference), T.(flat_field.offset)),
             ε = T(1.0e-10)
-            AK.foreachindex(sino) do idx
+            _foreachindex(sino) do idx
                 ray = (idx - 1) % ncnr + 1
                 a = max(air[ray], ε)
                 sino[idx] = (sino[idx] / a - o[ray]) / g[ray] * a
@@ -686,14 +678,14 @@ function simulate!(
     # ═══════════════════════════════════════════════════════════════════════
     eps = T(1.0e-10)
     let sino = ws.sinogram, air = ws.air_reference, ncnr = length(ws.air_reference)
-        AK.foreachindex(sino) do idx
+        _foreachindex(sino) do idx
             a = max(air[(idx - 1) % ncnr + 1], eps)
             sino[idx] = exp(-clamp(sino[idx], T(-1), T(15))) / a
         end
     end
     low_signal_correction_gpu!(ws.sinogram)
     let sino = ws.sinogram
-        AK.foreachindex(sino) do idx
+        _foreachindex(sino) do idx
             sino[idx] = -log(max(sino[idx], eps))
         end
     end
@@ -1773,7 +1765,7 @@ function reconstruct!(
                     col = (idx_0 % nc) + Int32(1)
                     row = ((idx_0 ÷ nc) % nr) + Int32(1)
                     k = (idx_0 ÷ (nc * nr)) + Int32(1) # slot within the subset
-                    a = aidx[k]                        # global view index
+                    a = aidx[k] # global view index
                     residual = sino[col, row, a] - ax[idx]
                     ax[idx] = dw[col, row, a] * residual
                 end

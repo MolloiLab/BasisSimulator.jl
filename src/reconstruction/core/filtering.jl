@@ -371,7 +371,7 @@ function cosine_weight!(sinogram::AbstractArray{T, 3}, geom::CTGeometry) where {
     dγ = T(geom.pixel_size / geom.SAD)
 
     # Use AcceleratedKernels.jl for parallel cosine weighting
-    AK.foreachindex(sinogram) do idx
+    _foreachindex(sinogram) do idx
         # Convert linear index to (col, row) using integer arithmetic (Int32 for GPU)
         idx_0 = Int32(idx - 1)
         col = (idx_0 % n_cols) + Int32(1)
@@ -478,7 +478,7 @@ function filter_sinogram!(
     filtered = ws_conv_scratch !== nothing ? ws_conv_scratch : similar(sinogram)
 
     # Step 3: Convolve each row with the filter kernel (GPU-parallel)
-    AK.foreachindex(sinogram) do idx
+    _foreachindex(sinogram) do idx
         # Convert linear index to (col, row, angle)
         idx_0 = Int32(idx - 1)
         col = (idx_0 % n_cols) + Int32(1)

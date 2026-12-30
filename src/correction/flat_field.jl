@@ -125,7 +125,7 @@ end
 
 function _apply_pcct_defects!(λ::NTuple{NB}, I0, F, pn, M) where {NB}
     dexels = CartesianIndices(size(λ[1]))
-    AK.foreachindex(λ[1]) do idx
+    _foreachindex(λ[1]) do idx
         c, r, v = Tuple(dexels[idx])
         e = ntuple(b -> @inbounds(λ[b][c, r, v]), Val(NB))
         a = sum(ntuple(b -> @inbounds(I0[c, r, b]), Val(NB)))
@@ -259,7 +259,7 @@ function _flat_field(
             simulate!(ws, air, p, opts; report_dose = false)
             _view_mean(exp.(.-ws.sinogram))
         finally
-            release_backend!(ws)
+            release_backend!(ws; collect = false)
         end
     end
     # y₁ = g + o, y₂ = g + 4o (the offset relative to the full current's air signal)
@@ -308,7 +308,7 @@ function _flat_field(
             ).pcct_sino.bins
             return [_view_mean(exp.(.-b)) for b in bins], copy(ws.I0_cpu)
         finally
-            release_backend!(ws)
+            release_backend!(ws; collect = false)
         end
     end
     air, I0 = transmission(unit, _air_phantom(phantom))
@@ -324,19 +324,20 @@ function _flat_field(
         slab = _water_slab(phantom, d)
         t, _ = transmission(unit, slab)
         t0, _ = transmission(nominal, slab)
-        # the slab's line integral
-        p = -log.(max.(sum(w[:, :, b] .* t0[b] for b in 1:nb), 1.0e-300))
-        for r in 1:nr, c in 1:nc
-            lit[c, r] || continue
-            P[c, r, k] = p[c, r]
-            for b in 1:nb
-                R[c, r, b, k] = t0[b][c, r] > 0 ?
-                    t[b][c, r] / gain[c, r, b] / t0[b][c, r] :
-                    1.0
-            end
-        end
+        _slab_gain!(view(P, :, :, k), view(R, :, :, :, k), lit, w, gain, t, t0)
     end
     return FlatFieldCalibration(gain, nothing, (p = P, r = R, w = w))
+end
+
+# One slab's line integral `p` in every pixel the beam reaches, and each bin's gain `r` there: its
+# transmission `t` over its gain in air and the nominal detector's transmission `t0`.
+function _slab_gain!(p, r, lit, w, gain, t, t0)
+    p[lit] .= -log.(max.(sum(w[:, :, b] .* t0[b] for b in eachindex(t0)), 1.0e-300))[lit]
+    for b in eachindex(t0)
+        lit_b = lit .& (t0[b] .> 0)
+        view(r, :, :, b)[lit_b] .= (t[b] ./ view(gain, :, :, b) ./ t0[b])[lit_b]
+    end
+    return nothing
 end
 
 # A scan corrected with the flat field `_calibrate_flat_field` measured (`simulate!`'s step): an energy
@@ -380,7 +381,7 @@ end
 # between its pixel's calibrated hardenings: the bins are divided by it.
 function _apply_hardening!(h::NTuple{NB}, P, R, w, K) where {NB}
     rays = CartesianIndices(size(h[1]))
-    AK.foreachindex(h[1]) do idx
+    _foreachindex(h[1]) do idx
         c, r, v = Tuple(rays[idx])
         y = ntuple(b -> @inbounds(w[c, r, b] * exp(-h[b][c, r, v])), Val(NB))
         tiny = oftype(@inbounds(P[c, r, 1]), 1.0e-30)
@@ -459,7 +460,8 @@ air and two water cylinders (20 and 35 cm), each at the protocol's tube current 
   recorded counts: pile-up migrates counts between bins as well as losing them, and how it does
   depends on the spectrum as well as the rate (a ray hardened by the patient piles up differently
   from an air ray at the same rate). `C` is fitted to every pixel, current and scan at once
-  (least squares in relative counts, smooth in rate and hardness), on a 33 × 6 grid.
+  (least squares in relative counts, smooth in rate and hardness, and as near the identity as the
+  scans allow), on a 65 × 12 grid.
 
 Pixels at a cylinder's edge, whose dexels see different rates, are left out. The scans run on the
 device of `phantom`, the scan's own, as for [`calibrate`](@ref); the scans are of air and
@@ -520,7 +522,7 @@ function _pileup(
                 )
                 [_view_mean(c) for c in r.raw_counts]
             finally
-                release_backend!(ws)
+                release_backend!(ws; collect = false)
             end
         end
     end
@@ -569,7 +571,10 @@ function _pileup(
 end
 
 # The matrices `C[:, :, k, m]` (bilinear in rate and hardness) with `N ≈ C(ρ, q) · R`, sample by sample:
-# least squares in relative counts, `C = I` at zero rate, smooth (second differences) in both.
+# least squares in relative counts, `C = I` at zero rate, smooth (second differences) in both. The bins
+# of the calibration's rays go together, so many matrices take them to the same counts; a weak pull to
+# the identity picks the one nearest no correction. Without it the counts' rounding picks, and rays of
+# other materials see the difference.
 function _fit_inverse_migration(
     R::Matrix{Float64},
     N::Matrix{Float64},
@@ -619,6 +624,12 @@ function _fit_inverse_migration(
             a = idx(j, 1, m)
             A[a, a] += λ0
             y[a] += λ0 * (i == j)
+        end
+        λI = 1.0e-5 * ns / (K * M)
+        for m in 1:M, k in 1:K, j in 1:nb
+            a = idx(j, k, m)
+            A[a, a] += λI
+            y[a] += λI * (i == j)
         end
         for j in 1:nb, m in 1:M, k in 2:(K - 1)
             _penalise!(A, (idx(j, k - 1, m), idx(j, k, m), idx(j, k + 1, m)), λ)
@@ -683,7 +694,7 @@ end
 function _apply_pileup!(h::NTuple{NB}, I0, C, hardness, K, dr, scale) where {NB}
     rays = CartesianIndices(size(h[1]))
     M = Int32(length(hardness))
-    AK.foreachindex(h[1]) do idx
+    _foreachindex(h[1]) do idx
         c, r, v = Tuple(rays[idx])
         y = ntuple(b -> @inbounds(I0[c, r, b] * exp(-h[b][c, r, v])), Val(NB))
         x = clamp(scale * sum(y) / dr, zero(dr), oftype(dr, K - 1))

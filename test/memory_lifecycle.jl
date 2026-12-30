@@ -39,7 +39,9 @@ end
     @test b.freed
 
     estimate = BS.estimate_pcct_workspace_bytes((1200, 20, 1200), (512, 512, 16), 4, 2)
-    @test estimate.gpu_bytes > 5 * 2^30
+    # 5 binned sinograms, 4 of counts and the 4 native bins (4 binned sinograms each)
+    @test estimate.gpu_bytes > 25 * 1200 * 20 * 1200 * 4
+    @test estimate.gpu_bytes < 3 * 2^30
     @test estimate.host_bytes > 0
     tiny = BS.estimate_pcct_workspace_bytes((8, 2, 4), (4, 4, 2), 4, 1)
     checked = BS.check_pcct_workspace_budget(cpu, tiny)

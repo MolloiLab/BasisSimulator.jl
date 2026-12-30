@@ -157,10 +157,10 @@ See also: [`focal_spot_small`](@ref), [`focal_spot_medium`](@ref),
 [`focal_spot_large`](@ref), [`compute_focal_spot_blur_fwhm`](@ref)
 """
 struct FocalSpot
-    width::Float64  # mm
+    width::Float64 # mm
     length::Float64 # mm
-    shape::Symbol   # :gaussian, :uniform, :bimodal
-    n_samples::Int  # samples per dimension for ray tracing
+    shape::Symbol # :gaussian, :uniform, :bimodal
+    n_samples::Int # samples per dimension for ray tracing
 end
 
 # =============================================================================
@@ -446,7 +446,7 @@ function apply_focal_spot_blur!(
     # GPU-native spatial convolution
     # let-bind to capture with concrete type (avoids Core.Box on GPU)
     let kernel = kernel, output = output, half_k = half_k, n_cols = n_cols, n_rows = n_rows
-        AK.foreachindex(sinogram) do idx
+        _foreachindex(sinogram) do idx
             idx_0 = Int32(idx - 1)
             col = (idx_0 % Int32(n_cols)) + Int32(1)
             idx_0 = idx_0 ÷ Int32(n_cols)

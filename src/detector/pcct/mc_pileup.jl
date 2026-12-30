@@ -79,6 +79,97 @@ function compute_mc_pileup_matrix(
     return S
 end
 
+# The signal's two sums (`_comparator_migration`) with a pulse of height `h` that arrived `y` ago.
+@inline function _add_pulse(a, b, h, y, τ)
+    e = h * exp(-y / τ)
+    return a + e, b + y * e
+end
+
+# The two sums a time `y` later, no pulse arriving or leaving.
+@inline function _decay(a, b, y, τ)
+    e = exp(-y / τ)
+    return a * e, (b + a * y) * e
+end
+
+# The largest of the pulses `first:last` at time `x` (0 if none is within reach).
+function _dominant_pulse(t, h, first, last, x, reach, τ)
+    best, dom = -1.0, 0
+    for k in last:-1:first
+        x - t[k] > reach && break
+        t[k] > x && continue
+        c = h[k] * _crrc(x - t[k], τ)
+        c >= best && (best = c; dom = k)
+    end
+    return dom
+end
+
+# The peaks of the summed signal of the pulses that arrive at the sorted times `t` with heights `h`,
+# sampled every τ/16: their times, their heights and the largest pulse under each.
+function _signal_peaks(t, h, τ)
+    reach = 10τ # a pulse is spent after 10 τ
+    dt = τ / 16
+    d = exp(-dt / τ)
+    peaks_t, peaks_s, peaks_pulse = Float64[], Float64[], Int[]
+    n = length(t)
+    i = 1
+    while i <= n
+        # the cluster of overlapping pulses
+        j = i
+        while j < n && t[j + 1] - t[j] < reach
+            j += 1
+        end
+        # an isolated pulse peaks at its height, τ after it
+        if j == i
+            push!(peaks_t, t[i] + τ)
+            push!(peaks_s, h[i])
+            push!(peaks_pulse, i)
+            i += 1
+            continue
+        end
+        # The summed signal at the samples x = t[i] + m dt. With a = Σ h e^{−(x − t)/τ} and
+        # b = Σ h (x − t) e^{−(x − t)/τ} over the pulses within reach it is (e/τ) b, and one step
+        # takes (a, b) to (a d, (b + a dt) d), d = e^{−dt/τ}.
+        lo, next = i, i # the pulses within reach are lo:(next - 1)
+        a, b, m = 0.0, 0.0, 0
+        s_prev2, s_prev = -Inf, -Inf
+        x, x_end = t[i], t[j] + reach
+        while x <= x_end
+            while next <= j && t[next] <= x
+                a, b = _add_pulse(a, b, h[next], x - t[next], τ)
+                next += 1
+            end
+            while lo < next && x - t[lo] > reach
+                a, b = _add_pulse(a, b, -h[lo], x - t[lo], τ)
+                lo += 1
+            end
+            s = b * ℯ / τ
+            if s_prev > s_prev2 && s_prev >= s && s_prev > 0
+                push!(peaks_t, x - dt)
+                push!(peaks_s, s_prev)
+                push!(peaks_pulse, _dominant_pulse(t, h, i, next - 1, x - dt, reach, τ))
+            end
+            falling = s < s_prev && b > a * τ
+            s_prev2, s_prev = s_prev, s
+            if falling
+                # it falls until a pulse arrives or leaves: go to the last sample before that
+                next > j && lo >= next && break
+                event = next <= j ? min(t[next], t[lo] + reach) : t[lo] + reach
+                skip = floor(Int, (event - x) / dt) - 1
+                if skip > 1
+                    a, b = _decay(a, b, skip * dt, τ)
+                    m += skip
+                    s_prev2, s_prev = Inf, b * ℯ / τ
+                end
+            end
+            a, b = (a * d, (b + a * dt) * d)
+            m += 1
+            x = t[i] + m * dt
+        end
+        i = j + 1
+    end
+    return peaks_t, peaks_s, peaks_pulse
+end
+
 # The pulse train: arrival times, heights and their bins; the summed signal's peaks, each
 # charged to its dominant pulse; one comparator per threshold.
 function _comparator_migration(thr, p_height, edges, rate_ns, dead_ns, τ, n, rng)
@@ -97,47 +188,8 @@ function _comparator_migration(thr, p_height, edges, rate_ns, dead_ns, τ, n, rn
         b > 0 && (truth[b] += 1)
     end
 
-    reach = 10τ # a pulse is spent after 10 τ
-    dt = τ / 16
-    peaks_t, peaks_s, peaks_bin = Float64[], Float64[], Int[]
-    i = 1
-    while i <= n
-        # the cluster of overlapping pulses
-        j = i
-        while j < n && t[j + 1] - t[j] < reach
-            j += 1
-        end
-        # an isolated pulse peaks at its height, τ after it
-        if j == i
-            push!(peaks_t, t[i] + τ)
-            push!(peaks_s, h[i])
-            push!(peaks_bin, bin_of(h[i]))
-            i += 1
-            continue
-        end
-        lo = i
-        s_prev2, s_prev, peak_dom = -Inf, -Inf, 0
-        for x in t[i]:dt:(t[j] + reach)
-            while lo <= j && x - t[lo] > reach
-                lo += 1
-            end
-            s, best, dom = 0.0, -1.0, 0
-            for k in lo:j
-                t[k] > x && break
-                c = h[k] * _crrc(x - t[k], τ)
-                s += c
-                c > best && (best = c; dom = k)
-            end
-            if s_prev > s_prev2 && s_prev >= s && s_prev > 0
-                push!(peaks_t, x - dt)
-                push!(peaks_s, s_prev)
-                push!(peaks_bin, peak_dom)
-            end
-            s_prev2, s_prev = s_prev, s
-            peak_dom = dom > 0 ? bin_of(h[dom]) : 0
-        end
-        i = j + 1
-    end
+    peaks_t, peaks_s, peaks_pulse = _signal_peaks(t, h, τ)
+    peaks_bin = [bin_of(h[k]) for k in peaks_pulse]
 
     C = zeros(nb, nb) # counts at comparator k, by bin
     for k in 1:nb

@@ -215,7 +215,7 @@ function apply_cong!(
     n_col = Int(size(sino_low, 1))
     n_row = Int(size(sino_low, 2))
 
-    AK.foreachindex(sino_low) do idx
+    _foreachindex(sino_low) do idx
         i0 = idx - 1
         col = (i0 % n_col) + 1
         row = ((i0 ÷ n_col) % n_row) + 1

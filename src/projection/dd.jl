@@ -762,7 +762,7 @@ function dd_forward_project!(
     du = _dd_geom_array(ws_detector_u, volume, geom.detector_u, T)
     dv = _dd_geom_array(ws_detector_v, volume, geom.detector_v, T)
 
-    AK.foreachindex(sinogram) do idx
+    _foreachindex(sinogram) do idx
         idx_0 = Int32(idx - 1)
         col = (idx_0 % n_cols) + Int32(1)
         idx_0 = idx_0 ÷ n_cols
@@ -873,7 +873,7 @@ function _dd_forward_project_arc_rowtile4!(
         cc = cc,
         rc = rc,
         dγ = dγ
-        AK.foreachindex(sino) do idx
+        _foreachindex(sino) do idx
             idx0 = Int32(idx - 1)
             col = (idx0 % nc) + Int32(1)
             idx0 = idx0 ÷ nc

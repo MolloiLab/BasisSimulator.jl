@@ -17,8 +17,8 @@
             e, w = BS.load_spectrum(kVp; source = :xspect)
             @test length(e) == length(w)
             @test length(e) > 0
-            @test all(>=(0), w)          # photon counts non-negative
-            @test issorted(e)            # energy grid monotonic
+            @test all(>=(0), w) # photon counts non-negative
+            @test issorted(e) # energy grid monotonic
             @test maximum(e) < kVp + 1.0 # max E bounded by kVp
         end
     end
@@ -39,16 +39,16 @@
     end
 
     @testset "validation errors" begin
-        @test_throws ErrorException BS.load_spectrum(60)                      # bad kVp
+        @test_throws ErrorException BS.load_spectrum(60) # bad kVp
         @test_throws ErrorException BS.load_spectrum(120; target_angle = 5.0) # bad angle
-        @test_throws ErrorException BS.load_spectrum(120; source = :bogus)    # bad source
+        @test_throws ErrorException BS.load_spectrum(120; source = :bogus) # bad source
         # 90 kVp not in xcist
         @test_throws ErrorException BS.load_spectrum(90; source = :xcist)
     end
 end
 
-@testset "load_spectrum_unfiltered — IPEM 78" begin
-    for angle in (8, 10), kVp in (80, 100, 120, 140)
+@testset "load_spectrum_unfiltered — IPEM 78, and 135 kVp" begin
+    for angle in (8, 10), kVp in (80, 100, 120, 135, 140)
         e, w = BS.load_spectrum_unfiltered(kVp; anode_angle = angle)
         @test length(e) == length(w)
         @test all(>=(0), w)
@@ -58,6 +58,26 @@ end
         # First non-zero bin should be > 0 — characteristic line / bremsstrahlung onset.
         @test minimum(e) > 0
     end
+
+    # 135 kVp is built from the 120 and 140 kVp tables, so it lies between them
+    for angle in (8, 10)
+        filtered(kVp) = BS.filter_spectrum(
+            BS.load_spectrum_unfiltered(kVp; anode_angle = angle)...;
+            filters = [("Al", 9.18)],
+        )
+        (e120, w120), (e135, w135), (e140, w140) = filtered.((120, 135, 140))
+        @test sum(w120) < sum(w135) < sum(w140)
+        mean_energy = BS.spectrum_mean_energy
+        @test mean_energy(e120, w120) < mean_energy(e135, w135) < mean_energy(e140, w140)
+        @test maximum(e135) == 135.0
+        # the tungsten Kα1 line stays in its bin
+        @test e135[argmax(w135)] == 59.5 == e140[argmax(w140)]
+    end
+    @test BS.spectrum_mean_energy(BS.filter_spectrum(
+        BS.load_spectrum_unfiltered(135)...;
+        filters = [("Al", 9.18)],
+    )...) ≈
+        67.3 atol = 0.1
 
     @test_throws ErrorException BS.load_spectrum_unfiltered(50)
     @test_throws ErrorException BS.load_spectrum_unfiltered(120; anode_angle = 7)
@@ -245,8 +265,8 @@ end
 @testset "constant_dose_protocol" begin
     base = BS.CTProtocol(; mA = 200.0, views = 1000)
     new = BS.constant_dose_protocol(base, 500)
-    @test new.mA == 200.0     # mA preserved
-    @test new.views == 500    # views changed
+    @test new.mA == 200.0 # mA preserved
+    @test new.views == 500 # views changed
     @test new.kVp == base.kVp # other fields preserved
     @test new.rotation_time == base.rotation_time
     @test new.collimation_mm == base.collimation_mm

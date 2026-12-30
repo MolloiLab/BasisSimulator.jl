@@ -72,5 +72,6 @@ include("scatter_library.jl")
     end
     @testset "source/" begin
         include("source.jl")
+        include("source_transmission.jl")
     end
 end

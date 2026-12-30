@@ -46,7 +46,7 @@ _dose_protocol(; kVp = 120, mA = 350.0, kwargs...) = BS.CTProtocol(;
     )
     # IPEM-78, 10° tungsten anode behind 7 mm Al, at 1 m: 83 µGy/mAs at 120 kVp
     @test 1000 * kerma(120) ≈ 83.0 rtol = 0.01
-    @test issorted([kerma(k) for k in (80, 100, 120, 140)])
+    @test issorted([kerma(k) for k in (80, 100, 120, 135, 140)])
     @test kerma(120; filters = [("Al", 2.0)]) < kerma(120)
 
     src = BS.dose_source(_dose_scanner(), _dose_protocol())
@@ -295,7 +295,7 @@ end
     BS.empty_ctdi_cache!()
     recold = @elapsed recomputed = BS.ctdi100(src; n_histories = 400_000)
     @test recomputed == first_call # same seed, same answer
-    @test recold > 10 * warm       # and it really was computed again
+    @test recold > 10 * warm # and it really was computed again
     # the other two caches of the same shape
     @test BS.empty_water_μ_cache!() === nothing
     @test BS.empty_pileup_cache!() === nothing

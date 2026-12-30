@@ -243,7 +243,7 @@ end
     default = BS.tlbf_denoise(iodine, water, expected, measured)
     @test default.sino_iodine ≈ spatial.sino_iodine &&
         default.sino_water ≈ spatial.sino_water
-    @test std(spatial.sino_water) < 0.7 * std(water)           # it smooths
+    @test std(spatial.sino_water) < 0.7 * std(water) # it smooths
     @test mean(spatial.sino_water) ≈ mean(water) rtol = 1.0e-3 # and preserves the mean
 
     # by hand at an interior ray, radius 1: 3×3 Gaussian with circular views
@@ -394,9 +394,9 @@ end
         basis.normal_WW,
         controls,
     )
-    @test ours[1] == theirs[1]                         # iodine, bit for bit
-    @test ours[2] == theirs[2]                         # water
-    @test ours[3:5] == theirs[3:5]                     # Fisher information
+    @test ours[1] == theirs[1] # iodine, bit for bit
+    @test ours[2] == theirs[2] # water
+    @test ours[3:5] == theirs[3:5] # Fisher information
     @test ours[6] == theirs[6] && ours[7] == theirs[7] # quality flags, score
     @test ours[8] == theirs[8] && ours[9] == theirs[9] # iteration counts
 
@@ -584,7 +584,7 @@ end
     uniform = recon(weights = :uniform)
     ones_map = recon(weights = ones(Float32, size(sino)))
     @test uniform ≈ ones_map rtol = 1.0e-4 # the same weighting, spelled two ways
-    @test uniform != transmission          # and not the Poisson heuristic
+    @test uniform != transmission # and not the Poisson heuristic
     @test mean(uniform[19:30, 19:30, 1]) ≈ 0.19 rtol = 0.05
     @test_throws ArgumentError recon(weights = :bogus)
     @test_throws DimensionMismatch recon(weights = ones(Float32, 4, 4, 4))

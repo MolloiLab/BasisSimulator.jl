@@ -52,7 +52,7 @@ GOS detectors have moderate afterglow with ~1-2% lag.
 Two-component decay: fast (~1ms) and slow (~10ms).
 """
 function lag_gadox(; frame_time::Float64 = 0.5)
-    amplitudes = [0.01, 0.005]   # 1% fast + 0.5% slow
+    amplitudes = [0.01, 0.005] # 1% fast + 0.5% slow
     time_constants = [1.0, 10.0] # 1ms and 10ms decay
     return LagModel(amplitudes, time_constants, frame_time)
 end
@@ -125,7 +125,7 @@ function apply_lag!(
 
     intensity = ws_intensity !== nothing ? ws_intensity : similar(sinogram)
     let intensity = intensity
-        AK.foreachindex(sinogram) do idx
+        _foreachindex(sinogram) do idx
             intensity[idx] = exp(-sinogram[idx])
         end
     end
@@ -138,7 +138,7 @@ function apply_lag!(
         n_frames = n_frames,
         n_cols = n_cols,
         n_rows = n_rows
-        AK.foreachindex(sinogram) do idx
+        _foreachindex(sinogram) do idx
             idx_0 = Int32(idx - 1)
             col = (idx_0 % Int32(n_cols)) + Int32(1)
             idx_0 = idx_0 ÷ Int32(n_cols)

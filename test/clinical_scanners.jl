@@ -16,6 +16,8 @@ _differing(a, b) = [
             (SOMATOM_FORCE_B, EICTScanner),
             (SOMATOM_DEFINITION_FLASH, EICTScanner),
             (SOMATOM_DEFINITION_FLASH_B, EICTScanner),
+            (BRILLIANCE_ICT, EICTScanner),
+            (AQUILION_ONE, EICTScanner),
         )
         @test s isa family{Float64}
         # a copy with nothing replaced is the same scanner
@@ -55,6 +57,39 @@ _differing(a, b) = [
         [:detector_cols, :scan_diameter]
     @test SOMATOM_DEFINITION_FLASH_B.detector_cols == 480 &&
         SOMATOM_DEFINITION_FLASH_B.scan_diameter == 334.0
+
+    # the documented coverages: 80 mm of the iCT 256, 160 mm of the Aquilion ONE, each over 50 cm
+    for (s, coverage) in ((BRILLIANCE_ICT, 80.0), (AQUILION_ONE, 160.0))
+        @test s.detector_rows * s.detector_row_size ≈ coverage rtol = 1.0e-3
+        half_fan = s.detector_cols * s.detector_col_size / s.source_to_isocenter / 2
+        @test 2 * s.source_to_isocenter * sin(half_fan) ≈ 500.0 rtol = 0.02
+        @test s.scan_diameter == 500.0 && s.detector_material == :ufc
+    end
+end
+
+@testset "fitted flat filters give the measured half-value layers" begin
+    # Added aluminium that halves the air kerma on the central ray. Measured, mm Al: Trattner et al.
+    # 2017 (Brilliance iCT) and Ito et al. 2026 (Aquilion ONE PRISM).
+    kerma(scanner, kVp, al_mm) = air_kerma_free_in_air(dose_source(
+        scanner,
+        CTProtocol(;
+            kVp,
+            mA = 100.0,
+            views = 100,
+            rotation_time = 0.5,
+            collimation_mm = 5.0,
+            additional_filters = [("Al", al_mm)],
+        ),
+    ))
+    for (scanner, measured) in (
+            (BRILLIANCE_ICT, ((80, 6.4), (100, 7.7), (120, 8.8))),
+            (AQUILION_ONE, ((80, 6.0), (100, 7.4), (120, 8.5))),
+        )
+        for (kVp, hvl) in measured
+            transmission(al_mm) = kerma(scanner, kVp, al_mm) / kerma(scanner, kVp, 0.0)
+            @test transmission(hvl - 0.1) > 0.5 > transmission(hvl + 0.1)
+        end
+    end
 end
 
 @testset "scanner variants: the copy constructor" begin

@@ -348,7 +348,7 @@ function _contract_axis(
     sz = ntuple(k -> k == d ? n_dst : size(f, k), 3)
     out = similar(f, Float64, sz)
     n1, n2 = sz[1], sz[2]
-    AK.foreachindex(out) do idx
+    _foreachindex(out) do idx
         r = idx - 1
         i1 = r % n1 + 1
         r ÷= n1

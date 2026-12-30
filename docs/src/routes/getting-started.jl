@@ -594,7 +594,7 @@ enhancement = after .- before""",
                                     ],
                                     [
                                         "tube voltage",
-                                        "kVp: 80, 100, 120 or 140",
+                                        "kVp: 80, 100, 120, 135 or 140",
                                         c("CTProtocol(kVp)"),
                                     ],
                                     [
@@ -662,7 +662,7 @@ enhancement = after .- before""",
                         bullets(
                             (
                                 c("kVp"),
-                                " is 80, 100, 120 or 140, the tube voltages with measured spectra. Anything else is an error. ",
+                                " is 80, 100, 120, 135 or 140, the tube voltages with a bundled spectrum. Anything else is an error. ",
                                 "Siemens's Sn150 is out of reach; the examples use Sn140.",
                             ),
                             (
@@ -1341,8 +1341,8 @@ julia --project=docs -t auto -e 'using Pluto; Pluto.run()'""",
                                 ),
                             ),
                             edge(
-                                "\"kVp must be one of (80, 100, 120, 140)\"",
-                                ("Spectra exist for those four tube voltages."),
+                                "\"kVp must be one of (80, 100, 120, 135, 140)\"",
+                                ("Spectra exist for those five tube voltages."),
                                 (
                                     "Use the nearest of them; 150 kVp is not available, so Sn150 protocols use Sn140."
                                 ),

@@ -20,7 +20,7 @@ The presets live in [`DETECTOR_MATERIALS`](@ref).
 """
 struct DetectorMaterial
     name::String
-    density::Float64                   # g/cm³
+    density::Float64 # g/cm³
     mass_fractions::Dict{Int, Float64} # Z => mass fraction (sums to 1)
 end
 
@@ -188,7 +188,7 @@ function linear_attenuation(m::DetectorMaterial, energy_keV::Real; kind::Symbol 
                 process,
             ))
         for (z, w) in m.mass_fractions
-    )                          # cm²/g
+    ) # cm²/g
     return μρ * m.density / 10 # 1/mm
 end
 

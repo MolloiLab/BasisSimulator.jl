@@ -189,7 +189,7 @@ function apply_heel_effect!(
 
     # Precompute reference angle attenuation for normalization
     # We normalize to the central ray (θ = 0) so that center intensity = 1.0
-    sin_ref = sin(θ_anode)          # Reference at central ray
+    sin_ref = sin(θ_anode) # Reference at central ray
     sin_ref = max(sin_ref, T(0.01)) # Prevent division by zero
     exp_ref = -μ_target * d * cos_θ_anode / sin_ref
     I_ref = exp(clamp(exp_ref, T(-700), T(700)))
@@ -198,7 +198,7 @@ function apply_heel_effect!(
     # Clamp to at least θ_anode/3 to keep attenuation physically reasonable
     θ_min = θ_anode / T(3)
 
-    AK.foreachindex(intensity) do idx
+    _foreachindex(intensity) do idx
         idx_0 = Int32(idx - 1)
         idx_0 = idx_0 ÷ Int32(n_cols)
         row = (idx_0 % Int32(n_rows)) + Int32(1)
@@ -249,9 +249,9 @@ Get approximate attenuation coefficient for target material at ~60 keV.
 function get_target_attenuation(material::Symbol)
     # Approximate μ values at 60 keV (cm⁻¹)
     μ_values = Dict(
-        :tungsten => 85.0,   # W, Z=74
+        :tungsten => 85.0, # W, Z=74
         :molybdenum => 20.0, # Mo, Z=42
-        :rhodium => 25.0,    # Rh, Z=45
+        :rhodium => 25.0, # Rh, Z=45
     )
     return get(μ_values, material, 85.0)
 end
@@ -288,12 +288,19 @@ function compute_heel_spectral(
     geom::CTGeometry,
     energies_keV::Vector{Float64},
 )
-    if !heel.enabled || heel.effective_thickness_mm <= 0
-        return ones(Float64, geom.n_cols, geom.n_rows, length(energies_keV))
-    end
+    rows = _heel_factor(heel, geom, energies_keV)
+    return repeat(reshape(rows, 1, size(rows)...); outer = (geom.n_cols, 1, 1))
+end
 
-    n_cols = geom.n_cols
+# The heel effect's transmission by detector row and energy, `[rows, energies]`: it is flat along the fan.
+function _heel_factor(heel::HeelEffect, geom::CTGeometry, energies_keV::Vector{Float64})
     n_rows = geom.n_rows
+    (!heel.enabled || heel.effective_thickness_mm <= 0) && return ones(
+        Float64,
+        n_rows,
+        length(energies_keV),
+    )
+
     n_energies = length(energies_keV)
 
     θ_anode = heel.anode_angle_deg * π / 180.0
@@ -323,7 +330,7 @@ function compute_heel_spectral(
         XA.Elements.Tungsten
     end
 
-    transmission = ones(Float64, n_cols, n_rows, n_energies)
+    transmission = ones(Float64, n_rows, n_energies)
 
     for (e_idx, E) in enumerate(energies_keV)
         # Energy-dependent linear attenuation of target material
@@ -339,10 +346,7 @@ function compute_heel_spectral(
             I_row = exp(clamp(-μ_E * d_cm * cos_θ / sin_eff, -700.0, 700.0))
             # When I_ref is vanishingly small (e.g., < 1e-30 at very low energies), no photons
             # survive at any angle and the ratio is meaningless: no modulation.
-            ratio = I_ref > 1.0e-30 ? I_row / I_ref : 1.0
-            for col in 1:n_cols
-                transmission[col, row, e_idx] = ratio
-            end
+            transmission[row, e_idx] = I_ref > 1.0e-30 ? I_row / I_ref : 1.0
         end
     end
 

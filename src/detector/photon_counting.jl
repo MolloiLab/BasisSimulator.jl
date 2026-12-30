@@ -56,8 +56,8 @@ Semiconductor materials used in photon-counting detectors.
 """
 @enum DetectorMaterialPCCT begin
     CDTE_MATERIAL # Cadmium Telluride (Siemens NAEOTOM)
-    CZT_MATERIAL  # Cadmium Zinc Telluride
-    SI_MATERIAL   # Silicon (lower Z, limited stopping power)
+    CZT_MATERIAL # Cadmium Zinc Telluride
+    SI_MATERIAL # Silicon (lower Z, limited stopping power)
 end
 
 for (label, what, syms) in (
@@ -229,7 +229,7 @@ function spatial_bin!(
     f = Int32(factor)
 
     let inp = input, out = output, oc = Int32(out_cols), or_ = Int32(out_rows), bf = f
-        AK.foreachindex(out) do idx
+        _foreachindex(out) do idx
             idx_0 = Int32(idx - 1)
             col = (idx_0 % oc) + Int32(1)
             idx_0 = idx_0 ÷ oc
@@ -254,6 +254,12 @@ end
 # =============================================================================
 # Main PCCT Forward Projection API
 # =============================================================================
+
+# The `n_bins` arrays of `shape` that lie one after another in `flat`, as views of it.
+_flat_bins(flat::AbstractVector, shape, n_bins::Integer) = [
+    reshape(view(flat, ((b - 1) * prod(shape) + 1):(b * prod(shape))), shape)
+    for b in 1:n_bins
+]
 
 """
     _normalize_bins_per_ray!(bins, I0, …; bf)
@@ -309,7 +315,7 @@ function _normalize_bins_per_ray!(
     eps_val = T(1.0e-10)
     for b in 1:n_bins
         let ba = bins[b], i0 = I0_use, off = Int32(b - 1) * ncnr, eps = eps_val, m = ncnr
-            AK.foreachindex(ba) do idx
+            _foreachindex(ba) do idx
                 ray = (Int32(idx - 1) % m) + Int32(1)
                 ba[idx] = -log(max(ba[idx], eps) / i0[ray + off])
             end
@@ -380,7 +386,7 @@ pcct_sino = pcct_forward_project(
 )
 
 # Access energy bins
-low_E_sino = pcct_sino.bins[1]  # 20-35 keV
+low_E_sino = pcct_sino.bins[1] # 20-35 keV
 high_E_sino = pcct_sino.bins[4] # 70+ keV
 ```
 
@@ -396,9 +402,6 @@ function pcct_forward_project(mask::AbstractArray{
     I0::Real = 1.0e6,
     # Workspace buffers (optional — allocate internally if not provided)
     ws_bins = nothing,
-    ws_μ_volume = nothing,
-    ws_sino_buf = nothing,
-    ws_scratch = nothing,
     ws_thresholds_T = nothing,
     # Pre-computed spectral data (optional — compute internally if not provided)
     ws_R = nothing, # spectral response matrix (n_energies × n_bins)
@@ -418,11 +421,8 @@ function pcct_forward_project(mask::AbstractArray{
     # Native-resolution forward projection (spatial binning)
     # CTGeometry at native dexel resolution (nothing = no binning)
     native_geom = nothing,
-    ws_native_bins = nothing, # per-bin sinograms at native res
-    ws_native_sino_buf = nothing, # Siddon scratch at native res
     ws_native_scratch = nothing, # scratch at native res
     # μ volume (same as binned — phantom hasn't changed)
-    ws_native_μ_volume = nothing,
     ws_native_source_positions = nothing,
     ws_native_detector_centers = nothing,
     ws_native_detector_u = nothing,
@@ -481,9 +481,12 @@ function pcct_forward_project(mask::AbstractArray{
     # TILED SPECTRAL PATH: fused DDA with multi-output (K=16 per tile)
     # Requires: μ_table_gpu + W_matrix_gpu + outputs_flat + spectral response
     # =========================================================================
-    if ws_μ_table_gpu !== nothing &&
-            ws_W_matrix_gpu !== nothing &&
-            ws_outputs_flat !== nothing
+    _outputs_flat = use_native ? ws_native_outputs_flat : ws_outputs_flat
+    if ws_μ_table_gpu !== nothing && ws_W_matrix_gpu !== nothing
+        _outputs_flat === nothing &&
+            throw(ArgumentError(
+                "the workspace's spectral tables come with its flat output buffer at the projection's resolution",
+            ))
         @info "PCCT TILED PATH: K=16, n_energies=$n_energies, n_bins=$n_bins, mask=$(size(mask))" maxlog = 1
 
         TILE_K = 16
@@ -496,22 +499,16 @@ function pcct_forward_project(mask::AbstractArray{
         _ws_u = use_native ? ws_native_detector_u : ws_detector_u
         _ws_v = use_native ? ws_native_detector_v : ws_detector_v
 
-        # Select outputs_flat buffer (native or binned)
-        _outputs_flat = use_native ? ws_native_outputs_flat : ws_outputs_flat
         _proj_geom = use_native ? native_geom : geom
         _proj_n_elements = prod(proj_shape)
 
         # Zero-initialize outputs_flat
         fill!(_outputs_flat, zero(T))
 
-        # Pilot array for AK.foreachindex (sinogram-shaped, provides iteration count)
-        _pilot = if use_native
-            ws_native_sino_buf !== nothing ?
-                ws_native_sino_buf :
-                similar(mask, T, proj_shape)
-        else
-            ws_sino_buf !== nothing ? ws_sino_buf : similar(mask, T, binned_shape)
-        end
+        # the projection's bins, one after another in the flat buffer; the first also gives the
+        # kernel its shape
+        flat_bins = _flat_bins(_outputs_flat, proj_shape, n_bins)
+        _pilot = first(flat_bins)
 
         # Per-tile subset copy + kernel call (same approach as EICT tiled path)
         n_regions = size(ws_μ_table_gpu, 1)
@@ -601,36 +598,14 @@ function pcct_forward_project(mask::AbstractArray{
 
         @label tiles_done
 
-        # Unpack outputs_flat → bins (or native_bins if spatial binning)
+        # The flat buffer's bins → the binned bins
         if use_native
-            # Native-res: unpack to native_bins, then spatial_bin → bins
-            proj_bins = if ws_native_bins !== nothing
-                ws_native_bins
-            else
-                [similar(mask, T, proj_shape) for _ in 1:n_bins]
-            end
             for b in 1:n_bins
-                # Copy from flat buffer to 3D bin array
-                offset = (b - 1) * _proj_n_elements
-                let pbin = proj_bins[b], oflat = _outputs_flat, off = offset
-                    AK.foreachindex(pbin) do idx
-                        pbin[idx] = oflat[idx + off]
-                    end
-                end
-            end
-            for b in 1:n_bins
-                spatial_bin!(bins[b], proj_bins[b], bf)
+                spatial_bin!(bins[b], flat_bins[b], bf)
             end
         else
-            # Direct: unpack flat buffer → bins
-            n_elements = prod(binned_shape)
             for b in 1:n_bins
-                offset = (b - 1) * n_elements
-                let ba = bins[b], oflat = _outputs_flat, off = offset
-                    AK.foreachindex(ba) do idx
-                        ba[idx] = oflat[idx + off]
-                    end
-                end
+                copyto!(bins[b], flat_bins[b])
             end
         end
 
@@ -669,9 +644,7 @@ function pcct_forward_project(mask::AbstractArray{
 
     # Native-res per-bin count sinograms (for spatial binning)
     proj_bins = if use_native
-        nb = ws_native_bins !== nothing ?
-            ws_native_bins :
-            [similar(mask, T, proj_shape) for _ in 1:n_bins]
+        nb = [similar(mask, T, proj_shape) for _ in 1:n_bins]
         for bin in nb
             fill!(bin, zero(T))
         end
@@ -684,20 +657,10 @@ function pcct_forward_project(mask::AbstractArray{
     accum_bins = use_native ? proj_bins : bins
 
     # Temporary μ-volume (reused across energies, same device as mask)
-    μ_volume = if use_native && ws_native_μ_volume !== nothing
-        ws_native_μ_volume
-    elseif ws_μ_volume !== nothing
-        ws_μ_volume
-    else
-        similar(mask, T, size(mask))
-    end
+    μ_volume = similar(mask, T, size(mask))
 
     # Temporary sinogram buffer at projection resolution
-    sino_buf = if use_native
-        ws_native_sino_buf !== nothing ? ws_native_sino_buf : similar(mask, T, proj_shape)
-    else
-        ws_sino_buf !== nothing ? ws_sino_buf : similar(mask, T, binned_shape)
-    end
+    sino_buf = similar(mask, T, proj_shape)
 
     # Geometry arrays for Siddon (native or binned)
     _ws_src = use_native ? ws_native_source_positions : ws_source_positions
@@ -768,7 +731,7 @@ function pcct_forward_project(mask::AbstractArray{
             end
             if ws_source_spectral === nothing
                 let wt = I0_T * w_T * R_val, ba = accum_bins[b]
-                    AK.foreachindex(sino_buf) do idx
+                    _foreachindex(sino_buf) do idx
                         ba[idx] += wt * exp(-sino_buf[idx])
                     end
                 end
@@ -779,7 +742,7 @@ function pcct_forward_project(mask::AbstractArray{
                     bt = ws_source_spectral,
                     m = Int32(size(sino_buf, 1) * size(sino_buf, 2)),
                     off = Int32(e_idx - 1) * Int32(size(sino_buf, 1) * size(sino_buf, 2))
-                    AK.foreachindex(sino_buf) do idx
+                    _foreachindex(sino_buf) do idx
                         ray = (Int32(idx - 1) % m) + Int32(1)
                         ba[idx] += wt * bt[ray + off] * exp(-sino_buf[idx])
                     end
@@ -935,6 +898,8 @@ _poisson_sample(rng, λ::Real) = Int(first(_poisson_draw(rng, Float64(λ))))
 # The sampler, in λ's precision (Float32 on a device): the count, as a number of that type, and
 # the stream past the variates it used. `rng` is an `AbstractRNG` or a `_DrawStream`.
 @inline function _poisson_draw(rng, λ::T) where {T <: AbstractFloat}
+    # a mean that is not a number is not a count: the rejection loop below would never end on it
+    isfinite(λ) || return (λ, rng)
     if λ < T(1.0e-10)
         return (zero(T), rng)
     elseif λ < 10
@@ -1009,7 +974,7 @@ dispatch through this function to ensure material-agnostic operation.
 ```julia
 props = get_detector_material_properties(CDTE_MATERIAL)
 props.density_g_cm3 # 5.85
-props.k_edges_keV   # [26.7, 31.8]
+props.k_edges_keV # [26.7, 31.8]
 ```
 """
 function get_detector_material_properties(material::DetectorMaterialPCCT)
@@ -1023,8 +988,8 @@ function get_detector_material_properties(material::DetectorMaterialPCCT)
             density_g_cm3 = 5.85,
             # K-edges and fluorescence (NIST XCOM, Koch-Mehrin 2020 Table 1)
             k_edges_keV = [26.711, 31.814], # Cd K-edge, Te K-edge (NIST)
-            k_alpha_keV = [23.2, 27.5],     # Cd K-α, Te K-α fluorescence
-            k_yields = [0.84, 0.88],        # Fluorescence yields ω_K (Bambynek 1972)
+            k_alpha_keV = [23.2, 27.5], # Cd K-α, Te K-α fluorescence
+            k_yields = [0.84, 0.88], # Fluorescence yields ω_K (Bambynek 1972)
             # Koch-Mehrin 2020: Cd Kα ~100μm, Te Kα ~60μm
             k_fluorescence_range_mm = [0.1, 0.06],
             # Charge transport (Koch-Mehrin 2020 + Owens 2012)
@@ -1059,18 +1024,18 @@ function get_detector_material_properties(material::DetectorMaterialPCCT)
             ],
             density_g_cm3 = 5.78, # Slightly lower than CdTe
             # K-edges and fluorescence
-            k_edges_keV = [26.7, 9.66, 31.8],           # Cd, Zn, Te K-edges
-            k_alpha_keV = [23.2, 8.63, 27.4],           # Cd, Zn, Te K-α lines
-            k_yields = [0.84, 0.47, 0.87],              # ω_K values (Zn lower yield)
+            k_edges_keV = [26.7, 9.66, 31.8], # Cd, Zn, Te K-edges
+            k_alpha_keV = [23.2, 8.63, 27.4], # Cd, Zn, Te K-α lines
+            k_yields = [0.84, 0.47, 0.87], # ω_K values (Zn lower yield)
             k_fluorescence_range_mm = [0.12, 0.5, 0.1], # Zn K-α has long range (low-E)
             # Charge transport (Pennicard et al 2014)
-            mu_e_tau_e = 1.0e-2,    # cm²/V (better than CdTe)
-            mu_h_tau_h = 5.0e-5,    # cm²/V (similar hole trapping)
+            mu_e_tau_e = 1.0e-2, # cm²/V (better than CdTe)
+            mu_h_tau_h = 5.0e-5, # cm²/V (similar hole trapping)
             bias_voltage_V = 600.0, # Lower voltage needed
             # Intrinsic energy resolution
-            pair_creation_energy_eV = 4.64,   # eV per e-h pair (Owens 2004)
-            fano_factor = 0.089,              # Better than CdTe (Pennicard 2014)
-            charge_cloud_sigma_mm = 0.045,    # Slightly larger cloud
+            pair_creation_energy_eV = 4.64, # eV per e-h pair (Owens 2004)
+            fano_factor = 0.089, # Better than CdTe (Pennicard 2014)
+            charge_cloud_sigma_mm = 0.045, # Slightly larger cloud
             energy_resolution_fwhm_keV = 8.0, # CZT typically better resolution
         )
     elseif material == SI_MATERIAL
@@ -1083,17 +1048,17 @@ function get_detector_material_properties(material::DetectorMaterialPCCT)
             density_g_cm3 = 2.33,
             # K-edge (irrelevant for CT — 1.84 keV is far below useful range)
             k_edges_keV = [1.84],
-            k_alpha_keV = [1.74],              # Si K-α (irrelevant at CT energies)
-            k_yields = [0.05],                 # Very low fluorescence yield for low-Z
+            k_alpha_keV = [1.74], # Si K-α (irrelevant at CT energies)
+            k_yields = [0.05], # Very low fluorescence yield for low-Z
             k_fluorescence_range_mm = [0.001], # Absorbed immediately
             # Charge transport (excellent! — Persson 2014)
-            mu_e_tau_e = 1.0,       # cm²/V (near-perfect collection)
-            mu_h_tau_h = 0.5,       # cm²/V (also excellent)
+            mu_e_tau_e = 1.0, # cm²/V (near-perfect collection)
+            mu_h_tau_h = 0.5, # cm²/V (also excellent)
             bias_voltage_V = 200.0, # Low voltage sufficient
             # Intrinsic energy resolution (best of all three)
-            pair_creation_energy_eV = 3.62,   # eV per e-h pair (lowest)
-            fano_factor = 0.115,              # Similar to CdTe
-            charge_cloud_sigma_mm = 0.015,    # Very small cloud (light material)
+            pair_creation_energy_eV = 3.62, # eV per e-h pair (lowest)
+            fano_factor = 0.115, # Similar to CdTe
+            charge_cloud_sigma_mm = 0.015, # Very small cloud (light material)
             energy_resolution_fwhm_keV = 2.5, # Excellent energy resolution
         )
     else
@@ -1119,7 +1084,7 @@ interpolation. This provides NIST XCOM-calibrated values with proper K-edge hand
 # Example
 ```julia
 μ = get_detector_material_attenuation(CDTE_MATERIAL, 60.0) # ~33 cm⁻¹
-μ = get_detector_material_attenuation(SI_MATERIAL, 60.0)   # ~0.46 cm⁻¹
+μ = get_detector_material_attenuation(SI_MATERIAL, 60.0) # ~0.46 cm⁻¹
 ```
 """
 function get_detector_material_attenuation(material::DetectorMaterialPCCT, energy_keV::Real)
@@ -1162,7 +1127,7 @@ where μ_det(E) is the linear attenuation of the detector material and d is thic
 # Example
 ```julia
 η_cdte = quantum_efficiency(CDTE_MATERIAL, 1.6, 60.0) # ≈ 0.995
-η_si = quantum_efficiency(SI_MATERIAL, 1.6, 60.0)     # ≈ 0.071
+η_si = quantum_efficiency(SI_MATERIAL, 1.6, 60.0) # ≈ 0.071
 ```
 """
 function quantum_efficiency(
