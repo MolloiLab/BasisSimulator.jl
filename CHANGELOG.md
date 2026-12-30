@@ -18,6 +18,11 @@ onward they are written by hand, and releases are cut by hand — see
   Aquilion ONE).** Every value has its source in the docstring. The flat filters, which the
   manufacturers do not publish, are set so that the half-value layers at 80, 100 and 120 kVp agree
   with published measurements within 0.1 mm of aluminum.
+- **135 kVp**, Canon's highest tube voltage: `CTProtocol(kVp = 135)` simulates and doses at 8° and 10°
+  anodes. The spectrum is not an IPEM 78 table. It is a SpekPy 2.5.4 spectrum scaled to the IPEM tables
+  at 120 and 140 kVp; the same recipe returns the 100 and 120 kVp tables, each left out in turn, within
+  0.8 % in dose and in the signal behind 33 cm of water. Behind 9.18 mm Al, 135 kVp gives 7.5 % less
+  dose per mAs than 140 kVp. The other tube voltages are unchanged.
 
 ### Changed
 

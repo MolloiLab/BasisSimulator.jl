@@ -46,7 +46,7 @@ _dose_protocol(; kVp = 120, mA = 350.0, kwargs...) = BS.CTProtocol(;
     )
     # IPEM-78, 10° tungsten anode behind 7 mm Al, at 1 m: 83 µGy/mAs at 120 kVp
     @test 1000 * kerma(120) ≈ 83.0 rtol = 0.01
-    @test issorted([kerma(k) for k in (80, 100, 120, 140)])
+    @test issorted([kerma(k) for k in (80, 100, 120, 135, 140)])
     @test kerma(120; filters = [("Al", 2.0)]) < kerma(120)
 
     src = BS.dose_source(_dose_scanner(), _dose_protocol())
