@@ -56,8 +56,8 @@ Semiconductor materials used in photon-counting detectors.
 """
 @enum DetectorMaterialPCCT begin
     CDTE_MATERIAL # Cadmium Telluride (Siemens NAEOTOM)
-    CZT_MATERIAL # Cadmium Zinc Telluride
-    SI_MATERIAL # Silicon (lower Z, limited stopping power)
+    CZT_MATERIAL  # Cadmium Zinc Telluride
+    SI_MATERIAL   # Silicon (lower Z, limited stopping power)
 end
 
 for (label, what, syms) in (
@@ -988,8 +988,8 @@ function get_detector_material_properties(material::DetectorMaterialPCCT)
             density_g_cm3 = 5.85,
             # K-edges and fluorescence (NIST XCOM, Koch-Mehrin 2020 Table 1)
             k_edges_keV = [26.711, 31.814], # Cd K-edge, Te K-edge (NIST)
-            k_alpha_keV = [23.2, 27.5], # Cd K-α, Te K-α fluorescence
-            k_yields = [0.84, 0.88], # Fluorescence yields ω_K (Bambynek 1972)
+            k_alpha_keV = [23.2, 27.5],     # Cd K-α, Te K-α fluorescence
+            k_yields = [0.84, 0.88],        # Fluorescence yields ω_K (Bambynek 1972)
             # Koch-Mehrin 2020: Cd Kα ~100μm, Te Kα ~60μm
             k_fluorescence_range_mm = [0.1, 0.06],
             # Charge transport (Koch-Mehrin 2020 + Owens 2012)
@@ -1024,18 +1024,18 @@ function get_detector_material_properties(material::DetectorMaterialPCCT)
             ],
             density_g_cm3 = 5.78, # Slightly lower than CdTe
             # K-edges and fluorescence
-            k_edges_keV = [26.7, 9.66, 31.8], # Cd, Zn, Te K-edges
-            k_alpha_keV = [23.2, 8.63, 27.4], # Cd, Zn, Te K-α lines
-            k_yields = [0.84, 0.47, 0.87], # ω_K values (Zn lower yield)
+            k_edges_keV = [26.7, 9.66, 31.8],           # Cd, Zn, Te K-edges
+            k_alpha_keV = [23.2, 8.63, 27.4],           # Cd, Zn, Te K-α lines
+            k_yields = [0.84, 0.47, 0.87],              # ω_K values (Zn lower yield)
             k_fluorescence_range_mm = [0.12, 0.5, 0.1], # Zn K-α has long range (low-E)
             # Charge transport (Pennicard et al 2014)
-            mu_e_tau_e = 1.0e-2, # cm²/V (better than CdTe)
-            mu_h_tau_h = 5.0e-5, # cm²/V (similar hole trapping)
+            mu_e_tau_e = 1.0e-2,    # cm²/V (better than CdTe)
+            mu_h_tau_h = 5.0e-5,    # cm²/V (similar hole trapping)
             bias_voltage_V = 600.0, # Lower voltage needed
             # Intrinsic energy resolution
-            pair_creation_energy_eV = 4.64, # eV per e-h pair (Owens 2004)
-            fano_factor = 0.089, # Better than CdTe (Pennicard 2014)
-            charge_cloud_sigma_mm = 0.045, # Slightly larger cloud
+            pair_creation_energy_eV = 4.64,   # eV per e-h pair (Owens 2004)
+            fano_factor = 0.089,              # Better than CdTe (Pennicard 2014)
+            charge_cloud_sigma_mm = 0.045,    # Slightly larger cloud
             energy_resolution_fwhm_keV = 8.0, # CZT typically better resolution
         )
     elseif material == SI_MATERIAL
@@ -1048,17 +1048,17 @@ function get_detector_material_properties(material::DetectorMaterialPCCT)
             density_g_cm3 = 2.33,
             # K-edge (irrelevant for CT — 1.84 keV is far below useful range)
             k_edges_keV = [1.84],
-            k_alpha_keV = [1.74], # Si K-α (irrelevant at CT energies)
-            k_yields = [0.05], # Very low fluorescence yield for low-Z
+            k_alpha_keV = [1.74],              # Si K-α (irrelevant at CT energies)
+            k_yields = [0.05],                 # Very low fluorescence yield for low-Z
             k_fluorescence_range_mm = [0.001], # Absorbed immediately
             # Charge transport (excellent! — Persson 2014)
-            mu_e_tau_e = 1.0, # cm²/V (near-perfect collection)
-            mu_h_tau_h = 0.5, # cm²/V (also excellent)
+            mu_e_tau_e = 1.0,       # cm²/V (near-perfect collection)
+            mu_h_tau_h = 0.5,       # cm²/V (also excellent)
             bias_voltage_V = 200.0, # Low voltage sufficient
             # Intrinsic energy resolution (best of all three)
-            pair_creation_energy_eV = 3.62, # eV per e-h pair (lowest)
-            fano_factor = 0.115, # Similar to CdTe
-            charge_cloud_sigma_mm = 0.015, # Very small cloud (light material)
+            pair_creation_energy_eV = 3.62,   # eV per e-h pair (lowest)
+            fano_factor = 0.115,              # Similar to CdTe
+            charge_cloud_sigma_mm = 0.015,    # Very small cloud (light material)
             energy_resolution_fwhm_keV = 2.5, # Excellent energy resolution
         )
     else

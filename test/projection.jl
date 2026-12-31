@@ -251,9 +251,9 @@ end
     @testset "agrees with Siddon on object rays" begin
         mask = sino_siddon .> 1.0f-4
         relΔ = abs.(sino_dd[mask] .- sino_siddon[mask]) ./ sino_siddon[mask]
-        @test count(mask) > 1000 # object actually illuminated
+        @test count(mask) > 1000              # object actually illuminated
         @test sum(relΔ) / length(relΔ) < 0.01 # mean relative deviation < 1%
-        @test maximum(relΔ) < 0.05 # worst-ray deviation < 5%
+        @test maximum(relΔ) < 0.05            # worst-ray deviation < 5%
     end
 
     @testset "in-place == allocating" begin

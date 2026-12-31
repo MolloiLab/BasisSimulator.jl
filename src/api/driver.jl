@@ -1765,7 +1765,7 @@ function reconstruct!(
                     col = (idx_0 % nc) + Int32(1)
                     row = ((idx_0 ÷ nc) % nr) + Int32(1)
                     k = (idx_0 ÷ (nc * nr)) + Int32(1) # slot within the subset
-                    a = aidx[k] # global view index
+                    a = aidx[k]                        # global view index
                     residual = sino[col, row, a] - ax[idx]
                     ax[idx] = dw[col, row, a] * residual
                 end

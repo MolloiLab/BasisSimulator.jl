@@ -14,9 +14,10 @@
 #   the docstrings of `src/` and `lib/BasisMonteCarlo/src/`. REPL transcripts (`julia>`), shell
 #   and text listings, and interpolated strings are left alone.
 #
-# - Comments, which Fatou leaves as they are, in all of those and in every other Julia file: one
-#   space before a remark at the end of a line, never a column of them, and a commented-out
-#   keyword spaced as Fatou would space it (`# seed = 1,`, not `# seed    = 1,`).
+# - Comments: a commented-out keyword is spaced as Fatou would space it (`# seed = 1,`, not
+#   `# seed    = 1,`), in all of those and in every other Julia file. In the notebooks and the
+#   snippets, one space before a remark at the end of a line, never a column of them; in the files
+#   that `fatou format` formats itself, those remarks are Fatou's to place.
 #
 # Every piece goes through `fatou format -` with the repository's `fatou.toml`, so it gets
 # Fatou's defaults like every other file; a piece Fatou cannot parse fails the check. Lint the
@@ -50,10 +51,11 @@ const LISTING = r"\b(?:julia|CodeBlock)\(\s*(raw)?\"\"\"(.*?)\"\"\"([^)]*\))"s
 const FENCE = r"^([ \t]*)```julia[ \t]*\n(.*?)^\1```[ \t]*$"ms
 
 """
-`code` with its comments spaced as Fatou spaces code: one space before a remark that follows
-code, and one space around the `=` of a commented-out keyword, and before that keyword's remark.
+`code` with its comments spaced as Fatou spaces code: one space around the `=` of a commented-out
+keyword and before that keyword's remark, and, with `remarks`, one space before a remark that
+follows code.
 """
-function tidy_comments(code::AbstractString)
+function tidy_comments(code::AbstractString; remarks::Bool = true)
     out = IOBuffer()
     line_start = true
     gap = ""
@@ -65,7 +67,7 @@ function tidy_comments(code::AbstractString)
             continue
         end
         if kind == "Comment"
-            write(out, line_start || isempty(gap) ? gap : " ")
+            write(out, line_start || isempty(gap) || !remarks ? gap : " ")
             keyword = match(r"^(#\s*\w+) *= *(.*?,)(?: +(#.*))?$", text)
             if keyword !== nothing
                 name, value, remark = keyword.captures
@@ -233,7 +235,7 @@ end
 function format_file(rel, text)
     new, changed, failures = format_snippets(rel, text)
     if endswith(rel, ".jl")
-        tidy = tidy_comments(new)
+        tidy = tidy_comments(new; remarks = false)
         tidy == new || push!(changed, ("comments", new, tidy))
         new = tidy
     end

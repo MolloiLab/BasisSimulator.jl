@@ -97,7 +97,7 @@ end
                 return cross(0.1) - cross(0.9)
             end
             @test isapprox(cx_bad, truth[1]; atol = 0.25px) # not shifted
-            @test edge_width(bad) > 1.02 * edge_width(ok) # blurred
+            @test edge_width(bad) > 1.02 * edge_width(ok)   # blurred
         end
 
         @testset "$shape: opposing rays interleave" begin

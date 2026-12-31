@@ -366,8 +366,8 @@ Base.show(io::IO, k::ScatterKernels) = print(
 # =============================================================================
 
 struct ScatterKernelArtifact
-    file::String # the header's file name inside the artifact
-    url::String # the release asset (a .zip of the header and its .bin)
+    file::String   # the header's file name inside the artifact
+    url::String    # the release asset (a .zip of the header and its .bin)
     sha256::String # SHA-256 of the .zip
     # git-tree-sha1 of the extracted directory (the artifact store's key)
     tree_hash::String

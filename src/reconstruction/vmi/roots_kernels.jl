@@ -119,7 +119,7 @@ Roots.jl `default_tolerances` at `convergence.jl:55-56`).
 
     c = a
     fc = fa # initial c = a per Brent init
-    d = c # d is dummy until second iter
+    d = c   # d is dummy until second iter
     mflag = true
 
     for _ in 1:maxiters

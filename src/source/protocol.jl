@@ -32,11 +32,11 @@ Scan protocol parameters for physical simulation.
 - `pitch`: Helical pitch (IEC: table feed per rotation ÷ collimation); `nothing` = axial.
 """
 struct CTProtocol
-    mA::Float64 # Tube current
-    kVp::Float64 # Tube voltage
-    views::Int # Number of projections per rotation
+    mA::Float64            # Tube current
+    kVp::Float64           # Tube voltage
+    views::Int             # Number of projections per rotation
     rotation_time::Float64 # Rotation time
-    n_rotations::Float64 # Number of gantry rotations
+    n_rotations::Float64   # Number of gantry rotations
     # Detector z-collimation (mm), nothing = full detector
     collimation_mm::Union{Float64, Nothing}
     # Extra filter layers [(material, thickness_mm)]

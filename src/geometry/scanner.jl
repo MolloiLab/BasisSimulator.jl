@@ -141,19 +141,19 @@ fields are reachable directly on the scanner (`scanner.source_to_isocenter`).
 """
 struct ScannerGeometry{T <: AbstractFloat}
     source_to_isocenter::T # mm (SID/SOD)
-    source_to_detector::T # mm (SDD)
+    source_to_detector::T  # mm (SDD)
     detector_rows::Int
     detector_cols::Int
-    detector_row_size::T # mm at isocenter
-    detector_col_size::T # mm at isocenter
-    detector_row_offset::T # rows
-    detector_col_offset::T # columns (quarter-detector offset)
-    focal_spot_width::T # mm
-    focal_spot_length::T # mm
-    target_angle::T # degrees
+    detector_row_size::T    # mm at isocenter
+    detector_col_size::T    # mm at isocenter
+    detector_row_offset::T  # rows
+    detector_col_offset::T  # columns (quarter-detector offset)
+    focal_spot_width::T     # mm
+    focal_spot_length::T    # mm
+    target_angle::T         # degrees
     gantry_rotation_time::T # seconds
-    scan_diameter::T # mm
-    gantry_aperture::T # mm
+    scan_diameter::T        # mm
+    gantry_aperture::T      # mm
     flat_filter_material::Symbol
     flat_filter_thickness::T # mm
     bowtie_filter::Symbol
@@ -173,10 +173,10 @@ struct EICTScanner{T <: AbstractFloat} <: Scanner{T}
     geometry::ScannerGeometry{T}
     # scintillator: :lumex (GE Gemstone), :ufc (Siemens Force), :ufc_flash (Siemens Flash)
     detector_material::Symbol
-    detector_depth::T # mm
-    fill_factor_row::T # 0-1
-    fill_factor_col::T # 0-1
-    detection_gain::T # electrons/keV
+    detector_depth::T   # mm
+    fill_factor_row::T  # 0-1
+    fill_factor_col::T  # 0-1
+    detection_gain::T   # electrons/keV
     electronic_noise::T # electrons
     # detector model toggles (simulation-side physics of THIS detector)
     # a dexel collects fill_factor_row × fill_factor_col of the quanta
@@ -186,12 +186,12 @@ struct EICTScanner{T <: AbstractFloat} <: Scanner{T}
     # that response: :mc_lut (its Geant4 table) or :beer_lambert
     detector_efficiency_mode::Symbol
     use_optical_crosstalk::Bool # light spread to the neighbouring dexels
-    use_lag::Bool # scintillator afterglow (lag) from view to view
-    scatter_correction::Bool # subtract the scatter estimated from the measured signal
-    gain_spread::T # relative σ of the dexels' gains (0 = ideal)
-    offset_spread_keV::T # σ of the dexels' offsets, keV per reading (0 = ideal)
-    defect_seed::Int # the fixed pattern of this detector's dexels
-    scatter_kernels::String # its entry of the Geant4 scatter library ("" = none)
+    use_lag::Bool               # scintillator afterglow (lag) from view to view
+    scatter_correction::Bool    # subtract the scatter estimated from the measured signal
+    gain_spread::T              # relative σ of the dexels' gains (0 = ideal)
+    offset_spread_keV::T        # σ of the dexels' offsets, keV per reading (0 = ideal)
+    defect_seed::Int            # the fixed pattern of this detector's dexels
+    scatter_kernels::String     # its entry of the Geant4 scatter library ("" = none)
 end
 
 """
@@ -205,21 +205,21 @@ mode, native dexel size and binning).  Construct with
 """
 struct PCCTScanner{T <: AbstractFloat} <: Scanner{T}
     geometry::ScannerGeometry{T}
-    detector_material::Symbol # sensor (:CdTe, :CZT, :Si)
-    detector_depth::T # mm
+    detector_material::Symbol    # sensor (:CdTe, :CZT, :Si)
+    detector_depth::T            # mm
     energy_thresholds::Vector{T} # keV, ascending, among the response table's
-    dead_time_ns::T # each native dexel's comparator dead time, ns
+    dead_time_ns::T              # each native dexel's comparator dead time, ns
     # native dexels summed per pixel side (2 = standard, 1 = UHR)
     binning_factor::Int
     # detector model toggles (simulation-side physics of THIS detector)
-    pileup::Bool # pulse pile-up per native dexel (needs dead_time_ns > 0)
+    pileup::Bool             # pulse pile-up per native dexel (needs dead_time_ns > 0)
     scatter_correction::Bool # subtract the scatter estimated from the measured counts
     # count-noise blend, 0 = exact Poisson counts … 1 = expected counts
     noise_reduction::T
     gain_spread::T # relative σ of the native dexels' gains (0 = ideal)
     # σ of each native dexel's threshold offsets, keV (0 = ideal)
     threshold_spread_keV::T
-    defect_seed::Int # the fixed pattern of this detector's dexels
+    defect_seed::Int        # the fixed pattern of this detector's dexels
     scatter_kernels::String # its entry of the Geant4 scatter library ("" = none)
 end
 
@@ -553,7 +553,7 @@ struct CTGeometry
     detector_v::Matrix{Float64}
     fov::NTuple{3, Float64} # (fov_x, fov_y, fov_z) in cm
     # ── Helical trajectory metadata (0.0/0.0 = axial circular orbit) ─────────
-    pitch::Float64 # IEC pitch: table feed per rotation ÷ collimation
+    pitch::Float64      # IEC pitch: table feed per rotation ÷ collimation
     table_feed::Float64 # table feed per rotation (cm); 0.0 = axial
     # ── Detector shape: :arc (equiangular cylindrical) or :flat (planar) ─────
     detector_shape::Symbol

@@ -370,9 +370,9 @@ function create_gammex_472(;
     mask = zeros(UInt8, n_voxels, n_voxels, n_z)
 
     # Gammex 472 dimensions (cm)
-    body_radius = 16.5 # 330mm diameter
-    rod_radius = 1.4 # 28mm diameter
-    inner_ring_radius = 5.0 # 50mm - calcium inserts
+    body_radius = 16.5       # 330mm diameter
+    rod_radius = 1.4         # 28mm diameter
+    inner_ring_radius = 5.0  # 50mm - calcium inserts
     outer_ring_radius = 10.5 # 105mm - iodine inserts
 
     # Region labels for inserts

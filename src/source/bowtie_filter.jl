@@ -73,9 +73,9 @@ where tᵢ(θ) is the thickness of material i at angle θ.
 - `name`: Filter name/type
 """
 struct BowtieFilter
-    angles::Vector{Float64} # Fan angles in radians
+    angles::Vector{Float64}    # Fan angles in radians
     thickness::Matrix{Float64} # [n_angles, n_materials] in cm
-    materials::Vector{String} # Material names
+    materials::Vector{String}  # Material names
     name::String
 end
 

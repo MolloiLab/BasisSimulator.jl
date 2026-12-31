@@ -157,10 +157,10 @@ See also: [`focal_spot_small`](@ref), [`focal_spot_medium`](@ref),
 [`focal_spot_large`](@ref), [`compute_focal_spot_blur_fwhm`](@ref)
 """
 struct FocalSpot
-    width::Float64 # mm
+    width::Float64  # mm
     length::Float64 # mm
-    shape::Symbol # :gaussian, :uniform, :bimodal
-    n_samples::Int # samples per dimension for ray tracing
+    shape::Symbol   # :gaussian, :uniform, :bimodal
+    n_samples::Int  # samples per dimension for ray tracing
 end
 
 # =============================================================================

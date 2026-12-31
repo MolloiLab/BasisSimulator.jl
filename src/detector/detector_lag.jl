@@ -52,7 +52,7 @@ GOS detectors have moderate afterglow with ~1-2% lag.
 Two-component decay: fast (~1ms) and slow (~10ms).
 """
 function lag_gadox(; frame_time::Float64 = 0.5)
-    amplitudes = [0.01, 0.005] # 1% fast + 0.5% slow
+    amplitudes = [0.01, 0.005]   # 1% fast + 0.5% slow
     time_constants = [1.0, 10.0] # 1ms and 10ms decay
     return LagModel(amplitudes, time_constants, frame_time)
 end

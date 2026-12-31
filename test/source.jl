@@ -17,8 +17,8 @@
             e, w = BS.load_spectrum(kVp; source = :xspect)
             @test length(e) == length(w)
             @test length(e) > 0
-            @test all(>=(0), w) # photon counts non-negative
-            @test issorted(e) # energy grid monotonic
+            @test all(>=(0), w)          # photon counts non-negative
+            @test issorted(e)            # energy grid monotonic
             @test maximum(e) < kVp + 1.0 # max E bounded by kVp
         end
     end
@@ -39,9 +39,9 @@
     end
 
     @testset "validation errors" begin
-        @test_throws ErrorException BS.load_spectrum(60) # bad kVp
+        @test_throws ErrorException BS.load_spectrum(60)                      # bad kVp
         @test_throws ErrorException BS.load_spectrum(120; target_angle = 5.0) # bad angle
-        @test_throws ErrorException BS.load_spectrum(120; source = :bogus) # bad source
+        @test_throws ErrorException BS.load_spectrum(120; source = :bogus)    # bad source
         # 90 kVp not in xcist
         @test_throws ErrorException BS.load_spectrum(90; source = :xcist)
     end
@@ -265,8 +265,8 @@ end
 @testset "constant_dose_protocol" begin
     base = BS.CTProtocol(; mA = 200.0, views = 1000)
     new = BS.constant_dose_protocol(base, 500)
-    @test new.mA == 200.0 # mA preserved
-    @test new.views == 500 # views changed
+    @test new.mA == 200.0     # mA preserved
+    @test new.views == 500    # views changed
     @test new.kVp == base.kVp # other fields preserved
     @test new.rotation_time == base.rotation_time
     @test new.collimation_mm == base.collimation_mm

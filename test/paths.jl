@@ -65,7 +65,7 @@ end
     f = _paths_fixture()
     reference = _single_pass(f)
     cached, paths = _two_pass(f)
-    @test cached == reference # not approximately: exactly
+    @test cached == reference  # not approximately: exactly
     @test any(>(0), reference) # the fixture actually attenuates
 
     # the same cache serves every spectrum, which is the reason it exists

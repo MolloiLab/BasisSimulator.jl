@@ -159,7 +159,7 @@ end
 @testset "the pile-up fit does not amplify the rounding of its scans" begin
     # rays of water at rising currents: their four bins go together, which leaves matrices that no
     # ray of the calibration tells apart, but a ray of another material does
-    μ = [0.3, 0.24, 0.21, 0.18] # per cm
+    μ = [0.3, 0.24, 0.21, 0.18]   # per cm
     air = [0.31, 0.25, 0.24, 0.2] # each bin's share
     rays = vec([
         x .* air .* exp.(-μ .* d)

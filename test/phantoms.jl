@@ -107,7 +107,7 @@ end
 @testset "XCIST y rows are stored bottom-up (regression)" begin
     dir = mktempdir()
     # water: 2×1 (one row) and muscle: 2×2 (two rows) tile a 2×3 grid, no air.
-    write(joinpath(dir, "syn.density_0"), Int8[1, 1]) # water,  cols=2 rows=1
+    write(joinpath(dir, "syn.density_0"), Int8[1, 1])       # water,  cols=2 rows=1
     write(joinpath(dir, "syn.density_1"), Int8[1, 1, 1, 1]) # muscle, cols=2 rows=2
     hdr = Dict(
         "n_materials" => 2,

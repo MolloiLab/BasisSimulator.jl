@@ -189,7 +189,7 @@ function apply_heel_effect!(
 
     # Precompute reference angle attenuation for normalization
     # We normalize to the central ray (θ = 0) so that center intensity = 1.0
-    sin_ref = sin(θ_anode) # Reference at central ray
+    sin_ref = sin(θ_anode)          # Reference at central ray
     sin_ref = max(sin_ref, T(0.01)) # Prevent division by zero
     exp_ref = -μ_target * d * cos_θ_anode / sin_ref
     I_ref = exp(clamp(exp_ref, T(-700), T(700)))
@@ -249,9 +249,9 @@ Get approximate attenuation coefficient for target material at ~60 keV.
 function get_target_attenuation(material::Symbol)
     # Approximate μ values at 60 keV (cm⁻¹)
     μ_values = Dict(
-        :tungsten => 85.0, # W, Z=74
+        :tungsten => 85.0,   # W, Z=74
         :molybdenum => 20.0, # Mo, Z=42
-        :rhodium => 25.0, # Rh, Z=45
+        :rhodium => 25.0,    # Rh, Z=45
     )
     return get(μ_values, material, 85.0)
 end

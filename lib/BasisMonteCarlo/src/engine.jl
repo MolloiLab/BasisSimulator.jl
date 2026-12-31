@@ -8,8 +8,8 @@
 # =============================================================================
 
 # What left the detector, by kind (the `kind` column of the escape tally)
-const ESCAPE_TRANSMITTED = 0x01 # the primary photon, never interacted
-const ESCAPE_SCATTERED = 0x02 # the primary photon after Compton or Rayleigh scattering
+const ESCAPE_TRANSMITTED = 0x01  # the primary photon, never interacted
+const ESCAPE_SCATTERED = 0x02    # the primary photon after Compton or Rayleigh scattering
 const ESCAPE_FLUORESCENCE = 0x03 # a characteristic x ray (K or L fluorescence)
 const ESCAPE_BREMSSTRAHLUNG = 0x04
 const ESCAPE_ELECTRON = 0x05 # an electron (photo-, Compton or Auger) that got out

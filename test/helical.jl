@@ -53,9 +53,9 @@ _row_ramp(geom) = Float32[
     # and the planar one (dz·SDD/cos γ/d) are the same expression; far from it they diverge as
     # 1/cos γ. So the mapping is what the difference measures, and it has to grow with radius.
     relative(i, j, k) = abs(v_arc[i, j, k] - v_flat[i, j, k]) / abs(v_arc[i, j, k])
-    near = relative(n ÷ 2, n ÷ 2, 3) # 0.6 cm off axis
+    near = relative(n ÷ 2, n ÷ 2, 3)        # 0.6 cm off axis
     far = relative(n ÷ 2 + 8, n ÷ 2 + 8, 3) # 8.8 cm off axis
-    @test near < 1.0e-4 # float32 rounding, not geometry
+    @test near < 1.0e-4                     # float32 rounding, not geometry
     @test far > 100 * near
     @test all(isfinite, v_arc) && all(isfinite, v_flat)
 end

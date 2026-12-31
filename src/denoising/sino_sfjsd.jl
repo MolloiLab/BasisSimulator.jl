@@ -60,10 +60,10 @@ Inspirations:
 #  Paper-fixed internal constants (§2.4 / §2.6) — not exposed
 # =============================================================================
 
-const _SFJSD_α = 0.7f0 # iteration decay
-const _SFJSD_lavg = 5 # locally-averaged range window (5×5)
+const _SFJSD_α = 0.7f0         # iteration decay
+const _SFJSD_lavg = 5          # locally-averaged range window (5×5)
 const _SFJSD_σ_ref_px = 10.0f0 # heavy low-pass reference (Gaussian)
-const _SFJSD_σ_cap = 12.0f0 # internal compute safety on σ_e (paper §2.9)
+const _SFJSD_σ_cap = 12.0f0    # internal compute safety on σ_e (paper §2.9)
 
 # =============================================================================
 #  Internal helpers

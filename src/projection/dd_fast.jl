@@ -394,7 +394,7 @@ end
         z_hi = min(fma(slope_zhi, lp, zhi), half_z)
         if t_hi > t_lo && z_hi > z_lo
             inv_m = (s_long - lp) * inv_long # one over the slab's magnification
-            face = area / (inv_m * inv_m) # a voxel's face, projected onto the iso-plane
+            face = area / (inv_m * inv_m)    # a voxel's face, projected onto the iso-plane
             it = unsafe_trunc(Int32, t_lo + half_t)
             iz = unsafe_trunc(Int32, z_lo + half_z)
             while T(it) - half_t < t_hi

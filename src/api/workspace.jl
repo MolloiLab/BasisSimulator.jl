@@ -50,9 +50,9 @@ mutable struct PCCTWorkspace{
     I0::A3 # [n_cols, n_rows, n_bins], binned resolution, backend
     # [n_cols, n_rows]: Σ_b I0, the whole-spectrum air response per ray
     I0_all::A2
-    I0_cpu::Array{Float64, 3} # the same on the host
+    I0_cpu::Array{Float64, 3}     # the same on the host
     I0_native::Union{Nothing, A3} # [native cols, native rows, n_bins] when bf > 1
-    thresholds_T::Vector{T} # T-typed thresholds (n_bins)
+    thresholds_T::Vector{T}       # T-typed thresholds (n_bins)
 
     # ─── μ lookup table (pre-computed for all energies × materials) ───
     μ_lut_cpu::Vector{T} # μ LUT CPU buffer (n_regions)
@@ -64,8 +64,8 @@ mutable struct PCCTWorkspace{
     # ─── Pre-computed geometry arrays (T-typed, same backend as mask) ───
     geom_source_positions::A2 # (3, n_angles) source positions
     geom_detector_centers::A2 # (3, n_angles) detector centers
-    geom_detector_u::A2 # (3, n_angles) detector u vectors
-    geom_detector_v::A2 # (3, n_angles) detector v vectors
+    geom_detector_u::A2       # (3, n_angles) detector u vectors
+    geom_detector_v::A2       # (3, n_angles) detector v vectors
 
     # ─── Native-resolution buffers (for spatial binning path, bf > 1) ───
     # per-bin at native dexel res: views of `native_outputs_flat`
@@ -295,7 +295,7 @@ function create_workspace(
             # but with bf× more cols and rows at native dexel pitch
             _native_n_cols = geom.n_cols * bf
             _native_n_rows = geom.n_rows * bf
-            _native_pixel_size = native_col_iso_mm / 10.0 # mm → cm
+            _native_pixel_size = native_col_iso_mm / 10.0     # mm → cm
             _native_pixel_row_size = native_row_iso_mm / 10.0 # mm → cm
             _native_geom = CTGeometry(
                 geom.SAD,
@@ -608,19 +608,19 @@ mutable struct EICTWorkspace{
     A1 <: AbstractArray{T, 1},
 }
     # ─── Forward projection (GPU-side) ───
-    sinogram::A3 # output sinogram (n_cols, n_rows, n_angles)
+    sinogram::A3   # output sinogram (n_cols, n_rows, n_angles)
     dispersion::A3 # per-ray signal variance per unit mean, S₂/S₁ (sino shape)
 
     # ─── Physics effect scratch buffers (GPU-side, shared) ───
     physics_output::A3 # sinogram-sized scratch for convolution effects (shared)
-    lag_intensity::A3 # sinogram-sized scratch for lag intensity computation
+    lag_intensity::A3  # sinogram-sized scratch for lag intensity computation
 
     # ─── Pre-computed physics kernels (GPU-side) ───
     scatter_correction::Bool # EICTScanner.scatter_correction
     # the scatter library on this acquisition's rays (nothing: use_scatter off)
     scatter::Union{Nothing, ScatterPlan}
     optical_crosstalk_kernel::Union{Nothing, A2} # 3×3 optical crosstalk kernel
-    focal_spot_kernel::Union{Nothing, A2} # focal spot blur kernel
+    focal_spot_kernel::Union{Nothing, A2}        # focal spot blur kernel
     # [n_cols, n_rows, n_energies] spectral transmission
     bowtie_spectral::Union{Nothing, A3}
     # [n_cols, n_rows] air signal S₁ of each dexel
@@ -632,27 +632,27 @@ mutable struct EICTWorkspace{
     lag_coeffs::Union{Nothing, A1} # lag coefficients (n_frames)
 
     # ─── Noise (CPU + GPU) ───
-    noise_rand_cpu::Vector{T} # randn output (n_elements)
-    noise_rand_gpu::A1 # GPU transfer buffer (n_elements)
+    noise_rand_cpu::Vector{T}  # randn output (n_elements)
+    noise_rand_gpu::A1         # GPU transfer buffer (n_elements)
     enoise_rand_cpu::Vector{T} # electronic noise randn output (n_elements)
-    enoise_rand_gpu::A1 # electronic noise GPU transfer buffer (n_elements)
+    enoise_rand_gpu::A1        # electronic noise GPU transfer buffer (n_elements)
 
     # ─── Pre-computed vectors ───
     weights_norm::Vector{T} # T.(weights ./ sum(weights))
-    μ_lut_cpu::Vector{T} # μ LUT CPU buffer (n_regions)
-    μ_lut_gpu::A1 # μ LUT GPU buffer (matches mask backend)
-    μ_table::Matrix{T} # pre-computed μ[region, energy] (n_regions × n_energies)
-    μ_table_gpu::A2 # GPU copy of μ_table for zero-copy create_μ_volume!
-    m1::Vector{Float64} # mean signal per incident photon, keV (eid_signal_moments)
-    m2::Vector{Float64} # mean squared signal per incident photon, keV²
-    wm1_gpu::A1 # w̄·m₁/E_ref, padded to the projection tiles
-    wm2_gpu::A1 # w̄·m₂/E_ref², padded likewise
+    μ_lut_cpu::Vector{T}    # μ LUT CPU buffer (n_regions)
+    μ_lut_gpu::A1           # μ LUT GPU buffer (matches mask backend)
+    μ_table::Matrix{T}      # pre-computed μ[region, energy] (n_regions × n_energies)
+    μ_table_gpu::A2         # GPU copy of μ_table for zero-copy create_μ_volume!
+    m1::Vector{Float64}     # mean signal per incident photon, keV (eid_signal_moments)
+    m2::Vector{Float64}     # mean squared signal per incident photon, keV²
+    wm1_gpu::A1             # w̄·m₁/E_ref, padded to the projection tiles
+    wm2_gpu::A1             # w̄·m₂/E_ref², padded likewise
 
     # ─── Pre-computed geometry arrays (T-typed, same backend as mask) ───
     geom_source_positions::A2 # (3, n_angles) source positions
     geom_detector_centers::A2 # (3, n_angles) detector centers
-    geom_detector_u::A2 # (3, n_angles) detector u vectors
-    geom_detector_v::A2 # (3, n_angles) detector v vectors
+    geom_detector_u::A2       # (3, n_angles) detector u vectors
+    geom_detector_v::A2       # (3, n_angles) detector v vectors
 
     # ─── Pre-computed setup data ───
     geom::CTGeometry
@@ -1008,8 +1008,8 @@ mutable struct FDKReconWorkspace{
     volume::A3 # Reconstructed volume (nx, ny, nz)
 
     # ─── Filtering scratch ───
-    filtered::A3 # Cosine-weighted + filtered sinogram (sino shape)
-    conv_scratch::A3 # Convolution output scratch (sino shape)
+    filtered::A3      # Cosine-weighted + filtered sinogram (sino shape)
+    conv_scratch::A3  # Convolution output scratch (sino shape)
     filter_kernel::A1 # Spatial domain filter kernel
 
     # ─── Backprojection geometry (GPU-side, pre-computed) ───
@@ -1253,8 +1253,8 @@ mutable struct HIRReconWorkspace{
     output_z::UnitRange{Int}
 
     # ─── FDK filtering scratch ───
-    filtered::A3 # (sino shape)
-    conv_scratch::A3 # (sino shape)
+    filtered::A3      # (sino shape)
+    conv_scratch::A3  # (sino shape)
     filter_kernel::A1 # (~n_cols elements)
 
     # ─── Shared geometry (GPU-side, used by fwd_proj + backproj) ───
@@ -1265,25 +1265,25 @@ mutable struct HIRReconWorkspace{
 
     # ─── PWLS pre-computed weights (computed once in create) ───
     W_proj::A3 # Projection domain weights (sino shape)
-    V_inv::A3 # Image domain weights (vol shape)
+    V_inv::A3  # Image domain weights (vol shape)
 
     # ─── PWLS iteration scratch (reused every iteration) ───
     # `data_weights` holds W_proj ⊙ stat_weights, folded once per reconstruct!
     # call (the product is loop-invariant), so the subset residual kernel reads
     # one array instead of two.
     data_weights::A3 # W_proj ⊙ statistical weights (sino shape)
-    correction::A3 # Backprojection scratch (vol shape)
-    reg_grad::A3 # Regularization gradient (vol shape)
+    correction::A3   # Backprojection scratch (vol shape)
+    reg_grad::A3     # Regularization gradient (vol shape)
 
     # ─── Ordered subsets (pre-computed) ───
-    subsets::Vector{Vector{Int}} # angle indices per subset
-    subset_geometries::Vector{CTGeometry} # pre-built geometry per subset
+    subsets::Vector{Vector{Int}}             # angle indices per subset
+    subset_geometries::Vector{CTGeometry}    # pre-built geometry per subset
     subset_geom_source_positions::Vector{A2} # GPU geometry arrays per subset
     subset_geom_detector_centers::Vector{A2}
     subset_geom_detector_u::Vector{A2}
     subset_geom_detector_v::Vector{A2}
     subset_angle_idx::Vector{AI} # device-side global angle index per subset
-    subset_Ax_buf::A3 # (n_cols, n_rows, max_subset_size)
+    subset_Ax_buf::A3            # (n_cols, n_rows, max_subset_size)
 
     # ─── Pre-computed HIR params ───
     params::HIRParams
