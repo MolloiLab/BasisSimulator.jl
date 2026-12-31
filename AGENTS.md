@@ -51,6 +51,13 @@ lib/BasisMonteCarlo/    BasisMonteCarlo.jl, the Geant4 detector and scatter Mont
   Tests that need a GPU skip without one ("Skipping … no GPU backend"); run the ones your change
   touches on a GPU and say so in the pull request. `test/nchannel_nb04_reference.jl` is a frozen
   oracle (the published estimator); never edit it.
+- **Precompilation:** `src/precompile.jl` runs a miniature scan and every reconstruction, in the package
+  for the CPU and in `ext/` for CUDA, Metal and AMDGPU, so each edit of `src/` rebuilds the GPU kernels
+  (minutes). While developing, switch it off in your environment's `LocalPreferences.toml`:
+  `[BasisSimulator]`, `precompile_workload = false`. A new kernel that a scan or a reconstruction
+  uses belongs in that workload.
+- **No Float64 in a kernel:** Metal has none. `test/gpu_float32.jl` reads every kernel's compiled code
+  (on a CUDA machine).
 - **Scatter in tests** runs on a small synthetic library in the real on-disk format
   (`test/scatter_library.jl`, loaded with `scatter_kernels(entry; path)`); the tests never download
   the real kernels. Scanners in tests that simulate scatter name its entries.

@@ -12,6 +12,31 @@ onward they are written by hand, and releases are cut by hand — see
 
 ## [Unreleased]
 
+### Added
+
+- **`vmi_hir`: iterative reconstruction (HIR) at any set of VMI energies**, from the basis sinograms of
+  `vmi_pipeline(; keep_sinograms = true, keep_diagnostics = true)`. The energies share one workspace.
+- **GPU kernels are compiled when the package is installed, not in every session.** With CUDA.jl,
+  Metal.jl or AMDGPU.jl in the environment, that package's extension runs a miniature scan while it
+  precompiles. The GPU packages stay optional: without one, nothing of it is installed, loaded or compiled.
+
+### Changed
+
+- **Reconstruction is about 3 times as fast on a GPU.** On an L40S, a NAEOTOM Alpha acquisition
+  (1376 × 17 × 1200 × 4 bins, 12 slices): the denoised VMI chain takes 4.4 s (was 24.7 s), HIR at four VMI
+  energies 7.1 s (was 21.2 s), one HIR image 1.2 s (was 1.9 s), and the process peaks at 6.4 GiB of
+  memory (was 8.9 GiB). FBP is unchanged. FBP and HIR images agree to 1.5e-6 cm⁻¹; VMIs agree to 0.01 HU on
+  average, with single pixels at the rim of the field of view up to 2.8 HU apart at 40 keV.
+- FFTL.jl replaces FFTW.jl. It is written in Julia and transforms GPU arrays on every backend.
+
+### Fixed
+
+- **HIR started from `init_volume` keeps the edge of the field of view.** Outside the reconstruction
+  circle the start was the image mask's constant, which HIR carried inwards: up to 90 HU too high at the
+  rim and 0.2 to 1.5 HU within 80 % of the radius. The corners now start from HIR's own FBP.
+- **No GPU kernel uses Float64, so photon-counting noise can run on Metal.** The Poisson sampler read
+  a Float64 table. The draws are unchanged. A new test reads the compiled code of every kernel.
+
 ## [0.16.9](https://github.com/MolloiLab/BasisSimulator.jl/compare/v0.16.8...v0.16.9) (2026-12-31)
 
 ### Added

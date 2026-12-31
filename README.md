@@ -27,6 +27,10 @@ Pkg.add("BasisSimulator")
 Pkg.add("CUDA")
 ```
 
+With CUDA.jl, Metal.jl or AMDGPU.jl installed, BasisSimulator compiles its GPU kernels once, when it is
+installed or updated (a few minutes), so that no session waits for them. Do it on a machine with the
+GPU: on a cluster, run `Pkg.precompile()` in a job on a GPU node.
+
 ## Start here
 
 **[Getting Started](https://molloilab.github.io/BasisSimulator.jl/getting-started/)** takes you from

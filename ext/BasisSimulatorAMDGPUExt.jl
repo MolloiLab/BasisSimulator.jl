@@ -14,7 +14,7 @@ function has_device()
 end
 
 # Without a GPU here (a cluster's login node) the kernels are compiled when first used.
-if has_device()
+if BS._precompiles() && has_device()
     @compile_workload begin
         BS._precompile_gpu(ROCArray)
         AMDGPU.synchronize()

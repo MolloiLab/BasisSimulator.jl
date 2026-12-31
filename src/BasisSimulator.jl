@@ -37,7 +37,7 @@ using DelimitedFiles
 using Serialization
 using Unitful
 import FFTL
-using PrecompileTools: @compile_workload
+using PrecompileTools: PrecompileTools, @compile_workload
 import AcceleratedKernels as AK
 import XrayAttenuation as XA
 

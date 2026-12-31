@@ -5,6 +5,15 @@ using Statistics: mean, std
 using LinearAlgebra
 const BS = BasisSimulator
 
+# First, before any test fills them: some of these are keyed by object identity, so an entry saved
+# by the precompile workload could answer for another object.
+@testset "the precompile workload leaves no cache behind" begin
+    @test isempty(BS._BASIS_CACHE) && isempty(BS._EXACT_ATTENUATION)
+    @test isempty(BS._PCCT_DEFECTS_CACHE) && isempty(BS._PILEUP_MATRIX_CACHE)
+    @test isempty(BS._SCATTER_KERNELS) && isempty(BS._CTDI_CACHE)
+    @test BS._PCCT_NATIVE_TABLE[] === nothing && BS._PMMA_TABLE[] === nothing
+end
+
 include("scatter_library.jl")
 
 @testset "BasisSimulator.jl" begin

@@ -1739,7 +1739,7 @@ julia --project=. -t 8 -e 'using Pkg; Pkg.test()'""",
                             ),
                             shell(
                                 raw"""julia -e 'using Pkg; Pkg.activate("bs-gpu-test"; shared = true); Pkg.develop(path = ".");
-    Pkg.add(["Metal", "JSON", "FFTW", "AcceleratedKernels", "XrayAttenuation"])'
+    Pkg.add(["Metal", "JSON", "FFTL", "AcceleratedKernels", "XrayAttenuation"])'
 julia --project=@bs-gpu-test -t 8 test/runtests.jl""",
                             ),
                             P(
