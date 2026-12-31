@@ -150,23 +150,23 @@ with its rods, and the spectrum split into bins.
 # BasisSimulator's colors: the docs site's warm paper and ink, its violet and cyan accents
 COLORS = (
     paper = Mke.RGBf(0.973, 0.969, 0.957), # #f8f7f4, every figure's background
-    card = Mke.RGBf(0.941, 0.925, 0.894),  # #f0ece4, boxes in diagrams
-    rule = Mke.RGBf(0.831, 0.816, 0.784),  # #d4d0c8, outlines and grid
-    ink = Mke.RGBf(0.165, 0.145, 0.125),   # #2a2520, text
-    muted = Mke.RGBf(0.42, 0.396, 0.376),  # #6b6560, secondary text
+    card = Mke.RGBf(0.941, 0.925, 0.894), # #f0ece4, boxes in diagrams
+    rule = Mke.RGBf(0.831, 0.816, 0.784), # #d4d0c8, outlines and grid
+    ink = Mke.RGBf(0.165, 0.145, 0.125), # #2a2520, text
+    muted = Mke.RGBf(0.42, 0.396, 0.376), # #6b6560, secondary text
     night = Mke.RGBf(0.067, 0.067, 0.063), # #111110, the locator band
     night_card = Mke.RGBf(0.137, 0.129, 0.122),
     night_ink = Mke.RGBf(0.94, 0.925, 0.894),
     night_muted = Mke.RGBf(0.62, 0.6, 0.57),
-    violet = Mke.RGBf(0.486, 0.227, 0.929),      # #7c3aed, BasisSimulator itself
+    violet = Mke.RGBf(0.486, 0.227, 0.929), # #7c3aed, BasisSimulator itself
     violet_soft = Mke.RGBf(0.867, 0.839, 0.996), # #ddd6fe
-    cyan = Mke.RGBf(0.031, 0.569, 0.698),        # #0891b2, measurements and data
-    cyan_soft = Mke.RGBf(0.647, 0.953, 0.988),   # #a5f3fc
-    beam = Mke.RGBf(0.96, 0.62, 0.14),           # x rays
-    red = Mke.RGBf(0.796, 0.235, 0.2),           # Julia red: calcium, failures
-    green = Mke.RGBf(0.22, 0.596, 0.149),        # Julia green: iodine, passes
-    blue = Mke.RGBf(0.251, 0.388, 0.847),        # Julia blue: water, references
-    purple = Mke.RGBf(0.584, 0.345, 0.698),      # Julia purple
+    cyan = Mke.RGBf(0.031, 0.569, 0.698), # #0891b2, measurements and data
+    cyan_soft = Mke.RGBf(0.647, 0.953, 0.988), # #a5f3fc
+    beam = Mke.RGBf(0.96, 0.62, 0.14), # x rays
+    red = Mke.RGBf(0.796, 0.235, 0.2), # Julia red: calcium, failures
+    green = Mke.RGBf(0.22, 0.596, 0.149), # Julia green: iodine, passes
+    blue = Mke.RGBf(0.251, 0.388, 0.847), # Julia blue: water, references
+    purple = Mke.RGBf(0.584, 0.345, 0.698), # Julia purple
 );
 
 # ╔═╡ 93358bcb-f683-43e3-a75d-d74036ad199e
@@ -500,16 +500,16 @@ end;
 # ╔═╡ c10956e5-f3de-4782-8122-26edfd58b851
 # The color of each phantom label in the drawings (air, labels 1 and 7, stays transparent)
 LABEL_COLORS = Dict(
-    2 => Mke.RGBf(0.77, 0.84, 0.9),  # lung
+    2 => Mke.RGBf(0.77, 0.84, 0.9), # lung
     3 => Mke.RGBf(0.89, 0.73, 0.67), # soft tissue
     4 => Mke.RGBf(0.95, 0.91, 0.79), # cortical bone
     5 => Mke.RGBf(0.76, 0.47, 0.38), # marrow
-    6 => COLORS.blue,                # the water rod in the lung
+    6 => COLORS.blue, # the water rod in the lung
     8 => Mke.RGBf(0.89, 0.73, 0.67), # unused: soft tissue
-    9 => COLORS.blue,                # water
-    10 => COLORS.beam,               # lipid
-    11 => COLORS.purple,             # collagen
-    12 => COLORS.green,              # 5 mg/mL iodine
+    9 => COLORS.blue, # water
+    10 => COLORS.beam, # lipid
+    11 => COLORS.purple, # collagen
+    12 => COLORS.green, # 5 mg/mL iodine
 );
 
 # ╔═╡ 2871c6e1-b1d7-4d8a-ab3b-763141cd92e6
@@ -711,14 +711,14 @@ begin
         heart = (center = (0.0, 18.4), r = 55.2),
         # the four pure-material rods in the heart, as the reference slice has them (labels 9–12)
         heart_rods = (
-            (center = (0.0, 45.8), r = 7.5, label = 9),    # north: water
-            (center = (24.9, 20.7), r = 7.5, label = 10),  # east: lipid
-            (center = (0.0, -4.3), r = 7.5, label = 11),   # south: collagen
+            (center = (0.0, 45.8), r = 7.5, label = 9), # north: water
+            (center = (24.9, 20.7), r = 7.5, label = 10), # east: lipid
+            (center = (0.0, -4.3), r = 7.5, label = 11), # south: collagen
             (center = (-25.1, 20.7), r = 7.5, label = 12), # west: 5 mg/mL iodine
         ),
         lung_rods = (
             (center = (-91.4, 0.0), r = 7.5, label = 6), # water rod
-            (center = (90.2, 0.0), r = 7.5, label = 7),  # air rod
+            (center = (90.2, 0.0), r = 7.5, label = 7), # air rod
         ),
         # the spine; `cortex` is the thickness of the cortical-bone shell, mm
         vertebra = (center = (0.0, -53.3), r = 17.4, cortex = 0.6),
@@ -841,7 +841,7 @@ materials_dict = Dict{Int, BS.XA.Material}(
     4 => BS.XA.Materials.corticalbone,
     5 => BS.XA.Materials.marrow_red,
     6 => BS.XA.Materials.water, # water rod in the lung
-    7 => BS.XA.Materials.air,   # air rod
+    7 => BS.XA.Materials.air, # air rod
     # unused: the heart insert is soft tissue (label 3)
     8 => BS.XA.Materials.muscle,
     # Pure-material rod inserts

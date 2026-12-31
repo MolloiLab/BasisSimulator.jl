@@ -49,11 +49,10 @@ const DATA_PROVENANCE = joinpath(NOTEBOOKS_DIR, "DATA_PROVENANCE.sha256")
 const HASH_META = "basissim-export-fingerprint"
 const SNAPSHOT_UUID = UUID("1e64ef43-5f79-4f6b-8e97-159df4e27032")
 const FORCE_FALLBACK_BONDS = Dict(
-    "01_five_struct_api" => (:z_slice,),
     "05_xcat_grid_to_recon" => (:z_helical,),
     "11_helical_scanning" => (:z_idx,),
 )
-const EXPORT_CONTRACT = "basissim-lean-v4|therapy=true|fragment=true|islands=true|verify=true|optimize=size|forced-fallback=01:z_slice,05:z_helical,11:z_idx"
+const EXPORT_CONTRACT = "basissim-lean-v4|therapy=true|fragment=true|islands=true|verify=true|optimize=size|forced-fallback=05:z_helical,11:z_idx"
 
 """Discover every Pluto notebook under `docs/notebooks/`."""
 function notebook_slugs()

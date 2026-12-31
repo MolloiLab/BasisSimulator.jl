@@ -176,11 +176,13 @@ let BASE = get(ENV, "BASISSIM_BASE", "")
             ("siemens-naeotom-alpha", "2. Siemens NAEOTOM Alpha"),
             ("somatom-force", "3. Siemens SOMATOM Force"),
             ("somatom-definition-flash", "4. Siemens SOMATOM Definition Flash"),
+            ("philips-brilliance-ict", "5. Philips Brilliance iCT"),
+            ("canon-aquilion-one", "6. Canon Aquilion ONE"),
             ("dual-source", "Dual-Source Scans"),
             ("varying", "Varying a Scanner"),
             ("defaults", "Constructor Defaults"),
             ("catalog", "Detectors, Bowties and Filters"),
-            ("new-scanner", "Modelling a New Scanner"),
+            ("new-scanner", "Modeling a New Scanner"),
         ]
 
         PageWithTOC(
@@ -190,7 +192,7 @@ let BASE = get(ENV, "BASISSIM_BASE", "")
                 PageHeader(
                     "Hardware reference",
                     ("The ", Span(:class => "bs-flourish", "Scanners")),
-                    "Four clinical systems as documented constants, every value sourced, and how to vary one or model ",
+                    "Six clinical systems as documented constants, every value sourced, and how to vary one or model ",
                     "your own.",
                 ),
                 Div(
@@ -371,6 +373,57 @@ scanner = BS.EICTScanner(BS.REVOLUTION_APEX; electronic_noise = 0.0)""",
                    Flohr et al., Med Phys 2009;36:5641 · Primak et al., AJR 2010 · Schardt et al., Med Phys \
                    2004;31:2699.""",
                         ),
+                        # ── 5 · Philips Brilliance iCT ───────────────────────────────────
+                        H2(
+                            :id => "philips-brilliance-ict",
+                            :class => h2_cls,
+                            "5. Philips Brilliance iCT",
+                        ),
+                        p(
+                            """
+                  Philips's 256-slice wide-cone scanner: 128 rows of 0.625 mm (80 mm along z). The 256 slices come \
+                  from its z-flying focal spot, which is not modeled. Distances, columns and rows: FDA K162838; \
+                  dexel pitch: the Dunlee CD500 datasheet. The aluminum filter is not published, so it is fitted: \
+                  the half-value layers come to 6.38, 7.73 and 8.79 mm Al at 80, 100 and 120 kVp, against the \
+                  measured 6.4, 7.7 and 8.8. Assumptions: the 10° anode, the 1.4 mm Gd₂O₂S ceramic, the fill \
+                  factor and the electronic noise.""",
+                        ),
+                        julia(raw"""scanner = BS.BRILLIANCE_ICT"""),
+                        param_table(BS.BRILLIANCE_ICT),
+                        notebooks((
+                            "mc-07_philips_brilliance_ict",
+                            "MC 07 (its detector in Geant4)",
+                        )),
+                        ps(
+                            """
+                   Sources: FDA 510(k) K162838 · Dunlee CD500 datasheet · Trattner et al. 2017 (half-value layers).""",
+                        ),
+                        # ── 6 · Canon Aquilion ONE ───────────────────────────────────────
+                        H2(
+                            :id => "canon-aquilion-one",
+                            :class => h2_cls,
+                            "6. Canon Aquilion ONE",
+                        ),
+                        p(
+                            """
+                  Canon's 320-row scanner, 160 mm along z in one rotation, with the PUREViSION detector of the \
+                  GENESIS and PRISM editions. Rows and channels: Canon's brochures and FDA K160587. The distances \
+                  are those of earlier editions, and the source-to-detector distance has only a secondary source. \
+                  The filter is fitted to the half-value layers: 6.06, 7.39 and 8.45 mm Al at 80, 100 and 120 kVp, \
+                  against the measured 6.0, 7.4 and 8.5. Assumptions: the 1.4 mm Gd₂O₂S ceramic, the fill factor \
+                  and the electronic noise. Its highest tube voltage is 135 kVp, `CTProtocol(kVp = 135)`.""",
+                        ),
+                        julia(raw"""scanner = BS.AQUILION_ONE"""),
+                        param_table(BS.AQUILION_ONE),
+                        notebooks((
+                            "mc-08_canon_aquilion_one",
+                            "MC 08 (its detector in Geant4)",
+                        )),
+                        ps(
+                            """
+                   Sources: FDA 510(k) K160587, K122109, K213504 · Canon brochures · Geleijns et al. 2009 \
+                   (distances) · Ito et al. 2026 (half-value layers).""",
+                        ),
                         # ── Dual-source scans ────────────────────────────────────────────
                         H2(:id => "dual-source", :class => h2_cls, "Dual-Source Scans"),
                         p(
@@ -474,7 +527,7 @@ scanner = BS.EICTScanner(BS.SOMATOM_FORCE; scatter_correction = false)""",
                                 ],
                                 [
                                     "`:ufc`",
-                                    "Siemens UFC Gd₂O₂S (Force)",
+                                    "Siemens UFC Gd₂O₂S (Force); also the Philips and Canon ceramics",
                                     "`UFC_MC_EFFICIENCY_LUT`",
                                     "1.4 mm",
                                 ],
@@ -494,11 +547,11 @@ scanner = BS.EICTScanner(BS.SOMATOM_FORCE; scatter_correction = false)""",
                    `:ge_revolution_large`, …), `:head`, `:none`. Per-scan filters go on the protocol, \
                    `CTProtocol(additional_filters = [("Ti", 0.9), ("Sn", 0.6)])`, in Al, Cu, Sn, Ti, C or W.""",
                         ),
-                        # ── Modelling a new scanner ──────────────────────────────────────
+                        # ── Modeling a new scanner ──────────────────────────────────────
                         H2(
                             :id => "new-scanner",
                             :class => h2_cls,
-                            "Modelling a New Scanner",
+                            "Modeling a New Scanner",
                         ),
                         steps(
                             (

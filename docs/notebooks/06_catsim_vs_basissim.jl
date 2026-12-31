@@ -26,7 +26,7 @@ let
     fig, axes = locator_band(
         ["The Phantom", "The Scanner", "Three Pipelines"],
         [
-            "Gammex 472: 7 Calcium and 7 Iodine Rods",
+            "Gammex 472, 14 Rods",
             "GE Revolution Apex Elite, 120 kVp",
             "One Phantom, Three Simulators",
         ];
@@ -56,7 +56,14 @@ let
             fill = COLORS.night_card,
             textcolor = COLORS.night_ink,
         )
-        arrow!(axes[3], (5.8, y), (7.7, 0.0); color = COLORS.night_muted)
+        arrow!(
+            axes[3],
+            (5.8, y),
+            (6.7, y),
+            (6.7, 0.0),
+            (7.7, 0.0);
+            color = COLORS.night_muted,
+        )
     end
     Mke.text!(
         axes[3],
@@ -317,23 +324,23 @@ phantom.
 # BasisSimulator's colors: the docs site's warm paper and ink, its violet and cyan accents
 COLORS = (
     paper = Mke.RGBf(0.973, 0.969, 0.957), # #f8f7f4, every figure's background
-    card = Mke.RGBf(0.941, 0.925, 0.894),  # #f0ece4, boxes in diagrams
-    rule = Mke.RGBf(0.831, 0.816, 0.784),  # #d4d0c8, outlines and grid
-    ink = Mke.RGBf(0.165, 0.145, 0.125),   # #2a2520, text
-    muted = Mke.RGBf(0.42, 0.396, 0.376),  # #6b6560, secondary text
+    card = Mke.RGBf(0.941, 0.925, 0.894), # #f0ece4, boxes in diagrams
+    rule = Mke.RGBf(0.831, 0.816, 0.784), # #d4d0c8, outlines and grid
+    ink = Mke.RGBf(0.165, 0.145, 0.125), # #2a2520, text
+    muted = Mke.RGBf(0.42, 0.396, 0.376), # #6b6560, secondary text
     night = Mke.RGBf(0.067, 0.067, 0.063), # #111110, the locator band
     night_card = Mke.RGBf(0.137, 0.129, 0.122),
     night_ink = Mke.RGBf(0.94, 0.925, 0.894),
     night_muted = Mke.RGBf(0.62, 0.6, 0.57),
-    violet = Mke.RGBf(0.486, 0.227, 0.929),      # #7c3aed, BasisSimulator itself
+    violet = Mke.RGBf(0.486, 0.227, 0.929), # #7c3aed, BasisSimulator itself
     violet_soft = Mke.RGBf(0.867, 0.839, 0.996), # #ddd6fe
-    cyan = Mke.RGBf(0.031, 0.569, 0.698),        # #0891b2, measurements and data
-    cyan_soft = Mke.RGBf(0.647, 0.953, 0.988),   # #a5f3fc
-    beam = Mke.RGBf(0.96, 0.62, 0.14),           # x rays
-    red = Mke.RGBf(0.796, 0.235, 0.2),           # Julia red: calcium, failures
-    green = Mke.RGBf(0.22, 0.596, 0.149),        # Julia green: iodine, passes
-    blue = Mke.RGBf(0.251, 0.388, 0.847),        # Julia blue: water, references
-    purple = Mke.RGBf(0.584, 0.345, 0.698),      # Julia purple
+    cyan = Mke.RGBf(0.031, 0.569, 0.698), # #0891b2, measurements and data
+    cyan_soft = Mke.RGBf(0.647, 0.953, 0.988), # #a5f3fc
+    beam = Mke.RGBf(0.96, 0.62, 0.14), # x rays
+    red = Mke.RGBf(0.796, 0.235, 0.2), # Julia red: calcium, failures
+    green = Mke.RGBf(0.22, 0.596, 0.149), # Julia green: iodine, passes
+    blue = Mke.RGBf(0.251, 0.388, 0.847), # Julia blue: water, references
+    purple = Mke.RGBf(0.584, 0.345, 0.698), # Julia purple
 );
 
 # ╔═╡ 02e8b3a2-43a7-48c1-bce9-97d39c28493d
@@ -926,7 +933,7 @@ function catsim_configure_protocol!(ct, scanner, protocol; μ_water_cm)
     ct.physics.enableQuantumNoise = 0
     ct.physics.enableElectronicNoise = 0
     ct.physics.callback_post_log = "Prep_BHC_Accurate" # CatSim's water BHC
-    ct.physics.EffectiveMu = μ_water_cm                # cm⁻¹, the mono target of the fit
+    ct.physics.EffectiveMu = μ_water_cm # cm⁻¹, the mono target of the fit
     ct.physics.BHC_poly_order = 5
     ct.physics.BHC_max_length_mm = 500
     ct.physics.BHC_length_step_mm = 10
@@ -1449,7 +1456,7 @@ end;
 # ╔═╡ cf2708e4-b701-4953-893a-3209e66aca04
 let
     Mke.set_theme!(THEME)
-    fig = Mke.Figure(size = (1500, 1080))
+    fig = Mke.Figure(size = (1500, 1300))
 
     # where the ROIs are: the rods, by concentration
     ax = canvas(fig[1, 1:2], (-17.5, 17.5, -17.5, 17.5))
@@ -1499,7 +1506,7 @@ let
         )
         Mke.axislegend(ax; position = :lt)
     end
-    Mke.rowsize!(fig.layout, 1, Mke.Relative(0.42))
+    Mke.rowsize!(fig.layout, 1, Mke.Relative(0.5))
     fig
 end
 
@@ -1591,11 +1598,11 @@ let
         "CatSim",
         COLORS.beam,
         [
-            ("Write Phantom", :file),
+            ("Phantom", :file),
             ("Project", :step),
-            ("Write .scan", :file),
-            ("Fit + Apply BHC", :step),
-            ("Write .prep", :file),
+            (".scan", :file),
+            ("BHC", :step),
+            (".prep", :file),
             ("FDK", :step),
         ],
     )
@@ -1603,7 +1610,7 @@ let
         0.9,
         "BasisSim",
         COLORS.violet,
-        [("simulate!", :step), ("apply_bhc_water", :step), ("reconstruct!", :step)],
+        [("simulate!", :step), ("BHC", :step), ("reconstruct!", :step)],
     )
     Mke.text!(
         ax,

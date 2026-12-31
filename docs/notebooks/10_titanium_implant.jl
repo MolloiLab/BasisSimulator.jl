@@ -174,23 +174,23 @@ BasisSimulator's colors and type, and the drawing helpers every notebook's figur
 # BasisSimulator's colors: the docs site's warm paper and ink, its violet and cyan accents
 COLORS = (
     paper = Mke.RGBf(0.973, 0.969, 0.957), # #f8f7f4, every figure's background
-    card = Mke.RGBf(0.941, 0.925, 0.894),  # #f0ece4, boxes in diagrams
-    rule = Mke.RGBf(0.831, 0.816, 0.784),  # #d4d0c8, outlines and grid
-    ink = Mke.RGBf(0.165, 0.145, 0.125),   # #2a2520, text
-    muted = Mke.RGBf(0.42, 0.396, 0.376),  # #6b6560, secondary text
+    card = Mke.RGBf(0.941, 0.925, 0.894), # #f0ece4, boxes in diagrams
+    rule = Mke.RGBf(0.831, 0.816, 0.784), # #d4d0c8, outlines and grid
+    ink = Mke.RGBf(0.165, 0.145, 0.125), # #2a2520, text
+    muted = Mke.RGBf(0.42, 0.396, 0.376), # #6b6560, secondary text
     night = Mke.RGBf(0.067, 0.067, 0.063), # #111110, the locator band
     night_card = Mke.RGBf(0.137, 0.129, 0.122),
     night_ink = Mke.RGBf(0.94, 0.925, 0.894),
     night_muted = Mke.RGBf(0.62, 0.6, 0.57),
-    violet = Mke.RGBf(0.486, 0.227, 0.929),      # #7c3aed, BasisSimulator itself
+    violet = Mke.RGBf(0.486, 0.227, 0.929), # #7c3aed, BasisSimulator itself
     violet_soft = Mke.RGBf(0.867, 0.839, 0.996), # #ddd6fe
-    cyan = Mke.RGBf(0.031, 0.569, 0.698),        # #0891b2, measurements and data
-    cyan_soft = Mke.RGBf(0.647, 0.953, 0.988),   # #a5f3fc
-    beam = Mke.RGBf(0.96, 0.62, 0.14),           # x rays
-    red = Mke.RGBf(0.796, 0.235, 0.2),           # Julia red: calcium, failures
-    green = Mke.RGBf(0.22, 0.596, 0.149),        # Julia green: iodine, passes
-    blue = Mke.RGBf(0.251, 0.388, 0.847),        # Julia blue: water, references
-    purple = Mke.RGBf(0.584, 0.345, 0.698),      # Julia purple
+    cyan = Mke.RGBf(0.031, 0.569, 0.698), # #0891b2, measurements and data
+    cyan_soft = Mke.RGBf(0.647, 0.953, 0.988), # #a5f3fc
+    beam = Mke.RGBf(0.96, 0.62, 0.14), # x rays
+    red = Mke.RGBf(0.796, 0.235, 0.2), # Julia red: calcium, failures
+    green = Mke.RGBf(0.22, 0.596, 0.149), # Julia green: iodine, passes
+    blue = Mke.RGBf(0.251, 0.388, 0.847), # Julia blue: water, references
+    purple = Mke.RGBf(0.584, 0.345, 0.698), # Julia purple
 );
 
 # ╔═╡ 008737ed-a53e-4517-a391-e00ae54bb545
@@ -593,9 +593,9 @@ and the mean excitation energy `I` come from the element data (0.45948, 233 eV).
 # ╔═╡ 10000003-0000-4000-8000-000000000002
 titanium = BS.XA.Material(
     "Titanium (implant)",
-    0.45948,         # ⟨Z/A⟩ for Ti
-    233.0u"eV",      # mean excitation energy
-    4.54u"g/cm^3",   # bulk density
+    0.45948, # ⟨Z/A⟩ for Ti
+    233.0u"eV", # mean excitation energy
+    4.54u"g/cm^3", # bulk density
     Dict(22 => 1.0), # elemental composition: pure Ti
 );
 
@@ -732,7 +732,7 @@ phantom_mask = let
     mask = zeros(UInt8, n, n, nz)
     c = (n + 1) / 2
     r_water = 13.0 / vox # 26 cm diameter water cylinder
-    r_ti = 0.75 / vox    # 1.5 cm diameter rods
+    r_ti = 0.75 / vox # 1.5 cm diameter rods
     rods = ((c - 4.0 / vox, c), (c + 4.0 / vox, c))
     for k in 1:nz, j in 1:n, i in 1:n
         (i - c)^2 + (j - c)^2 <= r_water^2 || continue
@@ -915,7 +915,7 @@ regions = let
         k = size(scan_ti.hu, 3) ÷ 2,
         dx = recon_opts.fov_cm / n,
         between = ((cn - 8):(cn + 8), (cn - 2):(cn + 2)), # between the rods
-        away = ((cn - 8):(cn + 8), (cn - 72):(cn - 64)),  # water, 8 cm below the rod axis
+        away = ((cn - 8):(cn + 8), (cn - 72):(cn - 64)), # water, 8 cm below the rod axis
         streaks = (
             (cn - 40):(cn + 40),
             (cn + 30):(cn + 40),

@@ -65,6 +65,18 @@ onward they are written by hand, and releases are cut by hand — see
   sampler's rejection loop never ended on a mean of `NaN` or `Inf`, which on a GPU stalled the
   session; the value now reaches the sinogram, where it can be seen.
 
+### Docs
+
+- **A Credibility page**: nine tests with limits set in advance, each explained in plain words, and the
+  comparison with five physical scanners. `credibility/run.jl` runs the tests and writes the results
+  the page is built from.
+- **Notebook 01 teaches with four animations and a slice viewer that runs in the browser**, and scans
+  with a 15 mm beam. Its water check now measures a body without rods, whose beam hardening the old
+  check counted as an error of the water.
+- The Scanners page covers all six clinical scanners.
+- Every figure of the 12 example notebooks has larger text, plain boxes and clearer arrows; the
+  notebooks share one order, one formatting and one spelling, and are re-rendered.
+
 ## [0.16.8](https://github.com/MolloiLab/BasisSimulator.jl/compare/v0.16.7...v0.16.8) (2026-11-12)
 
 ### Fixed

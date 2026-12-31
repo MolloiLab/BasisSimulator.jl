@@ -32,7 +32,7 @@ let ROOT = joinpath(@__DIR__, "..", "..", "..", "credibility")
         size = 15,
         weight = 400,
         fill = "currentColor",
-    ) = """<text x="$(x)" y="$(y)" text-anchor="$(anchor)" font-size="$(size)" font-weight="$(weight)" fill="$(fill)">$(s)</text>"""
+    ) = """<text x="$(x)" y="$(y)" text-anchor="$(anchor)" font-size="$(1.25size)" font-weight="$(weight)" fill="$(fill)">$(s)</text>"""
     line(
         x1,
         y1,
@@ -81,11 +81,7 @@ let ROOT = joinpath(@__DIR__, "..", "..", "..", "credibility")
                     (390, "Iodine", green, 2),
                 )
             )) *
-                text(
-                    270,
-                    175,
-                    "The Same Beam Leaves Each Material With a Different Strength",
-                ),
+                text(270, 175, "Each Material Lets a Different Share Through"),
         "V2" =>
             () -> join(
                 line(170 + 20k, 20, 170 + 20k, 180; width = 1, opacity = 0.2)
@@ -102,7 +98,7 @@ let ROOT = joinpath(@__DIR__, "..", "..", "..", "credibility")
                 tube(60, 70) *
                 detector(480) *
                 text(282, 91, "d"; anchor = "start") *
-                text(270, 197, "Length Inside = 2√(R² − d²)"; weight = 600, fill = red),
+                text(270, 194, "Length Inside = 2√(R² − d²)"; weight = 600, fill = red),
         "V3" =>
             () -> join(
                 box(
@@ -140,7 +136,7 @@ let ROOT = joinpath(@__DIR__, "..", "..", "..", "credibility")
             () -> box(170, 40, 200, 120; fill = water, stroke = water, opacity = 0.2) *
                 join(
                     line(60, y, stop, y; color, width = 5) *
-                        text(52, y + 5, name; anchor = "end", size = 13)
+                        text(56, y + 5, name; anchor = "end", size = 12)
                     for (y, stop, color, name) in (
                         (65, 245, red, "Weak"),
                         (100, 330, amber, "Medium"),
@@ -245,7 +241,7 @@ let ROOT = joinpath(@__DIR__, "..", "..", "..", "credibility")
             phantom(130),
             gantry(410, violet),
             phantom(410),
-            text(270, 96, "Same Number?"; weight = 600),
+            text(270, 96, "Same?"; weight = 600),
             line(222, 108, 318, 108; color = red, dash = "5 4"),
             text(130, 198, "Physical Scan"; weight = 600),
             text(410, 198, "Simulated Scan"; weight = 600),
@@ -709,11 +705,9 @@ let ROOT = joinpath(@__DIR__, "..", "..", "..", "credibility")
                             "detection, and how uncertainty in each scanner's values changes the result.",
                         ),
                         H2(:id => "repeat", :class => "bs-h2", "Run It Yourself"),
-                        p(
-                            "The tests need no special hardware and take about a minute and a half:",
-                        ),
+                        p("The tests need no special hardware and take a few minutes:"),
                         CodeBlock(
-                            "julia --project=. credibility/run.jl";
+                            "julia --project=. -e 'using Pkg; Pkg.instantiate()'\njulia --project=. credibility/run.jl";
                             language = "bash",
                         ),
                         p(

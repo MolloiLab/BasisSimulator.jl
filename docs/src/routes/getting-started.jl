@@ -1307,7 +1307,7 @@ julia --project=docs -t auto -e 'using Pluto; Pluto.run()'""",
                             edge(
                                 "A coarser copy of the phantom has different material volumes",
                                 (
-                                    "Resampling labels by nearest neighbour drops and duplicates voxels."
+                                    "Resampling labels by nearest neighbor drops and duplicates voxels."
                                 ),
                                 (
                                     "Keep one high-resolution phantom as the source and derive coarser ones from it, never from each other."
@@ -1870,9 +1870,9 @@ SETUP
 
 THE CHAIN
 - phantom = BS.Phantom(device(labels), Dict(label => BS.XA.Materials.x, ...), (dx_cm, dy_cm, dz_cm))
-- scanner = a documented constant (BS.REVOLUTION_APEX, BS.NAEOTOM_ALPHA, BS.SOMATOM_FORCE / BS.SOMATOM_FORCE_B, BS.SOMATOM_DEFINITION_FLASH / BS.SOMATOM_DEFINITION_FLASH_B) or BS.EICTScanner(...) / BS.PCCTScanner(...; energy_thresholds). Scatter is on by default (SimOptions(use_scatter = true), each constant names its Geant4 kernels, scatter_correction = true on both families); a scanner built from scratch names none and throws unless use_scatter = false, so start from a constant. A variant copies a scanner and replaces keywords: BS.EICTScanner(BS.SOMATOM_FORCE; detector_rows = 48); CTProtocol(protocol; kVp = 140) likewise. NEVER write or ask for a preset function or a mode keyword; a different mode is a different constant. The scintillator's switches are EICTScanner fields, not SimOptions: use_fill_factor, use_detector_efficiency, detector_efficiency_mode (:mc_lut | :beer_lambert), use_optical_crosstalk, use_lag.
+- scanner = a documented constant (BS.REVOLUTION_APEX, BS.NAEOTOM_ALPHA, BS.SOMATOM_FORCE / BS.SOMATOM_FORCE_B, BS.SOMATOM_DEFINITION_FLASH / BS.SOMATOM_DEFINITION_FLASH_B, BS.BRILLIANCE_ICT, BS.AQUILION_ONE) or BS.EICTScanner(...) / BS.PCCTScanner(...; energy_thresholds). Scatter is on by default (SimOptions(use_scatter = true), each constant names its Geant4 kernels, scatter_correction = true on both families); a scanner built from scratch names none and throws unless use_scatter = false, so start from a constant. A variant copies a scanner and replaces keywords: BS.EICTScanner(BS.SOMATOM_FORCE; detector_rows = 48); CTProtocol(protocol; kVp = 140) likewise. NEVER write or ask for a preset function or a mode keyword; a different mode is a different constant. The scintillator's switches are EICTScanner fields, not SimOptions: use_fill_factor, use_detector_efficiency, detector_efficiency_mode (:mc_lut | :beer_lambert), use_optical_crosstalk, use_lag.
 - Dual source = one acquisition per tube/detector chain (SOMATOM_FORCE + SOMATOM_FORCE_B), each with its own protocol and seed; rapid kVp switching = two protocols on one scanner. Combine them with spectral_basis_from_acquisitions.
-- protocol = BS.CTProtocol(kVp = 80|100|120|140, mA, views, rotation_time, collimation_mm, additional_filters = [("Al", 4.5)], pitch)
+- protocol = BS.CTProtocol(kVp = 80|100|120|135|140, mA, views, rotation_time, collimation_mm, additional_filters = [("Al", 4.5)], pitch)
 - sim_opts = BS.SimOptions(seed = k, view_samples = 1|5); recon = BS.ReconOptions(matrix_size, fov_cm, z_cm)
 - ws = BS.create_workspace(scanner, protocol, sim_opts, recon, phantom); result = BS.simulate!(ws, phantom, protocol, sim_opts) -> ws.sinogram (cols, rows, views), result.dose.ctdi_vol_mGy
 - bhc = BS.calibrate_bhc_water(sim_opts, protocol; scanner, geom = ws.geom); sino = BS.apply_bhc_water(ws.sinogram, bhc)

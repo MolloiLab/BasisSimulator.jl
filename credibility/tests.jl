@@ -502,7 +502,7 @@ const TESTS = [
         reference = "Beam hardening, a known behavior of CT",
         unit = "yes/no",
         x_label = "Distance from the Center (cm)",
-        y_label = "CT Number Relative to the Edge (HU)",
+        y_label = "CT Number Minus Edge (HU)",
         run = beam_hardening,
     ),
     CredibilityTest(;

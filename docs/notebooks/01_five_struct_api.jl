@@ -349,31 +349,8 @@ currents. The detector's electronic noise makes the real noise somewhat higher t
 mA, as the measured 50 mA scan shows.
 """
 
-# ╔═╡ 12000003-0000-4000-8000-000000000003
-# The calculator's inputs — this scan's tube current (mA), CTDIvol (mGy) and FBP water noise (HU) —
-# written as constants: the browser runs the calculator compiled to WebAssembly, which bakes constants
-# in but would have to compile any computation behind them (here, the whole simulation). The cell
-# below checks them against the scan, so they cannot go stale.
-const DOSE_INPUTS = (200.0, 13.69, 47.7);
-
 # ╔═╡ 12000003-0000-4000-8000-000000000004
-@bind tube_mA PlutoUI.Slider(10:10:500; default = 200, show_value = true)
-
-# ╔═╡ 12000003-0000-4000-8000-000000000005
-# tube current, CTDIvol (mGy), expected FBP noise (HU), noise relative to the standard scan
-dose_plan = let r = tube_mA / DOSE_INPUTS[1]
-    (
-        tube_mA,
-        round(DOSE_INPUTS[2] * r; digits = 2),
-        round(DOSE_INPUTS[3] / sqrt(r); digits = 1),
-        round(1 / sqrt(r); digits = 2),
-    )
-end;
-
-# ╔═╡ 12000003-0000-4000-8000-000000000006
-md"""
-**At $(dose_plan[1]) mA:** CTDIvol is $(dose_plan[2]) mGy and the expected quantum-limited FBP water noise is $(dose_plan[3]) HU, $(dose_plan[4]) times that of the 200 mA scan.
-"""
+@bind tube_mA PlutoUI.Slider(10:10:500; default = 100, show_value = true)
 
 # ╔═╡ 12000001-0000-4000-8000-000000000001
 md"""
@@ -381,14 +358,10 @@ md"""
 
 The reconstructed slab is 15 mm thick. The edge slices are reconstructed from more oblique rays
 than the central ones, so this is where any z-dependence would show first.
-"""
 
-# ╔═╡ 12000001-0000-4000-8000-000000000003
-@bind z_slice PlutoUI.Slider(
-    1:size(hu_fbp_std, 3);
-    default = size(hu_fbp_std, 3) ÷ 2,
-    show_value = true,
-)
+Drag the slider under the picture to choose a slice. The pixels are averaged 2 × 2, to keep the
+page light.
+"""
 
 # ╔═╡ b1292dfd-99ad-4cee-9e7e-093246afa97b
 md"""
@@ -424,7 +397,7 @@ import BasisSimulator as BS
 # ╔═╡ 02000002-0000-4000-8000-000000000001
 phantom_cpu = BS.create_gammex_472(
     n_voxels = 512, # in-plane voxels across the 35 cm field
-    n_slices = 40,  # axial slices, 0.625 mm each
+    n_slices = 40, # axial slices, 0.625 mm each
     fov_cm = 35.0,
     z_cm = 2.5, # longer than the beam is wide
 );
@@ -470,7 +443,7 @@ protocol_standard = BS.CTProtocol(
     mA = 200.0,
     views = 500,
     rotation_time = 1.0,
-    collimation_mm = 15.0,              # nominal beam width N·T
+    collimation_mm = 15.0, # nominal beam width N·T
     additional_filters = [("Al", 4.5)], # on top of the scanner's 2.5 mm flat filter
 );
 
@@ -731,22 +704,11 @@ let
     |--:|--:|--:|
     $(join(rows, "\n"))
 
-    Measured at 50 mA: $(round(noise.fbp_low.σ; digits = 1)) HU.
+    The 50 mA scan measured $(round(noise.fbp_low.σ; digits = 1)) HU.
+
+    **Drag the slider to choose a tube current, in mA:**
     """,
     )
-end
-
-# ╔═╡ 12000003-0000-4000-8000-000000000007
-let measured = (
-    Float64(protocol_standard.mA),
-    Float64(sim_std.dose.ctdi_vol_mGy),
-    Float64(noise.fbp_std.σ),
-)
-    all(isapprox.(DOSE_INPUTS, measured; rtol = 0.01)) ||
-        error(
-            "DOSE_INPUTS = $(DOSE_INPUTS) no longer match this scan, $(measured): update them",
-        )
-    nothing
 end
 
 # ╔═╡ 10000003-0000-4000-8000-000000000001
@@ -918,9 +880,9 @@ end;
 
 # ╔═╡ 9fa8e367-e3df-4369-9027-b90a97cccfcb
 md"""
-### The Four Scenes
+### The Scenes
 
-Each function draws one moment of its animation.
+Each function draws one moment of its animation, or one position of the slice viewer.
 """
 
 # ╔═╡ 06ba114f-b575-4b0e-8dd3-e951793faac4
@@ -965,12 +927,13 @@ INK = (
 );
 
 # ╔═╡ 4acfc276-8d89-4564-aadb-c694fa3207bd
-"""An animation: a still `base` and `frames` drawn over it. At tick `t` (`fps` per second) the page draws the frames `ticks[t]`."""
+"""An animation: a still `base` and `frames` drawn over it. At tick `t` (`fps` per second) the page draws the frames `ticks[t]`. It plays by itself, or waits at the tick `paused_at`."""
 struct LoopingFigure
     base::Figure
     frames::Vector{Figure}
     fps::Float64
     ticks::Vector{Vector{Int}}
+    paused_at::Int # 0: plays by itself
 end;
 
 # ╔═╡ bd435229-cc48-4d92-a4dc-1c88d6398a56
@@ -1016,8 +979,8 @@ function Base.show(io::IO, mime::MIME"text/html", lf::LoopingFigure)
     box.querySelectorAll("canvas.looping-top, .looping-bar").forEach((old) => old.remove());
     top.style.position = "absolute";
     top.style.cursor = "pointer";
-    let playing = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let visible = true, alive = true, last = -1, before = 0, pos = 0;
+    let playing = $(lf.paused_at == 0) && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let visible = true, alive = true, last = -1, before = 0, pos = $(max(lf.paused_at - 1, 0));
     const bar = document.createElement("div"), button = document.createElement("button"), line = document.createElement("input");
     bar.className = "looping-bar";
     bar.style.cssText = "display:flex;align-items:center;gap:12px;margin:8px 0 0";
@@ -1388,7 +1351,7 @@ let n = 24
         twice((2n + 1):(2n + 12))
         fill([2n + 12], 24)
     ]
-    LoopingFigure(water_scene(WATER_BEAM, 1, 0.0, 0.0, :base), frames, 10.0, ticks)
+    LoopingFigure(water_scene(WATER_BEAM, 1, 0.0, 0.0, :base), frames, 10.0, ticks, 0)
 end
 
 # ╔═╡ 8abdd0d6-6360-4c32-84ba-bfd7a9c9ed21
@@ -1715,7 +1678,90 @@ let
         [photon_scene(DOSE_CASES[2].photons, k / 20) for k in 0:19]
     ]
     ticks = [[s, (s == 1 ? 4 : 24) + mod(k, 20)] for s in 1:3 for k in 0:49]
-    LoopingFigure(dose_base(), frames, 10.0, ticks)
+    LoopingFigure(dose_base(), frames, 10.0, ticks, 0)
+end
+
+# ╔═╡ 5e0f7a1c-2b64-4f0e-8c3d-91d7a6b8e053
+"""The slice viewer: the `:base` around the pictures, or slice `k` of both `volumes` over it."""
+function slice_scene(volumes, slab_mm, k, layer)
+    fig = stage(1200, 600, layer)
+    bg = stage_axis(fig, 0, 1200, 0, 600)
+    nz = size(volumes[1], 3)
+    row(i) = 110 + 320 * (i - 1) / nz # the bottom of slice i in the drawing of the slab
+    if layer === :base
+        put_text!(bg, 85, 470, "The Slab", INK.text, 32)
+        for i in 1:nz
+            poly!(
+                bg,
+                box_points(35.0, 135.0, row(i), row(i + 1));
+                color = "#ece7dd",
+                strokecolor = INK.line,
+                strokewidth = 1,
+            )
+        end
+        put_text!(bg, 180, 560, "FBP, 200 mA", INK.text, 38; align = :left)
+        put_text!(bg, 640, 560, "Hybrid IR 60, 200 mA", INK.text, 38; align = :left)
+        scale = repeat(collect(range(-200.0, 500.0; length = 64))', 2)
+        put_picture!(fig, (1095, 1115, 40, 480), scale, (-200.0, 500.0))
+        put_text!(bg, 1105, 512, "HU", INK.text, 30)
+        for hu in (-200, 0, 200, 400)
+            label = replace(string(hu), "-" => "−")
+            y = 40 + 440 * (hu + 200) / 700
+            put_text!(
+                bg,
+                1124,
+                max(y, 52),
+                label,
+                INK.text,
+                28;
+                align = :left,
+                bold = false,
+            )
+        end
+        return fig
+    end
+    poly!(
+        bg,
+        box_points(35.0, 135.0, row(k), row(k + 1));
+        color = INK.accent,
+        strokewidth = 0,
+    )
+    z = round((k - (nz + 1) / 2) * slab_mm / nz; digits = 1)
+    put_text!(bg, 85, 72, replace("$(z) mm", "-" => "−"), INK.accent, 32)
+    for (l, volume) in ((180, volumes[1]), (640, volumes[2]))
+        put_text!(
+            bg,
+            l,
+            512,
+            "Slice $(k) of $(nz)",
+            INK.soft,
+            30;
+            align = :left,
+            bold = false,
+        )
+        # rounded to 10 HU, a gray step the eye cannot see
+        put_picture!(
+            fig,
+            (l, l + 440, 40, 480),
+            10 .* round.(binned_mean(volume[:, :, k], 256, 256) ./ 10),
+            (-200.0, 500.0),
+        )
+    end
+    return fig
+end;
+
+# ╔═╡ 12000001-0000-4000-8000-000000000004
+let
+    volumes = (hu_fbp_std, hu_hir_std)
+    slab_mm = 10 * sim_std.geom.fov[3]
+    nz = size(hu_fbp_std, 3)
+    LoopingFigure(
+        slice_scene(volumes, slab_mm, 1, :base),
+        [slice_scene(volumes, slab_mm, k, :moving) for k in 1:nz],
+        4.0,
+        [[k] for k in 1:nz],
+        nz ÷ 2, # wait at the middle slice
+    )
 end
 
 # ╔═╡ 96e2feb3-e76b-4f8c-8e1c-d97bb9794aa9
@@ -1729,23 +1775,23 @@ BasisSimulator's colors and type, and the drawing helpers of the still figures.
 # BasisSimulator's colors: the docs site's warm paper and ink, its violet and cyan accents
 COLORS = (
     paper = Mke.RGBf(0.973, 0.969, 0.957), # #f8f7f4, every figure's background
-    card = Mke.RGBf(0.941, 0.925, 0.894),  # #f0ece4, boxes in diagrams
-    rule = Mke.RGBf(0.831, 0.816, 0.784),  # #d4d0c8, outlines and grid
-    ink = Mke.RGBf(0.165, 0.145, 0.125),   # #2a2520, text
-    muted = Mke.RGBf(0.42, 0.396, 0.376),  # #6b6560, secondary text
+    card = Mke.RGBf(0.941, 0.925, 0.894), # #f0ece4, boxes in diagrams
+    rule = Mke.RGBf(0.831, 0.816, 0.784), # #d4d0c8, outlines and grid
+    ink = Mke.RGBf(0.165, 0.145, 0.125), # #2a2520, text
+    muted = Mke.RGBf(0.42, 0.396, 0.376), # #6b6560, secondary text
     night = Mke.RGBf(0.067, 0.067, 0.063), # #111110, the locator band
     night_card = Mke.RGBf(0.137, 0.129, 0.122),
     night_ink = Mke.RGBf(0.94, 0.925, 0.894),
     night_muted = Mke.RGBf(0.62, 0.6, 0.57),
-    violet = Mke.RGBf(0.486, 0.227, 0.929),      # #7c3aed, BasisSimulator itself
+    violet = Mke.RGBf(0.486, 0.227, 0.929), # #7c3aed, BasisSimulator itself
     violet_soft = Mke.RGBf(0.867, 0.839, 0.996), # #ddd6fe
-    cyan = Mke.RGBf(0.031, 0.569, 0.698),        # #0891b2, measurements and data
-    cyan_soft = Mke.RGBf(0.647, 0.953, 0.988),   # #a5f3fc
-    beam = Mke.RGBf(0.96, 0.62, 0.14),           # x rays
-    red = Mke.RGBf(0.796, 0.235, 0.2),           # Julia red: calcium, failures
-    green = Mke.RGBf(0.22, 0.596, 0.149),        # Julia green: iodine, passes
-    blue = Mke.RGBf(0.251, 0.388, 0.847),        # Julia blue: water, references
-    purple = Mke.RGBf(0.584, 0.345, 0.698),      # Julia purple
+    cyan = Mke.RGBf(0.031, 0.569, 0.698), # #0891b2, measurements and data
+    cyan_soft = Mke.RGBf(0.647, 0.953, 0.988), # #a5f3fc
+    beam = Mke.RGBf(0.96, 0.62, 0.14), # x rays
+    red = Mke.RGBf(0.796, 0.235, 0.2), # Julia red: calcium, failures
+    green = Mke.RGBf(0.22, 0.596, 0.149), # Julia green: iodine, passes
+    blue = Mke.RGBf(0.251, 0.388, 0.847), # Julia blue: water, references
+    purple = Mke.RGBf(0.584, 0.345, 0.698), # Julia purple
 );
 
 # ╔═╡ bc83aa9a-649e-44ec-b079-0d8cad213f39
@@ -1865,71 +1911,6 @@ function canvas(position, limits; background = COLORS.paper)
     Mke.limits!(ax, limits...)
     return ax
 end;
-
-# ╔═╡ 12000001-0000-4000-8000-000000000004
-let
-    Mke.set_theme!(THEME)
-    nz = size(hu_fbp_std, 3)
-    fov_z_mm = sim_std.geom.fov[3] * 10
-    dz_mm = fov_z_mm / nz
-    z_mm = -fov_z_mm / 2 + (z_slice - 0.5) * dz_mm
-
-    fig = Mke.Figure(size = (1300, 600))
-    # where the slice sits in the slab: the slab seen from the side
-    unit = fov_z_mm / 5
-    ax0 = canvas(fig[1, 1], unit .* (-1.6, 1.6, -4.1, 3.5))
-    for k in 1:nz
-        z0 = -fov_z_mm / 2 + (k - 1) * dz_mm
-        Mke.poly!(
-            ax0,
-            Mke.Rect2f(-unit, z0, 2 * unit, dz_mm);
-            color = k == z_slice ? COLORS.cyan : COLORS.card,
-            strokecolor = COLORS.rule,
-            strokewidth = 1,
-        )
-    end
-    Mke.text!(
-        ax0,
-        0,
-        2.8 * unit;
-        text = "The Slab",
-        align = (:center, :bottom),
-        fontsize = 27,
-        font = :bold,
-    )
-    Mke.text!(
-        ax0,
-        0,
-        -2.8 * unit;
-        text = replace("z =\n$(round(z_mm; digits = 2)) mm", "-" => "−"),
-        align = (:center, :top),
-        fontsize = 27,
-        font = :bold,
-        color = COLORS.cyan,
-    )
-
-    images = [(hu_fbp_std, "FBP, 200 mA"), (hu_hir_std, "Hybrid IR 60, 200 mA")]
-    local hm
-    for (i, (volume, title)) in enumerate(images)
-        ax = Mke.Axis(
-            fig[1, i + 1];
-            title,
-            subtitle = "Slice $(z_slice) of $(nz), $(round(dz_mm; digits = 3)) mm Thick",
-            aspect = Mke.DataAspect(),
-        )
-        hm = Mke.heatmap!(
-            ax,
-            volume[:, :, z_slice];
-            colormap = :grays,
-            colorrange = (-200, 500),
-        )
-        Mke.hidedecorations!(ax)
-        Mke.hidespines!(ax)
-    end
-    Mke.Colorbar(fig[1, 4], hm; label = "HU")
-    Mke.colsize!(fig.layout, 1, Mke.Fixed(130))
-    fig
-end
 
 # ╔═╡ b852ff0b-a12c-4d33-b0c0-f6c47841df59
 """The corners of a rectangle centered at `c`, `w` × `h`, its corners rounded by `r`."""
@@ -2347,121 +2328,6 @@ let
     )
 end
 
-# ╔═╡ 12000002-0000-4000-8000-000000000002
-verification = let
-    checks = NamedTuple[]
-    addcheck(name, val, lo, hi) = push!(
-        checks,
-        (
-            name = name,
-            value = round(val; digits = 2),
-            lo = lo,
-            hi = hi,
-            pass = lo <= val <= hi,
-        ),
-    )
-
-    addcheck("water mean, FBP 200 mA (HU)", noise.fbp_std.mean, -6.0, 6.0)
-    addcheck("water mean, HIR 200 mA (HU)", noise.hir_std.mean, -6.0, 6.0)
-    addcheck("FBP noise ratio 50 / 200 mA", noise.fbp_low.σ / noise.fbp_std.σ, 1.7, 2.4)
-    addcheck(
-        "HIR noise < FBP noise, 200 mA (ratio)",
-        noise.hir_std.σ / noise.fbp_std.σ,
-        0.0,
-        0.95,
-    )
-    addcheck(
-        "CTDIvol ratio 50 / 200 mA",
-        sim_low.dose.ctdi_vol_mGy / sim_std.dose.ctdi_vol_mGy,
-        0.2499,
-        0.2501,
-    )
-
-    # the worst slice of the rod-free water body, within the same ±6 HU as the water mean
-    addcheck("cupping, water body (HU)", water_flatness.cup_hu, 0.0, 6.0)
-    addcheck("offset at the center, water body (HU)", water_flatness.dc_hu, -6.0, 6.0)
-
-    n_rod = length(rods)
-    n_pass = count(r -> r.ok, rods)
-    addcheck("rods passing (theory, dose- and algorithm-invariant)", n_pass, n_rod, n_rod)
-
-    (checks = checks, n_ok = count(c -> c.pass, checks), n = length(checks))
-end;
-
-# ╔═╡ 91b39992-1ec5-4681-bf48-9f9146d272ce
-let
-    verdict = verification.n_ok == verification.n ?
-        "✅ VERIFICATION PASS ($(verification.n_ok)/$(verification.n))" :
-        "❌ VERIFICATION FAIL ($(verification.n_ok)/$(verification.n))"
-    rows = join(
-        [
-            "| $(c.name) | $(c.value) | [$(c.lo), $(c.hi)] | $(c.pass ? "✅" : "❌") |"
-            for c in verification.checks
-        ],
-        "\n",
-    )
-    rod_row(
-        r,
-    ) = "| $(r.material.name) | $(round(Int, r.theory)) | $(round(Int, r.fbp)) | " *
-        "$(round(r.fbp - r.theory; digits = 0)) ($(round(100 * (r.fbp - r.theory) / max(abs(r.theory), 1.0); digits = 1)) %) | " *
-        "$(round(Int, r.fbp_low)) | $(round(Int, r.hir)) | $(r.ok ? "✅" : "❌") |"
-    Markdown.parse(
-        """
-    #### $(verdict)
-
-    | Check | Value | Expected | Pass |
-    |:--|--:|:--|:--|
-    $(rows)
-
-    **Per rod, central slice.** Theory is the monoenergetic HU at $(round(bhc.reference_energy_keV; digits = 1)) keV.
-
-    | Rod | Theory | FBP 200 mA | FBP − Theory | FBP 50 mA | HIR 200 mA | Pass |
-    |:--|--:|--:|--:|--:|--:|:--|
-    $(join([rod_row(r) for r in rods], "\n"))
-    """,
-    )
-end
-
-# ╔═╡ 11000001-0000-4000-8000-000000000001
-let
-    d_s, d_l = sim_std.dose, sim_low.dose
-    reduction = round(100 * (1 - noise.hir_std.σ / noise.fbp_std.σ); digits = 1)
-    Markdown.parse(
-        """
-    ## Summary
-
-    | | 200 mA | 50 mA |
-    |:--|--:|--:|
-    | CTDIvol (mGy) | $(round(d_s.ctdi_vol_mGy; digits = 2)) | $(round(d_l.ctdi_vol_mGy; digits = 2)) |
-    | Water, FBP: mean ± σ (HU) | $(round(noise.fbp_std.mean; digits = 1)) ± $(round(noise.fbp_std.σ; digits = 1)) | $(round(noise.fbp_low.mean; digits = 1)) ± $(round(noise.fbp_low.σ; digits = 1)) |
-    | Water, Hybrid IR 60: mean ± σ (HU) | $(round(noise.hir_std.mean; digits = 1)) ± $(round(noise.hir_std.σ; digits = 1)) | $(round(noise.hir_low.mean; digits = 1)) ± $(round(noise.hir_low.σ; digits = 1)) |
-
-    - **Five structs describe a scan.** `Phantom` (the object), `EICTScanner` / `PCCTScanner` (the
-      hardware), `CTProtocol` (the acquisition), `SimOptions` (the physics, including the view
-      integration of a turning gantry) and `ReconOptions` (the output grid). Changing the dose
-      meant changing one `CTProtocol` and nothing else.
-    - **Three calls produce an image.** `create_workspace` sets everything up once, `simulate!`
-      runs the forward model and reports the dose, and `reconstruct!` runs FBP or Hybrid IR,
-      depending on the workspace it is given. Hybrid IR lowered the 200 mA water noise by
-      $(reduction) %; quartering the dose raised the FBP noise
-      $(round(noise.fbp_low.σ / noise.fbp_std.σ; digits = 2))×.
-    - **A noise draw can reuse the projection**, $(round(noise_draws.t_full / noise_draws.t_reuse; digits = 1))×
-      faster than a full simulation and $(noise_draws.identical ? "bit-identical to it" : "not identical to it").
-    - **Every scan reports its dose**, from a Monte Carlo of the simulated beam in the IEC body
-      phantom.
-    - **The standard reconstruction chain** is `calibrate_bhc_water` → `apply_bhc_water` →
-      `reconstruct!` → `to_hounsfield`; `measure_radial_cupping` is a QA measurement, not a
-      correction. $(count(r -> r.ok, rods)) of $(length(rods)) rods sit within their tolerance of theory, and
-      $(verification.n_ok) of $(verification.n) checks pass.
-    - **Where it runs** is decided by the phantom mask's array type (here `$(GPU_BACKEND.name)`);
-      the same notebook runs on CUDA, Metal, ROCm, oneAPI or the CPU.
-
-    Every other notebook reuses this pattern: build the structs, create a workspace, `simulate!`,
-    `reconstruct!`.
-    """,
-    )
-end
-
 # ╔═╡ e733bacf-be22-4bbc-a4e4-361debea8f67
 # What Animations 1 and 2 draw: the rods, the sinogram of the central row, the partial images and the final one
 ANIMATED_SCAN = let
@@ -2510,14 +2376,14 @@ let
         for k in steps[s]
     ]
     ticks = [fill([1], 40); [[1 + k] for k in 1:40 for _ in 1:3]; fill([42], 50)]
-    LoopingFigure(scan_scene(ANIMATED_SCAN, 1, 0, :base), frames, 10.0, ticks)
+    LoopingFigure(scan_scene(ANIMATED_SCAN, 1, 0, :base), frames, 10.0, ticks, 0)
 end
 
 # ╔═╡ ed7763b0-7555-424b-ac8b-544abb35d471
 let n = 48
     frames = [wave_scene(ANIMATED_SCAN, k / n, :moving) for k in 0:n]
     ticks = [[[k] for k in 1:(n + 1) for _ in 1:2]; fill([n + 1], 20)]
-    LoopingFigure(wave_scene(ANIMATED_SCAN, 0.0, :base), frames, 10.0, ticks)
+    LoopingFigure(wave_scene(ANIMATED_SCAN, 0.0, :base), frames, 10.0, ticks, 0)
 end
 
 # ╔═╡ 498ef857-4c4c-4feb-87fa-8873bbbe1806
@@ -3125,6 +2991,165 @@ let
     fig
 end
 
+# ╔═╡ 7c0e5a52-3f0b-4d57-9a55-0c6f1b7d2e41
+md"""
+## E. The Numbers Behind the Slider and the Checks
+
+The constants of the dose slider, the test that they still match the scan, and the list of checks
+in the verification table.
+"""
+
+# ╔═╡ 12000003-0000-4000-8000-000000000003
+# The calculator's inputs — this scan's tube current (mA), CTDIvol (mGy) and FBP water noise (HU) —
+# written as constants: the browser runs the calculator compiled to WebAssembly, which bakes constants
+# in but would have to compile any computation behind them (here, the whole simulation). The next
+# cell checks them against the scan, so they cannot go stale.
+const DOSE_INPUTS = (200.0, 13.695, 47.75);
+
+# ╔═╡ 12000003-0000-4000-8000-000000000007
+let measured = (
+    Float64(protocol_standard.mA),
+    Float64(sim_std.dose.ctdi_vol_mGy),
+    Float64(noise.fbp_std.σ),
+)
+    all(isapprox.(DOSE_INPUTS, measured; rtol = 0.01)) ||
+        error(
+            "DOSE_INPUTS = $(DOSE_INPUTS) no longer match this scan, $(measured): update them",
+        )
+    nothing
+end
+
+# ╔═╡ 12000003-0000-4000-8000-000000000005
+# tube current, CTDIvol (mGy), expected FBP noise (HU), noise relative to the standard scan
+dose_plan = let r = tube_mA / DOSE_INPUTS[1]
+    (
+        tube_mA,
+        round(DOSE_INPUTS[2] * r; digits = 2),
+        round(DOSE_INPUTS[3] / sqrt(r); digits = 1),
+        round(1 / sqrt(r); digits = 2),
+    )
+end;
+
+# ╔═╡ 12000003-0000-4000-8000-000000000006
+md"""
+**At $(dose_plan[1]) mA:** CTDIvol is $(dose_plan[2]) mGy and the expected quantum-limited FBP water noise is $(dose_plan[3]) HU. That is $(dose_plan[4]) times the noise of the 200 mA scan.
+"""
+
+# ╔═╡ 12000002-0000-4000-8000-000000000002
+verification = let
+    checks = NamedTuple[]
+    addcheck(name, val, lo, hi) = push!(
+        checks,
+        (
+            name = name,
+            value = round(val; digits = 2),
+            lo = lo,
+            hi = hi,
+            pass = lo <= val <= hi,
+        ),
+    )
+
+    addcheck("water mean, FBP 200 mA (HU)", noise.fbp_std.mean, -6.0, 6.0)
+    addcheck("water mean, HIR 200 mA (HU)", noise.hir_std.mean, -6.0, 6.0)
+    addcheck("FBP noise ratio 50 / 200 mA", noise.fbp_low.σ / noise.fbp_std.σ, 1.7, 2.4)
+    addcheck(
+        "HIR noise < FBP noise, 200 mA (ratio)",
+        noise.hir_std.σ / noise.fbp_std.σ,
+        0.0,
+        0.95,
+    )
+    addcheck(
+        "CTDIvol ratio 50 / 200 mA",
+        sim_low.dose.ctdi_vol_mGy / sim_std.dose.ctdi_vol_mGy,
+        0.2499,
+        0.2501,
+    )
+
+    # the worst slice of the rod-free water body, within the same ±6 HU as the water mean
+    addcheck("cupping, water body (HU)", water_flatness.cup_hu, 0.0, 6.0)
+    addcheck("offset at the center, water body (HU)", water_flatness.dc_hu, -6.0, 6.0)
+
+    n_rod = length(rods)
+    n_pass = count(r -> r.ok, rods)
+    addcheck("rods passing (theory, dose- and algorithm-invariant)", n_pass, n_rod, n_rod)
+
+    (checks = checks, n_ok = count(c -> c.pass, checks), n = length(checks))
+end;
+
+# ╔═╡ 91b39992-1ec5-4681-bf48-9f9146d272ce
+let
+    verdict = verification.n_ok == verification.n ?
+        "✅ VERIFICATION PASS ($(verification.n_ok)/$(verification.n))" :
+        "❌ VERIFICATION FAIL ($(verification.n_ok)/$(verification.n))"
+    rows = join(
+        [
+            "| $(c.name) | $(c.value) | [$(c.lo), $(c.hi)] | $(c.pass ? "✅" : "❌") |"
+            for c in verification.checks
+        ],
+        "\n",
+    )
+    rod_row(
+        r,
+    ) = "| $(r.material.name) | $(round(Int, r.theory)) | $(round(Int, r.fbp)) | " *
+        "$(round(r.fbp - r.theory; digits = 0)) ($(round(100 * (r.fbp - r.theory) / max(abs(r.theory), 1.0); digits = 1)) %) | " *
+        "$(round(Int, r.fbp_low)) | $(round(Int, r.hir)) | $(r.ok ? "✅" : "❌") |"
+    Markdown.parse(
+        """
+    #### $(verdict)
+
+    | Check | Value | Expected | Pass |
+    |:--|--:|:--|:--|
+    $(rows)
+
+    **Per rod, central slice.** Theory is the monoenergetic HU at $(round(bhc.reference_energy_keV; digits = 1)) keV.
+
+    | Rod | Theory | FBP 200 mA | FBP − Theory | FBP 50 mA | HIR 200 mA | Pass |
+    |:--|--:|--:|--:|--:|--:|:--|
+    $(join([rod_row(r) for r in rods], "\n"))
+    """,
+    )
+end
+
+# ╔═╡ 11000001-0000-4000-8000-000000000001
+let
+    d_s, d_l = sim_std.dose, sim_low.dose
+    reduction = round(100 * (1 - noise.hir_std.σ / noise.fbp_std.σ); digits = 1)
+    Markdown.parse(
+        """
+    ## Summary
+
+    | | 200 mA | 50 mA |
+    |:--|--:|--:|
+    | CTDIvol (mGy) | $(round(d_s.ctdi_vol_mGy; digits = 2)) | $(round(d_l.ctdi_vol_mGy; digits = 2)) |
+    | Water, FBP: mean ± σ (HU) | $(round(noise.fbp_std.mean; digits = 1)) ± $(round(noise.fbp_std.σ; digits = 1)) | $(round(noise.fbp_low.mean; digits = 1)) ± $(round(noise.fbp_low.σ; digits = 1)) |
+    | Water, Hybrid IR 60: mean ± σ (HU) | $(round(noise.hir_std.mean; digits = 1)) ± $(round(noise.hir_std.σ; digits = 1)) | $(round(noise.hir_low.mean; digits = 1)) ± $(round(noise.hir_low.σ; digits = 1)) |
+
+    - **Five structs describe a scan.** `Phantom` (the object), `EICTScanner` / `PCCTScanner` (the
+      hardware), `CTProtocol` (the acquisition), `SimOptions` (the physics, including the view
+      integration of a turning gantry) and `ReconOptions` (the output grid). Changing the dose
+      meant changing one `CTProtocol` and nothing else.
+    - **Three calls produce an image.** `create_workspace` sets everything up once, `simulate!`
+      runs the forward model and reports the dose, and `reconstruct!` runs FBP or Hybrid IR,
+      depending on the workspace it is given. Hybrid IR lowered the 200 mA water noise by
+      $(reduction) %; quartering the dose raised the FBP noise
+      $(round(noise.fbp_low.σ / noise.fbp_std.σ; digits = 2))×.
+    - **A noise draw can reuse the projection**, $(round(noise_draws.t_full / noise_draws.t_reuse; digits = 1))×
+      faster than a full simulation and $(noise_draws.identical ? "bit-identical to it" : "not identical to it").
+    - **Every scan reports its dose**, from a Monte Carlo of the simulated beam in the IEC body
+      phantom.
+    - **The standard reconstruction chain** is `calibrate_bhc_water` → `apply_bhc_water` →
+      `reconstruct!` → `to_hounsfield`; `measure_radial_cupping` is a QA measurement, not a
+      correction. $(count(r -> r.ok, rods)) of $(length(rods)) rods sit within their tolerance of theory, and
+      $(verification.n_ok) of $(verification.n) checks pass.
+    - **Where it runs** is decided by the phantom mask's array type (here `$(GPU_BACKEND.name)`);
+      the same notebook runs on CUDA, Metal, ROCm, oneAPI or the CPU.
+
+    Every other notebook reuses this pattern: build the structs, create a workspace, `simulate!`,
+    `reconstruct!`.
+    """,
+    )
+end
+
 # ╔═╡ Cell order:
 # ╟─fac6e900-b15d-442f-add2-e8d87f59c9b5
 # ╟─5d2eceb8-24de-49b4-ba75-31a68f5ec2e9
@@ -3191,19 +3216,14 @@ end
 # ╟─10000003-0000-4000-8000-000000000001
 # ╟─12000003-0000-4000-8000-000000000001
 # ╟─12000003-0000-4000-8000-000000000002
-# ╟─12000003-0000-4000-8000-000000000003
-# ╟─12000003-0000-4000-8000-000000000007
 # ╟─12000003-0000-4000-8000-000000000004
-# ╟─12000003-0000-4000-8000-000000000005
 # ╟─12000003-0000-4000-8000-000000000006
 # ╟─12000001-0000-4000-8000-000000000001
-# ╟─12000001-0000-4000-8000-000000000003
 # ╟─12000001-0000-4000-8000-000000000004
 # ╟─12000002-0000-4000-8000-000000000001
 # ╠═166f5f5a-d6eb-4b4e-b223-aad4c431c9b9
 # ╟─b1292dfd-99ad-4cee-9e7e-093246afa97b
 # ╠═21350992-9aad-4d29-961d-846688ec3ba6
-# ╟─12000002-0000-4000-8000-000000000002
 # ╟─91b39992-1ec5-4681-bf48-9f9146d272ce
 # ╟─183c08aa-31d1-46be-9489-d759e6044d9a
 # ╟─11000001-0000-4000-8000-000000000001
@@ -3234,6 +3254,7 @@ end
 # ╠═f1b25b48-0d77-4d13-9611-63c77fb9a4c3
 # ╠═8abdd0d6-6360-4c32-84ba-bfd7a9c9ed21
 # ╠═32e4374f-db9c-4af2-8b5e-dd7c56089609
+# ╠═5e0f7a1c-2b64-4f0e-8c3d-91d7a6b8e053
 # ╠═70e5830c-709c-43ff-bbfc-ae8dc0865a50
 # ╟─2a9b245a-6eba-4a3e-99dd-e77eef57213e
 # ╠═da7fcdcc-b044-4015-b69e-27a17d2e69a8
@@ -3269,3 +3290,8 @@ end
 # ╠═4e23ef56-a955-4b27-a13c-61aa1927e123
 # ╠═dee92749-7bf9-4c42-98e8-2eba17913754
 # ╠═f878b0bd-2f42-4cec-81bb-04c1332cb81e
+# ╟─7c0e5a52-3f0b-4d57-9a55-0c6f1b7d2e41
+# ╠═12000003-0000-4000-8000-000000000003
+# ╠═12000003-0000-4000-8000-000000000007
+# ╠═12000003-0000-4000-8000-000000000005
+# ╠═12000002-0000-4000-8000-000000000002

@@ -140,23 +140,23 @@ notebook's own drawings: the phantom from the side, the helical source path and 
 # BasisSimulator's colors: the docs site's warm paper and ink, its violet and cyan accents
 COLORS = (
     paper = Mke.RGBf(0.973, 0.969, 0.957), # #f8f7f4, every figure's background
-    card = Mke.RGBf(0.941, 0.925, 0.894),  # #f0ece4, boxes in diagrams
-    rule = Mke.RGBf(0.831, 0.816, 0.784),  # #d4d0c8, outlines and grid
-    ink = Mke.RGBf(0.165, 0.145, 0.125),   # #2a2520, text
-    muted = Mke.RGBf(0.42, 0.396, 0.376),  # #6b6560, secondary text
+    card = Mke.RGBf(0.941, 0.925, 0.894), # #f0ece4, boxes in diagrams
+    rule = Mke.RGBf(0.831, 0.816, 0.784), # #d4d0c8, outlines and grid
+    ink = Mke.RGBf(0.165, 0.145, 0.125), # #2a2520, text
+    muted = Mke.RGBf(0.42, 0.396, 0.376), # #6b6560, secondary text
     night = Mke.RGBf(0.067, 0.067, 0.063), # #111110, the locator band
     night_card = Mke.RGBf(0.137, 0.129, 0.122),
     night_ink = Mke.RGBf(0.94, 0.925, 0.894),
     night_muted = Mke.RGBf(0.62, 0.6, 0.57),
-    violet = Mke.RGBf(0.486, 0.227, 0.929),      # #7c3aed, BasisSimulator itself
+    violet = Mke.RGBf(0.486, 0.227, 0.929), # #7c3aed, BasisSimulator itself
     violet_soft = Mke.RGBf(0.867, 0.839, 0.996), # #ddd6fe
-    cyan = Mke.RGBf(0.031, 0.569, 0.698),        # #0891b2, measurements and data
-    cyan_soft = Mke.RGBf(0.647, 0.953, 0.988),   # #a5f3fc
-    beam = Mke.RGBf(0.96, 0.62, 0.14),           # x rays
-    red = Mke.RGBf(0.796, 0.235, 0.2),           # Julia red: calcium, failures
-    green = Mke.RGBf(0.22, 0.596, 0.149),        # Julia green: iodine, passes
-    blue = Mke.RGBf(0.251, 0.388, 0.847),        # Julia blue: water, references
-    purple = Mke.RGBf(0.584, 0.345, 0.698),      # Julia purple
+    cyan = Mke.RGBf(0.031, 0.569, 0.698), # #0891b2, measurements and data
+    cyan_soft = Mke.RGBf(0.647, 0.953, 0.988), # #a5f3fc
+    beam = Mke.RGBf(0.96, 0.62, 0.14), # x rays
+    red = Mke.RGBf(0.796, 0.235, 0.2), # Julia red: calcium, failures
+    green = Mke.RGBf(0.22, 0.596, 0.149), # Julia green: iodine, passes
+    blue = Mke.RGBf(0.251, 0.388, 0.847), # Julia blue: water, references
+    purple = Mke.RGBf(0.584, 0.345, 0.698), # Julia purple
 );
 
 # ╔═╡ 6fa82e51-0f08-4da2-b395-f56f03d5b131
@@ -649,9 +649,9 @@ topic (notebook 10), and here it would only confound the geometry comparison.
 
 # ╔═╡ 11000003-0000-4000-8000-000000000002
 phantom_data = let
-    n = 128     # in-plane grid
-    nz = 180    # 2 mm z-voxels → 36 cm slab
-    fov = 30.0  # cm, in-plane phantom extent
+    n = 128 # in-plane grid
+    nz = 180 # 2 mm z-voxels → 36 cm slab
+    fov = 30.0 # cm, in-plane phantom extent
     zext = 36.0 # cm, phantom z extent
     vox = fov / n
     voxz = zext / nz
@@ -766,8 +766,8 @@ begin
         views = 360,
         rotation_time = 0.5,
         collimation_mm = 20.0, # NARROW: one eighth of the physical detector
-        pitch = 1.0,           # ← the one helical kwarg
-        n_rotations = 16,      # 16 × 2 cm = 32 cm table travel
+        pitch = 1.0, # ← the one helical kwarg
+        n_rotations = 16, # 16 × 2 cm = 32 cm table travel
     )
     protocol_axial = BS.CTProtocol(
         # Three 160 mm stations match 16 × 20 mm helical rotations when
@@ -884,7 +884,7 @@ end;
 # ╔═╡ 11000006-0000-4000-8000-000000000003
 sns_result = let
     station_zs = [-10.0, 0.0, 10.0] # 3 stations × 10 cm, back to back
-    n_slab = 50                     # 10 cm at 2 mm recon slices
+    n_slab = 50 # 10 cm at 2 mm recon slices
     hu = zeros(Float32, 160, 160, 150)
     t_total = 0.0
     bhc_ax = nothing
@@ -986,15 +986,17 @@ md"""
 
 The dose above is the pitch-1.0 scan. At a fixed tube current and rotation time, CTDIvol scales as
 1 / pitch, and the table feed per rotation is pitch × collimation, which sets how many rotations
-(and seconds) a range takes. Move the slider: the numbers below are computed live in your browser
-from this scan's measured CTDIvol and its 20 mm collimation.
+(and seconds) a range takes. The numbers below are computed live in your browser from this
+scan's measured CTDIvol and its 20 mm collimation.
+
+**Drag the slider to choose the pitch, times 100:**
 """
 
 # ╔═╡ 1100000b-0000-4000-8000-000000000002
 # The calculator's inputs — this scan's CTDIvol at pitch 1 (mGy), collimation (mm) and rotation time
 # (s) — written as constants: the browser runs the calculator compiled to WebAssembly, which bakes
 # constants in but would have to compile any computation behind them (here, the whole simulation).
-# The cell below checks them against the scan, so they cannot go stale.
+# The next cell checks them against the scan, so they cannot go stale.
 const HELICAL_INPUTS = (10.31, 20.0, 0.5);
 
 # ╔═╡ 1100000b-0000-4000-8000-000000000006
@@ -1040,6 +1042,8 @@ Top: where the slice is, on the phantom seen from the side. Middle: the phantom'
 slice. Bottom: the **helical** scan (20 mm collimation) and the **volume axial** one (the full
 16 cm detector, 8× wider). Watch the rod rotate and the cone shrink, and watch what the wide cone
 does away from each station's center; the station boundaries are at ``z = ±5`` cm.
+
+**Drag the slider to choose a slice:**
 """
 
 # ╔═╡ 11000007-0000-4000-8000-000000000002
@@ -1331,6 +1335,13 @@ let
     )
 end
 
+# ╔═╡ 4d1f6b0e-8a2c-4c39-b1d7-52e9a7c3f608
+md"""
+## The Numbers Behind the Pitch Slider
+
+The constants of the pitch slider, the test that they still match the scan, and the calculation.
+"""
+
 # ╔═╡ Cell order:
 # ╟─11000002-0000-4000-8000-000000000001
 # ╟─27540bb6-e69c-4c78-8d86-10efe26727d9
@@ -1367,10 +1378,7 @@ end
 # ╠═11000006-0000-4000-8000-000000000003
 # ╟─11000006-0000-4000-8000-000000000004
 # ╟─1100000b-0000-4000-8000-000000000001
-# ╠═1100000b-0000-4000-8000-000000000002
-# ╠═1100000b-0000-4000-8000-000000000006
 # ╟─1100000b-0000-4000-8000-000000000003
-# ╠═1100000b-0000-4000-8000-000000000004
 # ╟─1100000b-0000-4000-8000-000000000005
 # ╟─11000007-0000-4000-8000-000000000001
 # ╟─11000007-0000-4000-8000-000000000002
@@ -1382,3 +1390,7 @@ end
 # ╟─11000008-0000-4000-8000-000000000003
 # ╟─11000009-0000-4000-8000-000000000001
 # ╟─1100000a-0000-4000-8000-000000000001
+# ╟─4d1f6b0e-8a2c-4c39-b1d7-52e9a7c3f608
+# ╠═1100000b-0000-4000-8000-000000000002
+# ╠═1100000b-0000-4000-8000-000000000006
+# ╠═1100000b-0000-4000-8000-000000000004
