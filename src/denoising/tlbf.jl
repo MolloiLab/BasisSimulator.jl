@@ -66,7 +66,7 @@ function total_expected_counts(
     out_dev = similar(I_dev)
     n_energy = length(μρ_I)
     try
-        AK.foreachindex(out_dev) do idx
+        _foreachindex(out_dev) do idx
             n_col = size(out_dev, 1)
             n_row = size(out_dev, 2)
             col = mod1(idx, n_col)
@@ -134,7 +134,7 @@ function tlbf_denoise(
     a2 = Float32(alpha2)
     r = Int32(radius)
     try
-        AK.foreachindex(out_I) do idx
+        _foreachindex(out_I) do idx
             col = Int32(mod1(idx, n_col))
             row_view = Int32(cld(idx, n_col)) # rows vary fastest after columns
             row = mod1(row_view, Int32(n_row))

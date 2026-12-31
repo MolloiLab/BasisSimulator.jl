@@ -178,7 +178,7 @@ forward projection, so there's no performance penalty vs the old μ field.
 phantom = create_gammex_472(n_voxels = 128)
 
 # Get μ at different energies
-μ_60 = compute_μ(phantom, 60.0)   # ~0.207 cm⁻¹ for water
+μ_60 = compute_μ(phantom, 60.0) # ~0.207 cm⁻¹ for water
 μ_120 = compute_μ(phantom, 120.0) # ~0.165 cm⁻¹ for water
 ```
 """
@@ -370,9 +370,9 @@ function create_gammex_472(;
     mask = zeros(UInt8, n_voxels, n_voxels, n_z)
 
     # Gammex 472 dimensions (cm)
-    body_radius = 16.5       # 330mm diameter
-    rod_radius = 1.4         # 28mm diameter
-    inner_ring_radius = 5.0  # 50mm - calcium inserts
+    body_radius = 16.5 # 330mm diameter
+    rod_radius = 1.4 # 28mm diameter
+    inner_ring_radius = 5.0 # 50mm - calcium inserts
     outer_ring_radius = 10.5 # 105mm - iodine inserts
 
     # Region labels for inserts

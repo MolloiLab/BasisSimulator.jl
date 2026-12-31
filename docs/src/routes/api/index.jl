@@ -18,7 +18,7 @@ const _API_GITHUB_SRC = "https://github.com/MolloiLab/BasisSimulator.jl/blob/v$(
 
 # ── classes ───────────────────────────────────────────────────────────────────────────────────
 # A docstring's elements are styled by their container (`.bs-api-doc`, `.bs-api-intro` in input.css), so
-# most tags get no class of their own; signatures and code listings get the dark slab.
+# most tags get no class of their own; signatures and code listings get the code slab.
 const _API_CLS = Dict(
     "p" => "",
     "code" => "",

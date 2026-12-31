@@ -116,9 +116,9 @@ Note: Uses Int32 for dimensions to ensure GPU compatibility.
         # ray on the equiangular cylinder + z at in-plane distance SDD;
         # :flat → perpendicular projection onto the planar panel.
         col_f, row_f = if arc_det
-            sd_len = sqrt(sd_x * sd_x + sd_y * sd_y)   # = SDD (in-plane)
+            sd_len = sqrt(sd_x * sd_x + sd_y * sd_y) # = SDD (in-plane)
             a_c = (sv_x * sd_x + sv_y * sd_y) / sd_len # along central ray
-            a_u = sv_x * dux + sv_y * duy              # along detector û
+            a_u = sv_x * dux + sv_y * duy # along detector û
             γv = atan(a_u, a_c)
             L_in = sqrt(sv_x * sv_x + sv_y * sv_y)
             v_arc = sv_z * (sd_len / L_in) / pixel_row_mag
@@ -479,9 +479,9 @@ This ensures the backprojection is the matched adjoint of the Siddon forward pro
         # ray on the equiangular cylinder + z at in-plane distance SDD;
         # :flat → perpendicular projection onto the planar panel.
         col_f, row_f = if arc_det
-            sd_len = sqrt(sd_x * sd_x + sd_y * sd_y)   # = SDD (in-plane)
+            sd_len = sqrt(sd_x * sd_x + sd_y * sd_y) # = SDD (in-plane)
             a_c = (sv_x * sd_x + sv_y * sd_y) / sd_len # along central ray
-            a_u = sv_x * dux + sv_y * duy              # along detector û
+            a_u = sv_x * dux + sv_y * duy # along detector û
             γv = atan(a_u, a_c)
             L_in = sqrt(sv_x * sv_x + sv_y * sv_y)
             v_arc = sv_z * (sd_len / L_in) / pixel_row_mag
@@ -648,7 +648,7 @@ function backproject!(
         src_z_lo = T(minimum(@view geom.source_positions[3, :]))
         src_z_hi = T(maximum(@view geom.source_positions[3, :]))
 
-        AK.foreachindex(volume) do idx
+        _foreachindex(volume) do idx
             idx_0 = Int32(idx - 1)
             ix = (idx_0 % nx) + Int32(1)
             idx_0 = idx_0 ÷ nx
@@ -690,7 +690,7 @@ function backproject!(
         end
     elseif weighted
         # FDK-weighted backprojection
-        AK.foreachindex(volume) do idx
+        _foreachindex(volume) do idx
             # Convert linear index to (ix, iy, iz) using integer arithmetic
             idx_0 = Int32(idx - 1)
             ix = (idx_0 % nx) + Int32(1)
@@ -729,7 +729,7 @@ function backproject!(
         end
     else
         # Matched/unweighted backprojection for iterative algorithms
-        AK.foreachindex(volume) do idx
+        _foreachindex(volume) do idx
             # Convert linear index to (ix, iy, iz) using integer arithmetic
             idx_0 = Int32(idx - 1)
             ix = (idx_0 % nx) + Int32(1)

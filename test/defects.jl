@@ -133,7 +133,7 @@ end
     phantom = _on_backend(_eict_cylinder(; diameter_cm = 20.0))
     base = BS.PCCTScanner(BS.NAEOTOM_ALPHA; detector_rows = 2, detector_cols = 96, detector_col_size = 3.0, detector_row_size = 1.0,
         bowtie_filter = :large_body, scatter_correction = false,
-        gain_spread = 0.0, threshold_spread_keV = 0.0,              # pile-up alone
+        gain_spread = 0.0, threshold_spread_keV = 0.0, # pile-up alone
     )
     free = _scan(BS.PCCTScanner(base; pileup = false), phantom, protocol, opts).bins
     piled = _scan(base, phantom, protocol, opts)
@@ -154,6 +154,51 @@ end
     # no counts, no pile-up
     @test all(cal.C[:, :, 1, m] ≈ Matrix(1.0I, 4, 4) for m in eachindex(cal.hardness))
     @info "pile-up, rms log error against the pile-up-free scan" before after
+end
+
+@testset "the pile-up fit does not amplify the rounding of its scans" begin
+    # rays of water at rising currents: their four bins go together, which leaves matrices that no
+    # ray of the calibration tells apart, but a ray of another material does
+    μ = [0.3, 0.24, 0.21, 0.18] # per cm
+    air = [0.31, 0.25, 0.24, 0.2] # each bin's share
+    rays = vec([
+        x .* air .* exp.(-μ .* d)
+        for x in range(0.05, 1.4; length = 60), d in range(0, 35; length = 90)
+    ])
+    N = reduce(hcat, rays)
+    # counts lost and moved up a bin with the rate
+    pile(n) = [
+        n[b] * (1 - 0.2 * sum(n)) + (b > 1 ? 0.05 * n[b - 1] * sum(n) : 0.0)
+        for b in 1:4
+    ]
+    R = mapslices(pile, N; dims = 1)
+    q(r) = sum((1:4) .* r) / sum(r)
+    fit(R) = begin
+        ρs, qs = vec(sum(R; dims = 1)), q.(eachcol(R))
+        rates = collect(range(0, 1.2; length = 65))
+        hardness = collect(range(2.2, 2.9; length = 12))
+        (; rates, hardness, C = BS._fit_inverse_migration(R, N, ρs, qs, rates, hardness))
+    end
+    function corrected(f, r)
+        k, a = BS._node(f.rates, sum(r))
+        m, b = BS._node(f.hardness, q(r))
+        C(i, j) = view(f.C, :, :, i, j)
+        return (
+            (1 - b) .* ((1 - a) .* C(k, m) .+ a .* C(k + 1, m)) .+
+                b .* ((1 - a) .* C(k, m + 1) .+ a .* C(k + 1, m + 1))
+        ) *
+            r
+    end
+    exact = fit(R)
+    rounded = fit(R .* (1 .+ 1.0e-6 .* randn(MersenneTwister(1), size(R))))
+    # rays through calcium: more of the low bins gone than any water takes
+    for d in (0.5, 1.0, 2.0)
+        n = 0.9 .* air .* exp.(-[1.1, 0.55, 0.35, 0.22] .* d)
+        r = pile(n)
+        a, b = corrected(exact, r), corrected(rounded, r)
+        @test maximum(abs, a ./ b .- 1) < 1.0e-5
+        @test maximum(abs, a ./ n .- 1) < maximum(abs, r ./ n .- 1) / 3
+    end
 end
 
 @testset "the calibrations' two views match the protocol's full views" begin

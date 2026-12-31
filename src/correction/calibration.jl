@@ -37,7 +37,7 @@ the full reasoning.
 function low_signal_correction_gpu!(prep::AbstractArray{T, 3}) where {T <: AbstractFloat}
     eps = T(1.0e-10)
 
-    AK.foreachindex(prep) do idx
+    _foreachindex(prep) do idx
         if prep[idx] <= zero(T)
             prep[idx] = eps
         end

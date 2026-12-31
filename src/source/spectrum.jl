@@ -211,12 +211,12 @@ end
 # Compound materials for filter μ(E) lookups
 const GD2O2S = XA.Material(
     "Gadolinium Oxysulfide",
-    0.42174,            # Z/A ratio (weighted average)
-    493.3 * eV,         # Mean excitation energy (estimate)
-    7.44 * g / cm^3,    # Bulk density
+    0.42174, # Z/A ratio (weighted average)
+    493.3 * eV, # Mean excitation energy (estimate)
+    7.44 * g / cm^3, # Bulk density
     Dict{Int, Float64}( # Mass fractions from Gd₂O₂S (MW = 378.57 g/mol)
         64 => 0.8308, # Gd
-        8 => 0.0845,  # O
+        8 => 0.0845, # O
         16 => 0.0847, # S
     ),
 )
@@ -266,10 +266,16 @@ ipem_anode_angle(target_angle::Real) = target_angle <= 9 ? 8 : 10
 """
     load_spectrum_unfiltered(kVp::Int; anode_angle::Int=10) -> (energies, flux)
 
-Load a raw (unfiltered) IPEM Anode spectrum at 0.5 keV resolution.
+Load a raw (unfiltered) tungsten-anode spectrum at 0.5 keV resolution.
+
+80, 100, 120 and 140 kVp are IPEM Report 78 tables. 135 kVp, Canon's highest tube voltage, is not: it
+is a SpekPy 2.5.4 spectrum scaled by the IPEM-to-SpekPy ratio of the 120 and 140 kVp tables, with the
+tungsten lines and the last 3 keV interpolated from those tables. The same recipe, applied to a table
+left out (100 kVp from 80 and 120; 120 kVp from 100 and 140), returns its dose and the signal behind
+33 cm of water within 0.8 %, and its half-value layer within 0.01 mm Al.
 
 # Arguments
-- `kVp::Int`: Peak voltage (80, 100, 120, or 140)
+- `kVp::Int`: Peak voltage (80, 100, 120, 135, or 140)
 - `anode_angle::Int`: IPEM anode angle (8 or 10 degrees)
 
 # Returns
@@ -280,7 +286,7 @@ Load a raw (unfiltered) IPEM Anode spectrum at 0.5 keV resolution.
 Line 1: header (ignored), then whitespace-separated `energy flux` pairs.
 """
 function load_spectrum_unfiltered(kVp::Int; anode_angle::Int = 10)
-    valid_kvp = (80, 100, 120, 140)
+    valid_kvp = (80, 100, 120, 135, 140)
     valid_angles = (8, 10)
     kVp in valid_kvp || error("kVp must be one of $valid_kvp (got $kVp)")
     anode_angle in valid_angles ||

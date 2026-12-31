@@ -61,17 +61,17 @@ reconstruction, without the denoising, and is the reference every result is scor
 # ╔═╡ 14168d18-e05c-4ed7-b5c9-f2c15491653a
 let
     Mke.set_theme!(THEME)
-    fig = Mke.Figure(size = (1500, 330))
+    fig = Mke.Figure(size = (1500, 369))
     nodes = Dict(
-        :low => (0.0, 3.0, "80 kVp Counts", "Measured Draw", KVP_COLORS.low),
-        :high => (0.0, 1.4, "140 kVp Counts", "Measured Draw", KVP_COLORS.high),
-        :hypr => (4.4, 2.2, "Projection HYPR", "3 × 3 in Each Row", COLORS.cyan),
-        :decompose => (8.8, 2.2, "Decomposition", "K = 2, Every Ray", COLORS.cyan),
-        :fdk => (13.2, 2.2, "FDK Pair", "A Window Each", COLORS.cyan),
-        :acnr => (17.6, 2.2, "ACNR + HYPR", "On the Complement", COLORS.cyan),
-        :vmi => (22.0, 2.2, "VMIs", "50 to 140 keV", COLORS.green),
-        :basis => (8.8, 0.0, "Spectral Basis", "Φₖ(E) of Every Ray", COLORS.violet),
-        :calibration => (13.2, 0.0, "Calibration Draw", "E*, β", COLORS.purple),
+        :low => (0.0, -0.85, "80 kVp Counts", "Measured Draw", KVP_COLORS.low),
+        :high => (0.0, -2.55, "140 kVp Counts", "Measured Draw", KVP_COLORS.high),
+        :hypr => (5.3, -1.7, "Projection HYPR", "3 × 3 in Each Row", COLORS.cyan),
+        :decompose => (10.6, -1.7, "Decomposition", "K = 2, Every Ray", COLORS.cyan),
+        :fdk => (15.9, -1.7, "FDK Pair", "A Window Each", COLORS.cyan),
+        :acnr => (15.9, -3.4, "ACNR + HYPR", "On the Complement", COLORS.cyan),
+        :vmi => (10.6, -3.4, "VMIs", "50 to 140 keV", COLORS.green),
+        :basis => (10.6, 0.0, "Spectral Basis", "Φₖ(E) of Every Ray", COLORS.violet),
+        :calibration => (15.9, 0.0, "Calibration Draw", "E*, β", COLORS.purple),
     )
     edges = [
         :low => :hypr,
@@ -87,9 +87,9 @@ let
         fig[1, 1],
         nodes,
         edges;
-        limits = (-2.0, 24.0, -0.75, 3.75),
-        w = 3.6,
-        h = 1.1,
+        limits = (-2.35, 18.25, -4.12, 0.72),
+        w = 4.4,
+        h = 1.15,
     )
     fig
 end
@@ -129,37 +129,37 @@ Markdown.parse("**Backend detected:** $(GPU_BACKEND.name)")
 md"""
 ## Figure Style
 
-The colours, the theme and the drawing helpers every BasisSimulator notebook shares, then this
+The colors, the theme and the drawing helpers every BasisSimulator notebook shares, then this
 notebook's own drawings: the Gammex 472, drawn from its label mask, and the kVp waveform.
 """
 
 # ╔═╡ eb6ef3f6-324f-4737-a96c-0cbce838156d
-# BasisSimulator's colours: the docs site's warm paper and ink, its violet and cyan accents
+# BasisSimulator's colors: the docs site's warm paper and ink, its violet and cyan accents
 COLORS = (
     paper = Mke.RGBf(0.973, 0.969, 0.957), # #f8f7f4, every figure's background
-    card = Mke.RGBf(0.941, 0.925, 0.894),  # #f0ece4, boxes in diagrams
-    rule = Mke.RGBf(0.831, 0.816, 0.784),  # #d4d0c8, outlines and grid
-    ink = Mke.RGBf(0.165, 0.145, 0.125),   # #2a2520, text
-    muted = Mke.RGBf(0.42, 0.396, 0.376),  # #6b6560, secondary text
+    card = Mke.RGBf(0.941, 0.925, 0.894), # #f0ece4, boxes in diagrams
+    rule = Mke.RGBf(0.831, 0.816, 0.784), # #d4d0c8, outlines and grid
+    ink = Mke.RGBf(0.165, 0.145, 0.125), # #2a2520, text
+    muted = Mke.RGBf(0.42, 0.396, 0.376), # #6b6560, secondary text
     night = Mke.RGBf(0.067, 0.067, 0.063), # #111110, the locator band
     night_card = Mke.RGBf(0.137, 0.129, 0.122),
     night_ink = Mke.RGBf(0.94, 0.925, 0.894),
     night_muted = Mke.RGBf(0.62, 0.6, 0.57),
-    violet = Mke.RGBf(0.486, 0.227, 0.929),      # #7c3aed, BasisSimulator itself
+    violet = Mke.RGBf(0.486, 0.227, 0.929), # #7c3aed, BasisSimulator itself
     violet_soft = Mke.RGBf(0.867, 0.839, 0.996), # #ddd6fe
-    cyan = Mke.RGBf(0.031, 0.569, 0.698),        # #0891b2, measurements and data
-    cyan_soft = Mke.RGBf(0.647, 0.953, 0.988),   # #a5f3fc
-    beam = Mke.RGBf(0.96, 0.62, 0.14),           # x rays
-    red = Mke.RGBf(0.796, 0.235, 0.2),           # Julia red: calcium, failures
-    green = Mke.RGBf(0.22, 0.596, 0.149),        # Julia green: iodine, passes
-    blue = Mke.RGBf(0.251, 0.388, 0.847),        # Julia blue: water, references
-    purple = Mke.RGBf(0.584, 0.345, 0.698),      # Julia purple
+    cyan = Mke.RGBf(0.031, 0.569, 0.698), # #0891b2, measurements and data
+    cyan_soft = Mke.RGBf(0.647, 0.953, 0.988), # #a5f3fc
+    beam = Mke.RGBf(0.96, 0.62, 0.14), # x rays
+    red = Mke.RGBf(0.796, 0.235, 0.2), # Julia red: calcium, failures
+    green = Mke.RGBf(0.22, 0.596, 0.149), # Julia green: iodine, passes
+    blue = Mke.RGBf(0.251, 0.388, 0.847), # Julia blue: water, references
+    purple = Mke.RGBf(0.584, 0.345, 0.698), # Julia purple
 );
 
 # ╔═╡ 1b9d059f-6c05-4215-91f3-75a70fc9d5b3
 # Large, uncluttered type on warm paper for every figure
 THEME = Mke.Theme(
-    fontsize = 18,
+    fontsize = 29,
     backgroundcolor = COLORS.paper,
     textcolor = COLORS.ink,
     figure_padding = (12, 24, 12, 12),
@@ -174,15 +174,15 @@ THEME = Mke.Theme(
     ],),
     Axis = (
         backgroundcolor = COLORS.paper,
-        titlesize = 22,
+        titlesize = 35,
         titlealign = :left,
         titlegap = 12,
-        subtitlesize = 17,
+        subtitlesize = 27,
         subtitlecolor = COLORS.muted,
-        xlabelsize = 19,
-        ylabelsize = 19,
-        xticklabelsize = 16,
-        yticklabelsize = 16,
+        xlabelsize = 30,
+        ylabelsize = 30,
+        xticklabelsize = 26,
+        yticklabelsize = 26,
         xgridcolor = (COLORS.ink, 0.07),
         ygridcolor = (COLORS.ink, 0.07),
         leftspinecolor = COLORS.rule,
@@ -195,13 +195,13 @@ THEME = Mke.Theme(
         ylabelpadding = 12,
     ),
     Legend = (
-        labelsize = 17,
+        labelsize = 27,
         framevisible = false,
         backgroundcolor = COLORS.paper,
         patchsize = (30, 14),
         rowgap = 8,
     ),
-    Colorbar = (labelsize = 18, ticklabelsize = 15),
+    Colorbar = (labelsize = 29, ticklabelsize = 24),
     Lines = (linewidth = 2.5,),
 );
 
@@ -216,7 +216,7 @@ begin
         return ax
     end
 
-    """The corners of a rectangle centred at `c`, `w` × `h`, its corners rounded by `r`."""
+    """The corners of a rectangle centered at `c`, `w` × `h`, its corners rounded by `r`."""
     function rounded_rect(c, w, h, r)
         x0, y0, x1, y1 = c[1] - w / 2, c[2] - h / 2, c[1] + w / 2, c[2] + h / 2
         r = min(r, w / 2, h / 2)
@@ -232,34 +232,49 @@ begin
         )
     end
 
-    """A straight arrow from `a` to `b`; `head` is the arrowhead's size in pixels."""
+    """An arrow through `points` (two or more): its tip is on the last one, or `gap` pixels before it."""
     function arrow!(
         ax,
-        a,
-        b;
-        color = COLORS.muted,
-        linewidth = 2.5,
-        head = 15,
+        points...;
+        color = COLORS.ink,
+        linewidth = 3,
+        head = 20,
         linestyle = :solid,
+        gap = 0,
     )
-        a, b = Mke.Point2f(a), Mke.Point2f(b)
-        Mke.lines!(ax, [a, b]; color, linewidth, linestyle)
-        t = b - a
-        Mke.scatter!(
+        scene = ax.scene
+        # in pixels, so that the head keeps its shape and the line ends where the head begins
+        shape = Mke.lift(scene.camera.projectionview, scene.viewport) do _, _
+            path = [
+                Mke.Point2f(Mke.Makie.project(scene, Mke.Point2f(p))[1:2])
+                for p in points
+            ]
+            way = path[end] - path[end - 1]
+            along = way / max(hypot(way...), 1.0f-6)
+            across = Mke.Point2f(-along[2], along[1])
+            tip = path[end] - gap * along
+            base = tip - head * along
+            (
+                line = [path[1:(end - 1)]; [base + along]],
+                head = [tip, base + 0.42f0 * head * across, base - 0.42f0 * head * across],
+            )
+        end
+        Mke.lines!(
             ax,
-            [b];
-            marker = :utriangle,
-            markersize = head,
-            rotation = atan(t[2], t[1]) - π / 2,
+            Mke.lift(s -> s.line, shape);
+            space = :pixel,
             color,
-            markerspace = :pixel,
+            linewidth,
+            linestyle,
+            joinstyle = :round,
         )
+        Mke.poly!(ax, Mke.lift(s -> s.head, shape); space = :pixel, color, strokewidth = 0)
         return nothing
     end
 
     """
-    A box in a flow chart: centred at `c`, `w` × `h`, a bold `title` and an optional smaller
-    `subtitle`. `accent` colours its outline (and a strip down its left edge).
+    A box in a flow chart: centered at `c`, `w` × `h`, a bold `title` and an optional smaller
+    `subtitle`. `accent` colors its outline.
     """
     function node!(
         ax,
@@ -272,8 +287,8 @@ begin
         fill = COLORS.card,
         textcolor = COLORS.ink,
         subcolor = COLORS.muted,
-        titlesize = 19,
-        subtitlesize = 15,
+        titlesize = 30,
+        subtitlesize = 24,
         code = false,
     )
         Mke.poly!(
@@ -283,13 +298,11 @@ begin
             strokecolor = accent,
             strokewidth = 2,
         )
-        strip = rounded_rect((c[1] - w / 2 + 0.06, c[2]), 0.12, h - 0.1, 0.05)
-        Mke.poly!(ax, strip; color = accent)
         font = code ? "DejaVu Sans Mono Bold" : :bold
-        dy = isempty(subtitle) ? 0.0 : 0.17 * h
+        dy = isempty(subtitle) ? 0.0 : 0.19 * h
         Mke.text!(
             ax,
-            c[1] + 0.05,
+            c[1],
             c[2] + dy;
             text = title,
             align = (:center, :center),
@@ -300,8 +313,8 @@ begin
         isempty(subtitle) ||
             Mke.text!(
                 ax,
-                c[1] + 0.05,
-                c[2] - 0.22 * h;
+                c[1],
+                c[2] - 0.24 * h;
                 text = subtitle,
                 align = (:center, :center),
                 fontsize = subtitlesize,
@@ -338,17 +351,11 @@ begin
             p, q = port(from, to)
             if abs(p[1] - q[1]) < 1.0e-6 || abs(p[2] - q[2]) < 1.0e-6
                 # straight across or straight down
-                arrow!(ax, p, q)
+                arrow!(ax, p, q; gap = 5)
             else
                 # a right-angled connector: across to the gap's middle, along it, then in
                 mx = (p[1] + q[1]) / 2
-                Mke.lines!(
-                    ax,
-                    Mke.Point2f[p, (mx, p[2]), (mx, q[2])];
-                    color = COLORS.muted,
-                    linewidth = 2.5,
-                )
-                arrow!(ax, (mx, q[2]), q)
+                arrow!(ax, p, (mx, p[2]), (mx, q[2]), q; gap = 5)
             end
             haskey(labels, from => to) &&
                 Mke.text!(
@@ -357,7 +364,7 @@ begin
                     q[2] + 0.12;
                     text = labels[from => to],
                     align = (:center, :bottom),
-                    fontsize = 15,
+                    fontsize = 24,
                     color = COLORS.muted,
                 )
         end
@@ -376,9 +383,9 @@ begin
     end
 
     """
-    A CT gantry seen along z, centred at the origin: the source(s) at radius `sid` (one per entry
+    A CT gantry seen along z, centered at the origin: the source(s) at radius `sid` (one per entry
     of `angles`, degrees), the fan, the detector arc at `sdd` from each source, and a round object
-    of radius `r_object`. Draws on `ax` in the colours of `dark` (the locator band) or paper.
+    of radius `r_object`. Draws on `ax` in the colors of `dark` (the locator band) or paper.
     """
     function gantry!(
         ax;
@@ -423,7 +430,7 @@ begin
                 s * 1.18;
                 text = labels[mod1(k, end)],
                 align = (:center, :center),
-                fontsize = 17,
+                fontsize = 27,
                 font = :bold,
                 color = ink,
             )
@@ -458,7 +465,7 @@ begin
             Mke.Label(
                 fig[2, i],
                 titles[i];
-                fontsize = 25,
+                fontsize = 40,
                 font = :bold,
                 color = COLORS.night_ink,
                 tellwidth = false,
@@ -466,7 +473,7 @@ begin
             Mke.Label(
                 fig[3, i],
                 subtitles[i];
-                fontsize = 17,
+                fontsize = 27,
                 color = COLORS.night_muted,
                 tellwidth = false,
             )
@@ -478,23 +485,23 @@ begin
 end;
 
 # ╔═╡ cba974a0-17fa-40c6-8e84-28268204a721
-# the two exposures' colours: warm for the soft 80 kVp beam, violet for the hard 140 kVp one
+# the two exposures' colors: warm for the soft 80 kVp beam, violet for the hard 140 kVp one
 KVP_COLORS = (low = COLORS.beam, high = COLORS.violet);
 
 # ╔═╡ 88a25e41-aa75-44ba-8d85-1e57e2ed0255
 """
-The Gammex 472 as the drawings show it: its body radius and every rod's centre and radius
-(cm, about the centre of the image), measured from the phantom's own label mask.
+The Gammex 472 as the drawings show it: its body radius and every rod's center and radius
+(cm, about the center of the image), measured from the phantom's own label mask.
 """
 function gammex_layout(phantom)
     mask = phantom.mask[:, :, (size(phantom.mask, 3) + 1) ÷ 2]
     voxel = phantom.voxel_size[1]
-    centre = (size(mask, 1) + 1) / 2
+    center = (size(mask, 1) + 1) / 2
     function rod(label)
         pixels = findall(==(UInt8(label)), mask)
         return (
-            x = (mean(p -> p[1], pixels) - centre) * voxel,
-            y = (mean(p -> p[2], pixels) - centre) * voxel,
+            x = (mean(p -> p[1], pixels) - center) * voxel,
+            y = (mean(p -> p[2], pixels) - center) * voxel,
             r = sqrt(length(pixels) / π) * voxel,
         )
     end
@@ -542,7 +549,7 @@ function gammex!(ax, layout; show = :all, region = nothing, roi = 0.55, dark = f
     for (group, color) in ((:Ca, COLORS.red), (:I, COLORS.green))
         rods = getfield(layout, group)
         names = getfield(layout, Symbol(group, :_names))
-        offset = group == :Ca ? 2.3 : 2.6
+        offset = group == :Ca ? 2.9 : 3.0
         for (rod, name) in zip(rods, names)
             Mke.poly!(ax, disk(rod.x, rod.y, rod.r); color = (color, faded(group)))
             show == group || continue
@@ -559,7 +566,7 @@ function gammex!(ax, layout; show = :all, region = nothing, roi = 0.55, dark = f
                 rod.y * (1 + offset / hypot(rod.x, rod.y));
                 text = name,
                 align = (:center, :center),
-                fontsize = 15,
+                fontsize = 24,
                 font = :bold,
                 color = ink,
             )
@@ -598,7 +605,7 @@ function kvp_switching!(ax; duty = 0.65, dark = false)
         -0.35;
         text = "Time",
         align = (:right, :top),
-        fontsize = 16,
+        fontsize = 26,
         color = muted,
     )
     Mke.text!(
@@ -607,7 +614,7 @@ function kvp_switching!(ax; duty = 0.65, dark = false)
         low / 2;
         text = "80 kVp",
         align = (:center, :center),
-        fontsize = 17,
+        fontsize = 27,
         font = :bold,
         color = ink,
     )
@@ -617,7 +624,7 @@ function kvp_switching!(ax; duty = 0.65, dark = false)
         high / 2 + 0.6;
         text = "140\nkVp",
         align = (:center, :center),
-        fontsize = 17,
+        fontsize = 27,
         font = :bold,
         color = ink,
     )
@@ -634,7 +641,7 @@ function kvp_switching!(ax; duty = 0.65, dark = false)
         6.1;
         text = "One View: $(round(Int, 100duty)) % + $(round(Int, 100(1 - duty))) %",
         align = (:center, :bottom),
-        fontsize = 16,
+        fontsize = 26,
         color = muted,
     )
     return ax
@@ -642,7 +649,7 @@ end
 
 # ╔═╡ 040e1000-0000-4000-8000-000000000100
 md"""
-## 1. The Phantom
+## 1. The Phantom (`Phantom`)
 
 The Gammex 472 multi-energy phantom: a solid-water body with seven calcium (50–600 mg/mL) and
 seven iodine (2–20 mg/mL) rods, 1 cm thick and the same at every z. The label mask goes to the
@@ -672,14 +679,14 @@ GAMMEX = gammex_layout(phantom_cpu);
 
 # ╔═╡ 040e1000-0000-4000-8000-000000000101
 md"""
-## 2. The Scanner and Its kVp Switching
+## 2. The Scanner and Its kVp Switching (`EICTScanner`)
 
-The documented `REVOLUTION_APEX`: source–isocentre 625.6 mm, source–detector 1100 mm, 834
+The documented `REVOLUTION_APEX`: source–isocenter 625.6 mm, source–detector 1100 mm, 834
 columns × 0.6 mm on an arc with the quarter-detector offset, 256 rows × 0.625 mm, a Gemstone
 scintillator (`:lumex`) and the GE large-body bowtie. Here without electronic noise.
 
 Rapid kVp switching alternates one tube between 80 and 140 kVp within every view period, so both
-channels see the same rays on one detector. It is modelled as two co-registered acquisitions on
+channels see the same rays on one detector. It is modeled as two co-registered acquisitions on
 this one geometry, each with its share of the view period, its **duty cycle**: 0.65 at 80 kVp,
 0.35 at 140 kVp. A channel's tube current is the instantaneous current times its duty cycle, and
 its views integrate over that fraction of the arc the gantry turns per view (`view_arc`).
@@ -718,7 +725,7 @@ end
 
 # ╔═╡ 040e1000-0000-4000-8000-000000000102
 md"""
-## 3. Two Exposures and Their Dose
+## 3. Two Exposures and Their Dose (`CTProtocol`)
 
 One protocol per exposure: 984 views over a 0.5 s rotation, 5 mm collimation, 4.5 mm of added
 aluminium on both. The physical scan ran 407 mA at 80 kVp and 405 mA at 140 kVp, each multiplied
@@ -802,7 +809,7 @@ end
 
 # ╔═╡ 040e1000-0000-4000-8000-000000000103
 md"""
-## 4. Physics, Draws and the Image Grid
+## 4. Physics, Draws and the Image Grid (`SimOptions`, `ReconOptions`)
 
 The physics switches of the basis-spectral-denoising GE model: every effect of the
 energy-integrating path on except optical crosstalk, and the detector efficiency from the Monte
@@ -821,7 +828,7 @@ The reconstruction grid is the clinical series': 8 slices of 0.625 mm over the c
 
 A detector integrates while the gantry turns, so each view records the transmitted intensity
 averaged over the arc it sweeps, `r · view_arc · Δθ` at radius `r`: a blur of the object, largest
-far from the isocentre, that the noise, counted once per view, does not share. `view_samples = 5`
+far from the isocenter, that the noise, counted once per view, does not share. `view_samples = 5`
 samples that arc with five sub-views (the midpoint rule), 0.2 mm apart at the edge of a 35 cm
 field. Without it the simulated signal is sharper, relative to its noise, than a physical
 scanner's, and no reconstruction window can match both the physical resolution and the physical
@@ -865,7 +872,7 @@ end;
 
 # ╔═╡ 5ecd97c6-ad47-4558-886d-22ed45eda97d
 md"""
-## 5. Simulate the Two Exposures: `simulate!`
+## 5. Simulate the Two Exposures (`simulate!`)
 
 Each exposure is projected once. The noise-free draw runs first with `keep_projection = true`,
 which returns everything before the noise; the measured and calibration draws pass it back
@@ -930,7 +937,7 @@ Markdown.parse(
 
 # ╔═╡ dc8a8352-5598-4cdd-952f-3d77367850e9
 md"""
-## 6. Two Spectra on Every Ray
+## 6. Two Spectra on Every Ray (`spectral_basis_from_acquisitions`)
 
 `spectral_basis_from_acquisitions` merges the two kVp energy grids onto their union and scales
 each acquisition's per-ray spectrum by its own noise-equivalent quanta, so the likelihood sees the
@@ -946,21 +953,22 @@ let
     Mke.set_theme!(THEME)
     col = size(basis.Φ, 1) ÷ 2 + 1
     row = size(basis.Φ, 2) ÷ 2 + 1
-    fig = Mke.Figure(size = (1400, 900))
+    fig = Mke.Figure(size = (1400, 1040))
 
     # what is measured: one tube switching voltage, and the central ray through the phantom
     waveform = canvas(fig[1, 1], (-0.2, 13.4, -1.8, 7.4))
     kvp_switching!(waveform; duty = exposures.low.view_arc)
-    ring = canvas(fig[1, 2], (-7.5, 7.5, -7.6, 7.6))
+    ring = canvas(fig[1, 2], (-8.0, 12.5, -6.6, 7.6))
     gantry!(ring; dark = false, labels = ("80 / 140 kVp",))
     Mke.lines!(ring, [0.0, 0.0], [5.4, -4.1]; color = COLORS.ink, linewidth = 2.5)
+    arrow!(ring, (7.2, 0.0), (0.15, 0.0); linewidth = 2, head = 14)
     Mke.text!(
         ring,
-        0.3,
-        3.4;
-        text = "Central Ray",
+        7.4,
+        0.0;
+        text = "Central\nRay",
         align = (:left, :center),
-        fontsize = 16,
+        fontsize = 26,
         font = :bold,
         color = COLORS.ink,
     )
@@ -985,7 +993,7 @@ let
         )
     end
     Mke.axislegend(ax; position = :rt)
-    Mke.rowsize!(fig.layout, 1, Mke.Relative(0.38))
+    Mke.rowsize!(fig.layout, 1, Mke.Relative(0.42))
     fig
 end
 
@@ -1001,7 +1009,7 @@ Markdown.parse(
 
 # ╔═╡ 03a10001-0000-4000-8000-000000000003
 md"""
-## 7. The Chain's Settings
+## 7. The Chain's Settings (`SpectralHYPR`)
 
 **The denoiser** is generalized HYPR-LR in both domains, `BS.SpectralHYPR()`. Before the
 decomposition it pools a 3 × 3 (column × view) window on the counts of each detector row, over
@@ -1118,7 +1126,7 @@ end
 
 # ╔═╡ 03c00001-0000-4000-8000-00000000000a
 md"""
-## 8. The Calibration Draw: `pair_basis` and `composite_energy`
+## 8. The Calibration Draw (`pair_basis`, `composite_energy`)
 
 The pair the windows act on, ``(E^\star, \beta)``, and the energy of the composite that ACNR and
 the image-domain HYPR act on are properties of the scanner and protocol. They are measured once,
@@ -1174,7 +1182,7 @@ end
 
 # ╔═╡ 040e1000-0000-4000-8000-000000000003
 md"""
-## 9. One Call: `vmi_pipeline`
+## 9. One Call (`vmi_pipeline`)
 
 From the two measured sinograms to the VMI stack, reconstructed on the notebook's grid
 (`recon_opts.matrix_size`) with every detector row kept: the published chain, with the GE windows
@@ -1428,7 +1436,7 @@ let
     Mke.Label(
         fig[2, 1],
         "The Eroded Water Region";
-        fontsize = 19,
+        fontsize = 30,
         font = :bold,
         tellwidth = false,
     )
@@ -1457,7 +1465,7 @@ let
             text = "$(round(value, digits = 1))",
             align = (:center, value ≥ 0 ? :bottom : :top),
             offset = (0, value ≥ 0 ? 5 : -5),
-            fontsize = 16,
+            fontsize = 26,
         )
     end
     Mke.axislegend(
@@ -1481,7 +1489,7 @@ md"""
 ### The Noise
 
 The noise is what is left when the noise-free reference is subtracted from the measured VMI (left,
-at 50 keV, in the water region): the phantom's structure and any deterministic artefact cancel.
+at 50 keV, in the water region): the phantom's structure and any deterministic artifact cancel.
 Its standard deviation is the noise σ at each energy (right).
 """
 
@@ -1539,7 +1547,7 @@ let
             text = "σ = $(round(r.water_noise[index], digits = 1))",
             align = (:center, :bottom),
             offset = (0, 6),
-            fontsize = 17,
+            fontsize = 27,
         )
     end
     Mke.ylims!(ax, 0, 1.25maximum(r.water_noise))
@@ -1594,7 +1602,7 @@ let
         Mke.Label(
             fig[2, column],
             panel.title;
-            fontsize = 19,
+            fontsize = 30,
             font = :bold,
             tellwidth = false,
         )
@@ -1602,7 +1610,7 @@ let
         axis = Mke.Axis(
             fig[3, column];
             title = panel.group == :Ca ? "Calcium: HU vs Energy" : "Iodine: HU vs Energy",
-            subtitle = "Solid: Measured · ×: Noise-Free · Dashed: Theory",
+            subtitle = "Solid: Measured, ×: Noise-Free, - -: Theory",
             xlabel = "VMI Energy (keV)",
             ylabel = "HU",
             xticks = r.energies,
@@ -1637,7 +1645,7 @@ let
                 linestyle = :dash,
             )
         end
-        Mke.axislegend(axis; position = :rt, labelsize = 15, rowgap = 2)
+        Mke.axislegend(axis; position = :rt, labelsize = 24, rowgap = 2)
     end
     Mke.rowsize!(fig.layout, 1, Mke.Relative(0.38))
     Mke.save(
@@ -1726,7 +1734,7 @@ let
         100.0 => COLORS.cyan,
         140.0 => COLORS.blue,
     )
-    fig = Mke.Figure(size = (1400, 640))
+    fig = Mke.Figure(size = (1400, 860))
     for (column, group) in enumerate((:Ca, :I))
         data = dual_results.rods[group]
         axis = Mke.Axis(
@@ -1766,7 +1774,13 @@ let
                     "R² $(round(r2, digits = 4))",
             )
         end
-        Mke.axislegend(axis; position = :rb, labelsize = 15)
+        Mke.Legend(
+            fig[2, column],
+            axis;
+            labelsize = 26,
+            tellheight = true,
+            tellwidth = false,
+        )
     end
     Mke.save(joinpath(@__DIR__, "..", "assets", "vmi_regression.png"), fig; px_per_unit = 2)
     fig

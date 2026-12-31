@@ -48,12 +48,8 @@ let BASE = get(ENV, "BASISSIM_BASE", "")
             return P(:class => prose, xs..., ".")
         end
 
-        # A scanner's keywords, read from the scanner itself (the one source of truth)
+        # A scanner's values, read from the scanner itself (the one source of truth)
         shown(x) = repr(x; context = :compact => true)
-        param_table(s) = table(
-            ["Keyword", "Value"],
-            [[c(String(f)), c(shown(getproperty(s, f)))] for f in propertynames(s)],
-        )
         # The keywords in which the variant `v` differs from the constant `s`
         diff_table(s, v, name_s, name_v) = table(
             ["Keyword", name_s, name_v],
@@ -63,20 +59,22 @@ let BASE = get(ENV, "BASISSIM_BASE", "")
                 if getproperty(s, f) != getproperty(v, f)
             ],
         )
-        # A constructor's defaults, read from a scanner built from them; each row names its keywords
-        default_value(s, f) = f === :energy_thresholds ?
-            "required" :
-            shown(getproperty(s, f))
-        default_table(s, rows) = table(
-            ["Keyword", "Default", "Meaning"],
-            [
+        # Every keyword with its meaning and unit; related ones share a row, one line each
+        stacked(xs) = Div(:class => "bs-stack", [c(x) for x in xs]...)
+        keyword_table(
+            s,
+            rows;
+            value = "Value",
+            read = (f -> shown(getproperty(s, f))),
+        ) = Div(
+            :class => "bs-keywords",
+            table(
+                ["Keyword", value, "Meaning"],
                 [
-                    c(join(String.(fs), " / ")),
-                    c(join([default_value(s, f) for f in fs], " / ")),
-                    meaning,
-                ]
-                for (fs, meaning) in rows
-            ],
+                    [stacked(String.(fs)), stacked(read.(fs)), meaning]
+                    for (fs, meaning) in rows
+                ],
+            ),
         )
 
         eict_defaults = BS.EICTScanner()
@@ -84,7 +82,7 @@ let BASE = get(ENV, "BASISSIM_BASE", "")
         geometry_rows = [
             ((:source_to_isocenter, :source_to_detector), "distances, mm"),
             ((:detector_rows, :detector_cols), "the physical detector array"),
-            ((:detector_row_size, :detector_col_size), "element size at the isocentre, mm"),
+            ((:detector_row_size, :detector_col_size), "element size at the isocenter, mm"),
             (
                 (:detector_row_offset, :detector_col_offset),
                 "offsets, rows and columns (0.25: quarter-detector)",
@@ -125,7 +123,7 @@ let BASE = get(ENV, "BASISSIM_BASE", "")
             ),
             (
                 (:use_optical_crosstalk, :use_lag),
-                "light spread to the neighbouring dexels; the scintillator's afterglow from view to view",
+                "light spread to the neighboring dexels; the scintillator's afterglow from view to view",
             ),
             (
                 (:gain_spread, :offset_spread_keV, :defect_seed),
@@ -161,17 +159,30 @@ let BASE = get(ENV, "BASISSIM_BASE", "")
                 error("scanners.jl: the defaults tables miss $(missing_keywords)")
         end
 
+        param_table(s) = keyword_table(
+            s,
+            [geometry_rows; s isa BS.EICTScanner ? eict_rows : pcct_rows],
+        )
+        default_table(s, rows) = keyword_table(
+            s,
+            rows;
+            value = "Default",
+            read = f -> f === :energy_thresholds ? "required" : shown(getproperty(s, f)),
+        )
+
         sections = [
             ("overview", "What a Scanner Is"),
-            ("ge-revolution-apex-elite", "1 · GE Revolution Apex Elite"),
-            ("siemens-naeotom-alpha", "2 · Siemens NAEOTOM Alpha"),
-            ("somatom-force", "3 · Siemens SOMATOM Force"),
-            ("somatom-definition-flash", "4 · Siemens SOMATOM Definition Flash"),
+            ("ge-revolution-apex-elite", "1. GE Revolution Apex Elite"),
+            ("siemens-naeotom-alpha", "2. Siemens NAEOTOM Alpha"),
+            ("somatom-force", "3. Siemens SOMATOM Force"),
+            ("somatom-definition-flash", "4. Siemens SOMATOM Definition Flash"),
+            ("philips-brilliance-ict", "5. Philips Brilliance iCT"),
+            ("canon-aquilion-one", "6. Canon Aquilion ONE"),
             ("dual-source", "Dual-Source Scans"),
             ("varying", "Varying a Scanner"),
             ("defaults", "Constructor Defaults"),
             ("catalog", "Detectors, Bowties and Filters"),
-            ("new-scanner", "Modelling a New Scanner"),
+            ("new-scanner", "Modeling a New Scanner"),
         ]
 
         PageWithTOC(
@@ -181,7 +192,7 @@ let BASE = get(ENV, "BASISSIM_BASE", "")
                 PageHeader(
                     "Hardware reference",
                     ("The ", Span(:class => "bs-flourish", "Scanners")),
-                    "Four clinical systems as documented constants, every value sourced, and how to vary one or model ",
+                    "Six clinical systems as documented constants, every value sourced, and how to vary one or model ",
                     "your own.",
                 ),
                 Div(
@@ -214,7 +225,7 @@ scanner_narrow = BS.EICTScanner(BS.SOMATOM_FORCE; detector_rows = 48) # a varian
                         H2(
                             :id => "ge-revolution-apex-elite",
                             :class => h2_cls,
-                            "1 · GE Revolution Apex Elite",
+                            "1. GE Revolution Apex Elite",
                         ),
                         p(
                             """
@@ -245,7 +256,7 @@ scanner = BS.EICTScanner(BS.REVOLUTION_APEX; electronic_noise = 0.0)""",
                         H2(
                             :id => "siemens-naeotom-alpha",
                             :class => h2_cls,
-                            "2 · Siemens NAEOTOM Alpha",
+                            "2. Siemens NAEOTOM Alpha",
                         ),
                         p(
                             """
@@ -287,7 +298,7 @@ scanner = BS.EICTScanner(BS.REVOLUTION_APEX; electronic_noise = 0.0)""",
                         H2(
                             :id => "somatom-force",
                             :class => h2_cls,
-                            "3 · Siemens SOMATOM Force",
+                            "3. Siemens SOMATOM Force",
                         ),
                         p(
                             """
@@ -320,7 +331,7 @@ scanner = BS.EICTScanner(BS.REVOLUTION_APEX; electronic_noise = 0.0)""",
                         H2(
                             :id => "somatom-definition-flash",
                             :class => h2_cls,
-                            "4 · Siemens SOMATOM Definition Flash",
+                            "4. Siemens SOMATOM Definition Flash",
                         ),
                         p(
                             """
@@ -328,7 +339,7 @@ scanner = BS.EICTScanner(BS.REVOLUTION_APEX; electronic_noise = 0.0)""",
                   Geant4 table (`:ufc_flash`, BasisMonteCarlo notebook 05; within 0.5 % of the Force's). Rows and \
                   channels: FDA K133589, Siemens datasheet (2010); distances: the DICOM-CT-PD geometry of the AAPM \
                   low-dose CT projection data; anode, filtration and bore: the datasheet. Assumptions: the bowtie, \
-                  the filter as pure aluminium, the 1.4 mm crystal and fill factor, 1500 e⁻ of electronic noise (the \
+                  the filter as pure aluminum, the 1.4 mm crystal and fill factor, 1500 e⁻ of electronic noise (the \
                   Stellar detector) and no tube-B z offset.""",
                         ),
                         julia(raw"""scanner = BS.SOMATOM_DEFINITION_FLASH"""),
@@ -361,6 +372,57 @@ scanner = BS.EICTScanner(BS.REVOLUTION_APEX; electronic_noise = 0.0)""",
                    User Manual v3, TCIA LDCT-and-Projection-data · Petersilka et al., Eur J Radiol 2008;68:362 · \
                    Flohr et al., Med Phys 2009;36:5641 · Primak et al., AJR 2010 · Schardt et al., Med Phys \
                    2004;31:2699.""",
+                        ),
+                        # ── 5 · Philips Brilliance iCT ───────────────────────────────────
+                        H2(
+                            :id => "philips-brilliance-ict",
+                            :class => h2_cls,
+                            "5. Philips Brilliance iCT",
+                        ),
+                        p(
+                            """
+                  Philips's 256-slice wide-cone scanner: 128 rows of 0.625 mm (80 mm along z). The 256 slices come \
+                  from its z-flying focal spot, which is not modeled. Distances, columns and rows: FDA K162838; \
+                  dexel pitch: the Dunlee CD500 datasheet. The aluminum filter is not published, so it is fitted: \
+                  the half-value layers come to 6.38, 7.73 and 8.79 mm Al at 80, 100 and 120 kVp, against the \
+                  measured 6.4, 7.7 and 8.8. Assumptions: the 10° anode, the 1.4 mm Gd₂O₂S ceramic, the fill \
+                  factor and the electronic noise.""",
+                        ),
+                        julia(raw"""scanner = BS.BRILLIANCE_ICT"""),
+                        param_table(BS.BRILLIANCE_ICT),
+                        notebooks((
+                            "mc-07_philips_brilliance_ict",
+                            "MC 07 (its detector in Geant4)",
+                        )),
+                        ps(
+                            """
+                   Sources: FDA 510(k) K162838 · Dunlee CD500 datasheet · Trattner et al. 2017 (half-value layers).""",
+                        ),
+                        # ── 6 · Canon Aquilion ONE ───────────────────────────────────────
+                        H2(
+                            :id => "canon-aquilion-one",
+                            :class => h2_cls,
+                            "6. Canon Aquilion ONE",
+                        ),
+                        p(
+                            """
+                  Canon's 320-row scanner, 160 mm along z in one rotation, with the PUREViSION detector of the \
+                  GENESIS and PRISM editions. Rows and channels: Canon's brochures and FDA K160587. The distances \
+                  are those of earlier editions, and the source-to-detector distance has only a secondary source. \
+                  The filter is fitted to the half-value layers: 6.06, 7.39 and 8.45 mm Al at 80, 100 and 120 kVp, \
+                  against the measured 6.0, 7.4 and 8.5. Assumptions: the 1.4 mm Gd₂O₂S ceramic, the fill factor \
+                  and the electronic noise. Its highest tube voltage is 135 kVp, `CTProtocol(kVp = 135)`.""",
+                        ),
+                        julia(raw"""scanner = BS.AQUILION_ONE"""),
+                        param_table(BS.AQUILION_ONE),
+                        notebooks((
+                            "mc-08_canon_aquilion_one",
+                            "MC 08 (its detector in Geant4)",
+                        )),
+                        ps(
+                            """
+                   Sources: FDA 510(k) K160587, K122109, K213504 · Canon brochures · Geleijns et al. 2009 \
+                   (distances) · Ito et al. 2026 (half-value layers).""",
                         ),
                         # ── Dual-source scans ────────────────────────────────────────────
                         H2(:id => "dual-source", :class => h2_cls, "Dual-Source Scans"),
@@ -465,7 +527,7 @@ scanner = BS.EICTScanner(BS.SOMATOM_FORCE; scatter_correction = false)""",
                                 ],
                                 [
                                     "`:ufc`",
-                                    "Siemens UFC Gd₂O₂S (Force)",
+                                    "Siemens UFC Gd₂O₂S (Force); also the Philips and Canon ceramics",
                                     "`UFC_MC_EFFICIENCY_LUT`",
                                     "1.4 mm",
                                 ],
@@ -485,11 +547,11 @@ scanner = BS.EICTScanner(BS.SOMATOM_FORCE; scatter_correction = false)""",
                    `:ge_revolution_large`, …), `:head`, `:none`. Per-scan filters go on the protocol, \
                    `CTProtocol(additional_filters = [("Ti", 0.9), ("Sn", 0.6)])`, in Al, Cu, Sn, Ti, C or W.""",
                         ),
-                        # ── Modelling a new scanner ──────────────────────────────────────
+                        # ── Modeling a new scanner ──────────────────────────────────────
                         H2(
                             :id => "new-scanner",
                             :class => h2_cls,
-                            "Modelling a New Scanner",
+                            "Modeling a New Scanner",
                         ),
                         steps(
                             (

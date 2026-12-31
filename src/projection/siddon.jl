@@ -549,7 +549,7 @@ function siddon_forward_project!(sinogram::AbstractArray{T, 3}, volume::Abstract
     end
 
     # Use AcceleratedKernels.jl to parallelize over all rays
-    AK.foreachindex(sinogram) do idx
+    _foreachindex(sinogram) do idx
         # Convert linear index to (col, row, angle) using integer arithmetic
         # Use Int32 throughout to avoid boxing
         idx_0 = Int32(idx - 1)
@@ -945,7 +945,7 @@ function siddon_fused_poly_project!(
         rc = row_center,
         ncnr = nc_nr,
         hbt = has_bowtie
-        AK.foreachindex(sinogram) do idx
+        _foreachindex(sinogram) do idx
             # ─── Index decomposition (mod/div, no CartesianIndices) ───
             idx_0 = Int32(idx - 1)
             col = (idx_0 % nc) + Int32(1)
@@ -1400,7 +1400,7 @@ function siddon_fused_spectral_project!(
         bt = _bt,
         ncnr = nc_nr,
         hbt = has_source_spectral
-        AK.foreachindex(pilot) do idx
+        _foreachindex(pilot) do idx
             # ─── Index decomposition (mod/div, no CartesianIndices) ───
             idx_0 = Int32(idx - 1)
             col = (idx_0 % nc) + Int32(1)

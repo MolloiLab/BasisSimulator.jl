@@ -88,7 +88,7 @@ function apply_optical_crosstalk!(
     output = ws_output !== nothing ? ws_output : similar(sinogram)
 
     let kernel = kernel, output = output, n_cols = n_cols, n_rows = n_rows
-        AK.foreachindex(sinogram) do idx
+        _foreachindex(sinogram) do idx
             idx_0 = Int32(idx - 1)
             col = (idx_0 % Int32(n_cols)) + Int32(1)
             idx_0 = idx_0 ÷ Int32(n_cols)

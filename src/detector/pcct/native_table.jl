@@ -301,7 +301,7 @@ end
 function _pcct_count!(out::NTuple{NB}, λ::NTuple{NB}, pairs, pile, base, bf) where {NB}
     nc, nr = Int32.(size(λ[1])[1:2])
     pixels = CartesianIndices(size(out[1]))
-    AK.foreachindex(out[1]) do idx
+    _foreachindex(out[1]) do idx
         cb, rb, v = Tuple(pixels[idx])
         acc = ntuple(_ -> zero(eltype(out[1])), Val(NB))
         for j in Int32(0):(bf - Int32(1)), i in Int32(0):(bf - Int32(1))

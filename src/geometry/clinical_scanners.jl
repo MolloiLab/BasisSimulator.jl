@@ -283,10 +283,113 @@ const SOMATOM_DEFINITION_FLASH_B = EICTScanner(
     scan_diameter = 334.0,
 )
 
+"""
+    BRILLIANCE_ICT
+
+The Philips Brilliance iCT 256: a wide-cone energy-integrating scanner, 672 columns of 0.772 mm
+and 128 rows of 0.625 mm at the isocentre (80 mm along z; the 256 slices are its z-flying focal
+spot's, not modelled), with a Gd₂O₂S ceramic detector.
+
+- Source–isocentre 570 mm, source–detector 1040 mm, 672 × 128 dexels: FDA K162838.
+- Dexel pitch 1.408 × 1.14 mm at the detector: the Dunlee (Philips) CD500 datasheet. The real
+  detector is spherical; this one is the equiangular arc.
+- Focal spot 1.1 × 1.2 mm, the large one (the small one is 0.6 × 0.7 mm): FDA K162838.
+- 10° anode: an assumption (not published).
+- 10.88 mm Al flat filter with the large-body bowtie: fitted to the measured half-value layers
+  6.4, 7.7 and 8.8 mm Al at 80, 100 and 120 kV (Trattner et al. 2017); it gives 6.38, 7.73 and 8.79.
+- Gd₂O₂S at 7.31 g/cm³, 1.4 mm deep: assumptions (Philips publishes neither), the Geant4 table of
+  the same ceramic at the same depth ([`UFC_MC_EFFICIENCY_LUT`](@ref), `detector_material = :ufc`).
+- Fill factor 0.929 × 0.912 (columns × rows): an assumed 0.1 mm reflector between dexels.
+- Electronic noise 1500 e⁻ and detection gain 10 e⁻/keV: assumptions.
+- Scatter: the Geant4 library's `"Brilliance iCT"` kernels ([`scatter_kernels`](@ref); its 2-D grid
+  10 mm tall, BasisMonteCarlo notebooks 07 and 10).
+
+Validated against clinical scans of a Gammex 472 phantom in MolloiLab/basis-verification.
+"""
+const BRILLIANCE_ICT = let sid = 570.0, sdd = 1040.0
+    EICTScanner(;
+        source_to_isocenter = sid,
+        source_to_detector = sdd,
+        detector_rows = 128,
+        detector_cols = 672,
+        detector_row_size = 1.14 * sid / sdd, # 0.625 mm
+        detector_col_size = 1.408 * sid / sdd, # 0.772 mm
+        detector_shape = :arc,
+        focal_spot_width = 1.1,
+        focal_spot_length = 1.2,
+        target_angle = 10.0,
+        scan_diameter = 500.0,
+        flat_filter_material = :aluminum,
+        flat_filter_thickness = 10.88,
+        bowtie_filter = :large_body,
+        detector_material = :ufc,
+        detector_depth = 1.4,
+        fill_factor_row = 0.912,
+        fill_factor_col = 0.929,
+        electronic_noise = 1500.0,
+        detection_gain = 10.0,
+        scatter_kernels = "Brilliance iCT",
+    )
+end
+
+"""
+    AQUILION_ONE
+
+The Canon Aquilion ONE (the GENESIS and PRISM editions' PUREViSION detector): a 320-row wide-cone
+energy-integrating scanner, 160 mm along z, 896 columns over the 50 cm field.
+
+- 320 × 0.5 mm rows and 896 channels: Canon's brochures; FDA K160587. The column pitch, 0.576 mm at
+  the isocentre, is the 50 cm field's fan shared among the channels (not published).
+- Source–isocentre 600 mm: the original Aquilion ONE and the ONE ViSION (Geleijns et al. 2009).
+  Source–detector 1072 mm: a secondary table only. Neither is confirmed for the later editions.
+- Focal spot 0.8 × 0.9 mm: the DICOM headers of the clinical scans in MolloiLab/basis-verification
+  (0.9 × 0.8 mm, the smaller dimension taken across the fan).
+- 10° anode: the ONE ViSION's (FDA K122109); not stated for the later editions.
+- 9.18 mm Al flat filter with the large-body bowtie: fitted to the half-value layers measured on an
+  Aquilion ONE PRISM, 6.0, 7.4 and 8.5 mm Al at 80, 100 and 120 kV (Ito et al. 2026); it gives 6.06,
+  7.39 and 8.45.
+- Gd₂O₂S at 7.31 g/cm³, 1.4 mm deep: assumptions (Canon publishes neither), the Geant4 table of the
+  same ceramic at the same depth ([`UFC_MC_EFFICIENCY_LUT`](@ref), `detector_material = :ufc`).
+- Fill factor 0.903 × 0.888 (columns × rows): an assumed 0.1 mm reflector between dexels.
+- Electronic noise 1500 e⁻ and detection gain 10 e⁻/keV: assumptions.
+- Scatter: the Geant4 library's `"Aquilion ONE"` kernels ([`scatter_kernels`](@ref); its 1-D grid
+  10 mm tall, BasisMonteCarlo notebooks 08 and 10).
+
+Validated against clinical scans of a Gammex 472 phantom in MolloiLab/basis-verification.
+"""
+const AQUILION_ONE = let sid = 600.0, sdd = 1072.0, columns = 896, field = 500.0
+    EICTScanner(;
+        source_to_isocenter = sid,
+        source_to_detector = sdd,
+        detector_rows = 320,
+        detector_cols = columns,
+        detector_row_size = 0.5,
+        # the field's fan over the columns: 0.576 mm
+        detector_col_size = sid * 2 * asin(field / 2 / sid) / columns,
+        detector_shape = :arc,
+        focal_spot_width = 0.8,
+        focal_spot_length = 0.9,
+        target_angle = 10.0,
+        scan_diameter = field,
+        flat_filter_material = :aluminum,
+        flat_filter_thickness = 9.18,
+        bowtie_filter = :large_body,
+        detector_material = :ufc,
+        detector_depth = 1.4,
+        fill_factor_row = 0.888,
+        fill_factor_col = 0.903,
+        electronic_noise = 1500.0,
+        detection_gain = 10.0,
+        scatter_kernels = "Aquilion ONE",
+    )
+end
+
 export REVOLUTION_APEX,
     NAEOTOM_ALPHA,
     NAEOTOM_ALPHA_UHR,
     SOMATOM_FORCE,
     SOMATOM_FORCE_B,
     SOMATOM_DEFINITION_FLASH,
-    SOMATOM_DEFINITION_FLASH_B
+    SOMATOM_DEFINITION_FLASH_B,
+    BRILLIANCE_ICT,
+    AQUILION_ONE

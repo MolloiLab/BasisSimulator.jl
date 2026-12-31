@@ -60,7 +60,7 @@ let
                 accent,
                 fill = COLORS.night_card,
                 textcolor = COLORS.night_ink,
-                titlesize = 21,
+                titlesize = 34,
             )
             i < 3 &&
                 arrow!(
@@ -87,20 +87,20 @@ end
 # ╔═╡ bf475777-4a27-43bb-971f-b2d78dd97840
 let
     Mke.set_theme!(THEME)
-    fig = Mke.Figure(size = (1500, 470))
+    fig = Mke.Figure(size = (1250, 274))
     nodes = Dict(
         :defaults => (
             0.0,
-            1.0,
+            0.0,
             "xcat_default_materials",
             "XCIST Name → Material",
             COLORS.violet,
         ),
-        :custom => (0.0, -0.6, "build_iodine_blood", "Your Own XA.Material", COLORS.violet),
-        :map => (4.2, 0.2, "materials_map", "\"ncat_blood\" Replaced", COLORS.violet),
-        :load => (8.4, 0.2, "load_xcat_male_slab", "Mask, Materials, Voxels", COLORS.cyan),
-        :phantom => (12.6, 0.2, "Phantom", "Mask on the Device", COLORS.cyan),
-        :scan => (16.8, 0.2, "simulate!", "Then FBP and Hybrid IR", COLORS.green),
+        :custom => (0.0, -1.7, "build_iodine_blood", "Your Own XA.Material", COLORS.violet),
+        :map => (5.3, 0.0, "materials_map", "\"ncat_blood\" Replaced", COLORS.violet),
+        :load => (10.6, 0.0, "load_xcat_male_slab", "Mask, Materials, Voxels", COLORS.cyan),
+        :phantom => (10.6, -1.7, "Phantom", "Mask on the Device", COLORS.cyan),
+        :scan => (5.3, -1.7, "simulate!", "Then FBP and Hybrid IR", COLORS.green),
     )
     edges = [
         :defaults => :map,
@@ -109,7 +109,14 @@ let
         :load => :phantom,
         :phantom => :scan,
     ]
-    flow_chart!(fig[1, 1], nodes, edges; limits = (-2.1, 18.9, -1.4, 1.9), w = 3.7)
+    flow_chart!(
+        fig[1, 1],
+        nodes,
+        edges;
+        limits = (-2.35, 12.95, -2.42, 0.72),
+        w = 4.4,
+        h = 1.15,
+    )
     fig
 end
 
@@ -183,36 +190,36 @@ Markdown.parse(
 md"""
 ## Figure Style
 
-BasisSimulator's colours and type, and the drawing helpers every notebook's figures share.
+BasisSimulator's colors and type, and the drawing helpers every notebook's figures share.
 """
 
 # ╔═╡ 991c36be-451d-40fd-a485-0f90f88dc229
-# BasisSimulator's colours: the docs site's warm paper and ink, its violet and cyan accents
+# BasisSimulator's colors: the docs site's warm paper and ink, its violet and cyan accents
 COLORS = (
     paper = Mke.RGBf(0.973, 0.969, 0.957), # #f8f7f4, every figure's background
-    card = Mke.RGBf(0.941, 0.925, 0.894),  # #f0ece4, boxes in diagrams
-    rule = Mke.RGBf(0.831, 0.816, 0.784),  # #d4d0c8, outlines and grid
-    ink = Mke.RGBf(0.165, 0.145, 0.125),   # #2a2520, text
-    muted = Mke.RGBf(0.42, 0.396, 0.376),  # #6b6560, secondary text
+    card = Mke.RGBf(0.941, 0.925, 0.894), # #f0ece4, boxes in diagrams
+    rule = Mke.RGBf(0.831, 0.816, 0.784), # #d4d0c8, outlines and grid
+    ink = Mke.RGBf(0.165, 0.145, 0.125), # #2a2520, text
+    muted = Mke.RGBf(0.42, 0.396, 0.376), # #6b6560, secondary text
     night = Mke.RGBf(0.067, 0.067, 0.063), # #111110, the locator band
     night_card = Mke.RGBf(0.137, 0.129, 0.122),
     night_ink = Mke.RGBf(0.94, 0.925, 0.894),
     night_muted = Mke.RGBf(0.62, 0.6, 0.57),
-    violet = Mke.RGBf(0.486, 0.227, 0.929),      # #7c3aed, BasisSimulator itself
+    violet = Mke.RGBf(0.486, 0.227, 0.929), # #7c3aed, BasisSimulator itself
     violet_soft = Mke.RGBf(0.867, 0.839, 0.996), # #ddd6fe
-    cyan = Mke.RGBf(0.031, 0.569, 0.698),        # #0891b2, measurements and data
-    cyan_soft = Mke.RGBf(0.647, 0.953, 0.988),   # #a5f3fc
-    beam = Mke.RGBf(0.96, 0.62, 0.14),           # x rays
-    red = Mke.RGBf(0.796, 0.235, 0.2),           # Julia red: calcium, failures
-    green = Mke.RGBf(0.22, 0.596, 0.149),        # Julia green: iodine, passes
-    blue = Mke.RGBf(0.251, 0.388, 0.847),        # Julia blue: water, references
-    purple = Mke.RGBf(0.584, 0.345, 0.698),      # Julia purple
+    cyan = Mke.RGBf(0.031, 0.569, 0.698), # #0891b2, measurements and data
+    cyan_soft = Mke.RGBf(0.647, 0.953, 0.988), # #a5f3fc
+    beam = Mke.RGBf(0.96, 0.62, 0.14), # x rays
+    red = Mke.RGBf(0.796, 0.235, 0.2), # Julia red: calcium, failures
+    green = Mke.RGBf(0.22, 0.596, 0.149), # Julia green: iodine, passes
+    blue = Mke.RGBf(0.251, 0.388, 0.847), # Julia blue: water, references
+    purple = Mke.RGBf(0.584, 0.345, 0.698), # Julia purple
 );
 
 # ╔═╡ f6194700-35b4-4ded-a8fb-ab9105e7928b
 # Large, uncluttered type on warm paper for every figure
 THEME = Mke.Theme(
-    fontsize = 18,
+    fontsize = 29,
     backgroundcolor = COLORS.paper,
     textcolor = COLORS.ink,
     figure_padding = (12, 24, 12, 12),
@@ -227,15 +234,15 @@ THEME = Mke.Theme(
     ],),
     Axis = (
         backgroundcolor = COLORS.paper,
-        titlesize = 22,
+        titlesize = 35,
         titlealign = :left,
         titlegap = 12,
-        subtitlesize = 17,
+        subtitlesize = 27,
         subtitlecolor = COLORS.muted,
-        xlabelsize = 19,
-        ylabelsize = 19,
-        xticklabelsize = 16,
-        yticklabelsize = 16,
+        xlabelsize = 30,
+        ylabelsize = 30,
+        xticklabelsize = 26,
+        yticklabelsize = 26,
         xgridcolor = (COLORS.ink, 0.07),
         ygridcolor = (COLORS.ink, 0.07),
         leftspinecolor = COLORS.rule,
@@ -248,13 +255,13 @@ THEME = Mke.Theme(
         ylabelpadding = 12,
     ),
     Legend = (
-        labelsize = 17,
+        labelsize = 27,
         framevisible = false,
         backgroundcolor = COLORS.paper,
         patchsize = (30, 14),
         rowgap = 8,
     ),
-    Colorbar = (labelsize = 18, ticklabelsize = 15),
+    Colorbar = (labelsize = 29, ticklabelsize = 24),
     Lines = (linewidth = 2.5,),
 );
 
@@ -269,7 +276,7 @@ function canvas(position, limits; background = COLORS.paper)
 end;
 
 # ╔═╡ 7f154f20-9267-4f5d-96a8-8752af93c86f
-"""The corners of a rectangle centred at `c`, `w` × `h`, its corners rounded by `r`."""
+"""The corners of a rectangle centered at `c`, `w` × `h`, its corners rounded by `r`."""
 function rounded_rect(c, w, h, r)
     x0, y0, x1, y1 = c[1] - w / 2, c[2] - h / 2, c[1] + w / 2, c[2] + h / 2
     r = min(r, w / 2, h / 2)
@@ -286,35 +293,47 @@ function rounded_rect(c, w, h, r)
 end;
 
 # ╔═╡ e736f21e-498a-42ea-a278-62a5a3d61616
-"""A straight arrow from `a` to `b`; `head` is the arrowhead's size in pixels."""
+"""An arrow through `points` (two or more): its tip is on the last one, or `gap` pixels before it."""
 function arrow!(
     ax,
-    a,
-    b;
-    color = COLORS.muted,
-    linewidth = 2.5,
-    head = 15,
+    points...;
+    color = COLORS.ink,
+    linewidth = 3,
+    head = 20,
     linestyle = :solid,
+    gap = 0,
 )
-    a, b = Mke.Point2f(a), Mke.Point2f(b)
-    Mke.lines!(ax, [a, b]; color, linewidth, linestyle)
-    t = b - a
-    Mke.scatter!(
+    scene = ax.scene
+    # in pixels, so that the head keeps its shape and the line ends where the head begins
+    shape = Mke.lift(scene.camera.projectionview, scene.viewport) do _, _
+        path = [Mke.Point2f(Mke.Makie.project(scene, Mke.Point2f(p))[1:2]) for p in points]
+        way = path[end] - path[end - 1]
+        along = way / max(hypot(way...), 1.0f-6)
+        across = Mke.Point2f(-along[2], along[1])
+        tip = path[end] - gap * along
+        base = tip - head * along
+        (
+            line = [path[1:(end - 1)]; [base + along]],
+            head = [tip, base + 0.42f0 * head * across, base - 0.42f0 * head * across],
+        )
+    end
+    Mke.lines!(
         ax,
-        [b];
-        marker = :utriangle,
-        markersize = head,
-        rotation = atan(t[2], t[1]) - π / 2,
+        Mke.lift(s -> s.line, shape);
+        space = :pixel,
         color,
-        markerspace = :pixel,
+        linewidth,
+        linestyle,
+        joinstyle = :round,
     )
+    Mke.poly!(ax, Mke.lift(s -> s.head, shape); space = :pixel, color, strokewidth = 0)
     return nothing
 end;
 
 # ╔═╡ 073d91ea-50cd-4603-af28-2cbf8d2ffff1
 """
-A box in a flow chart: centred at `c`, `w` × `h`, a bold `title` and an optional smaller
-`subtitle`. `accent` colours its outline (and a strip down its left edge).
+A box in a flow chart: centered at `c`, `w` × `h`, a bold `title` and an optional smaller
+`subtitle`. `accent` colors its outline.
 """
 function node!(
     ax,
@@ -327,8 +346,8 @@ function node!(
     fill = COLORS.card,
     textcolor = COLORS.ink,
     subcolor = COLORS.muted,
-    titlesize = 19,
-    subtitlesize = 15,
+    titlesize = 30,
+    subtitlesize = 24,
     code = false,
 )
     Mke.poly!(
@@ -338,13 +357,11 @@ function node!(
         strokecolor = accent,
         strokewidth = 2,
     )
-    strip = rounded_rect((c[1] - w / 2 + 0.06, c[2]), 0.12, h - 0.1, 0.05)
-    Mke.poly!(ax, strip; color = accent)
     font = code ? "DejaVu Sans Mono Bold" : :bold
-    dy = isempty(subtitle) ? 0.0 : 0.17 * h
+    dy = isempty(subtitle) ? 0.0 : 0.19 * h
     Mke.text!(
         ax,
-        c[1] + 0.05,
+        c[1],
         c[2] + dy;
         text = title,
         align = (:center, :center),
@@ -355,8 +372,8 @@ function node!(
     isempty(subtitle) ||
         Mke.text!(
             ax,
-            c[1] + 0.05,
-            c[2] - 0.22 * h;
+            c[1],
+            c[2] - 0.24 * h;
             text = subtitle,
             align = (:center, :center),
             fontsize = subtitlesize,
@@ -394,17 +411,11 @@ function flow_chart!(position, nodes, edges; limits, w = 3.0, h = 1.0, labels = 
         p, q = port(from, to)
         if abs(p[1] - q[1]) < 1.0e-6 || abs(p[2] - q[2]) < 1.0e-6
             # straight across or straight down
-            arrow!(ax, p, q)
+            arrow!(ax, p, q; gap = 5)
         else
             # a right-angled connector: across to the gap's middle, along it, then in
             mx = (p[1] + q[1]) / 2
-            Mke.lines!(
-                ax,
-                Mke.Point2f[p, (mx, p[2]), (mx, q[2])];
-                color = COLORS.muted,
-                linewidth = 2.5,
-            )
-            arrow!(ax, (mx, q[2]), q)
+            arrow!(ax, p, (mx, p[2]), (mx, q[2]), q; gap = 5)
         end
         haskey(labels, from => to) &&
             Mke.text!(
@@ -413,7 +424,7 @@ function flow_chart!(position, nodes, edges; limits, w = 3.0, h = 1.0, labels = 
                 q[2] + 0.12;
                 text = labels[from => to],
                 align = (:center, :bottom),
-                fontsize = 15,
+                fontsize = 24,
                 color = COLORS.muted,
             )
     end
@@ -433,9 +444,9 @@ end;
 
 # ╔═╡ 161c24a8-88b9-4939-9339-6dce2f68307c
 """
-A CT gantry seen along z, centred at the origin: the source(s) at radius `sid` (one per entry
+A CT gantry seen along z, centered at the origin: the source(s) at radius `sid` (one per entry
 of `angles`, degrees), the fan, the detector arc at `sdd` from each source, and a round object
-of radius `r_object`. Draws on `ax` in the colours of `dark` (the locator band) or paper.
+of radius `r_object`. Draws on `ax` in the colors of `dark` (the locator band) or paper.
 """
 function gantry!(
     ax;
@@ -480,7 +491,7 @@ function gantry!(
             s * 1.18;
             text = labels[mod1(k, end)],
             align = (:center, :center),
-            fontsize = 17,
+            fontsize = 27,
             font = :bold,
             color = ink,
         )
@@ -516,7 +527,7 @@ function locator_band(titles, subtitles; limits, size = (1500, 560))
         Mke.Label(
             fig[2, i],
             titles[i];
-            fontsize = 25,
+            fontsize = 40,
             font = :bold,
             color = COLORS.night_ink,
             tellwidth = false,
@@ -524,7 +535,7 @@ function locator_band(titles, subtitles; limits, size = (1500, 560))
         Mke.Label(
             fig[3, i],
             subtitles[i];
-            fontsize = 17,
+            fontsize = 27,
             color = COLORS.night_muted,
             tellwidth = false,
         )
@@ -545,7 +556,7 @@ function blend(c, t; base = COLORS.paper)
 end
 
 # ╔═╡ dba58912-3fd4-48eb-88c2-9ce7771338f0
-"""How each XCIST tissue is drawn: its colour and its name in a legend, by XCIST name."""
+"""How each XCIST tissue is drawn: its color and its name in a legend, by XCIST name."""
 TISSUES = Dict(
     "ncat_lung" => (blend(COLORS.cyan, 0.18), "Lung"),
     "ncat_adipose" => (blend(COLORS.beam, 0.45), "Fat"),
@@ -560,15 +571,15 @@ TISSUES = Dict(
 
 # ╔═╡ 419e20b0-e45f-467a-bc31-ed264c12bb1e
 """
-An XCAT slice of `labels` drawn on `ax` in its tissue colours (`TISSUES`), `dx` cm per voxel,
-centred (air left clear; a tissue not in `TISSUES` is drawn grey).
+An XCAT slice of `labels` drawn on `ax` in its tissue colors (`TISSUES`), `dx` cm per voxel,
+centered (air left clear; a tissue not in `TISSUES` is drawn gray).
 """
 function draw_tissues!(ax, labels, label_names, dx)
     n1, n2 = size(labels)
-    colour(l) = haskey(label_names, l) ?
+    color(l) = haskey(label_names, l) ?
         Mke.RGBAf(get(TISSUES, label_names[l], (COLORS.rule, ""))[1]) :
         Mke.RGBAf(0, 0, 0, 0)
-    lut = Dict(l => colour(l) for l in unique(labels))
+    lut = Dict(l => color(l) for l in unique(labels))
     Mke.image!(
         ax,
         (-n1 / 2 * dx, n1 / 2 * dx),
@@ -581,7 +592,7 @@ end
 
 # ╔═╡ 03000000-0000-4000-8000-000000000000
 md"""
-## 1. Download the XCAT Phantom
+## 1. Download the XCAT Phantom (`load_xcat_male_chest`)
 
 No local files, no manual setup. `BS.load_xcat_male_chest()` fetches the voxelized **XCAT
 adult-male 50th-percentile chest** phantom from the open
@@ -608,7 +619,7 @@ and reuses the cached copy on every later call.
 
 # ╔═╡ 05000001-0000-4000-8000-000000000001
 md"""
-## 2. Custom Materials via `XrayAttenuation`
+## 2. Custom Materials (`XA.Material`)
 
 The loader assigns every label a sensible default tissue, but the point of a digital phantom is
 that **you control the material physics**. Each label maps to an
@@ -690,20 +701,20 @@ let
     fig = Mke.Figure(size = (1200, 880))
 
     # the recipe, drawn
-    ax0 = canvas(fig[1, 1], (-1, 25, -1.6, 2.4))
+    ax0 = canvas(fig[1, 1], (-0.2, 25.2, -1.3, 1.7))
     node!(
         ax0,
-        (3.0, 0.4),
+        (3.0, 0.2),
         "ncat_blood";
         subtitle = "1.06 g/cm³",
-        w = 5.0,
+        w = 5.6,
         h = 1.8,
         accent = COLORS.red,
     )
     Mke.text!(
         ax0,
-        7.0,
-        0.4;
+        6.5,
+        0.2;
         text = "+",
         align = (:center, :center),
         fontsize = 40,
@@ -711,20 +722,20 @@ let
     )
     node!(
         ax0,
-        (11.0, 0.4),
+        (10.2, 0.2),
         "Iodine, Z = 53";
         subtitle = "5 mg per mL",
-        w = 5.0,
+        w = 6.0,
         h = 1.8,
         accent = COLORS.violet,
     )
-    arrow!(ax0, (13.8, 0.4), (16.2, 0.4))
+    arrow!(ax0, (13.2, 0.2), (16.8, 0.2); gap = 5)
     node!(
         ax0,
-        (19.5, 0.4),
+        (20.8, 0.2),
         "iodine_blood";
         subtitle = "Mass Fraction of I: $(round(100 * iodine_blood.composition[53]; digits = 2)) %",
-        w = 6.4,
+        w = 8.0,
         h = 1.8,
         accent = COLORS.green,
     )
@@ -761,7 +772,7 @@ let
         1.0;
         text = "Iodine K-Edge, 33.2 keV",
         align = (:left, :center),
-        fontsize = 16,
+        fontsize = 26,
         color = COLORS.violet,
     )
     if bhc_calibration !== nothing
@@ -776,7 +787,7 @@ let
             0.55;
             text = "At $(round(E; digits = 1)) keV, the Scan's Reference:\nBlood $(round(Int, hu(BS.XA.Materials.ncat_blood))) HU, With Iodine $(round(Int, hu(iodine_blood))) HU",
             align = (:left, :center),
-            fontsize = 16,
+            fontsize = 26,
         )
     end
     Mke.axislegend(ax; position = :rt)
@@ -821,7 +832,7 @@ end;
 
 # ╔═╡ 06000001-0000-4000-8000-000000000001
 md"""
-## 3. Build the `Phantom`
+## 3. Build the Phantom (`Phantom`)
 
 `load_xcat_male_slab` returns the labeled pieces; we assemble the `Phantom` from them. For a GPU
 simulation the mask must live on the device (the workspace picks its compute backend from the
@@ -900,7 +911,7 @@ end
 
 # ╔═╡ 07000000-0000-4000-8000-000000000000
 md"""
-## 4. Scan
+## 4. Scan (`simulate!`)
 
 The GE Revolution Apex Elite of notebook 01, `REVOLUTION_APEX`. The protocol is a body CTA:
 120 kVp / 250 mA, 5 mm collimation, 500 views in 1 s, each view integrated over the arc the
@@ -988,7 +999,7 @@ sim === nothing ? md"" : sim.dose
 
 # ╔═╡ 09000000-0000-4000-8000-000000000000
 md"""
-## 5. Reconstruct
+## 5. Reconstruct (`reconstruct!`)
 
 The chain of notebook 01, applied with both algorithms: the water beam-hardening correction,
 calibrated per detector column from the full detected spectrum (no tunable parameters), then FBP
@@ -998,21 +1009,21 @@ or Hybrid IR, then HU with the correction's own water μ.
 # ╔═╡ 78a5e414-4f9d-4474-b32a-a8c9e6af9113
 let
     Mke.set_theme!(THEME)
-    fig = Mke.Figure(size = (1500, 420))
+    fig = Mke.Figure(size = (1300, 400))
     nodes = Dict(
-        :sino => (0.0, 0.0, "Sinogram", "From simulate!", COLORS.cyan),
-        :cal => (4.0, 1.5, "calibrate_bhc_water", "From the Spectrum", COLORS.violet),
-        :apply => (4.0, 0.0, "apply_bhc_water", "Water BHC", COLORS.violet),
-        :fdk => (8.0, 0.75, "FBP Workspace", "create_fdk_recon_workspace", COLORS.cyan),
+        :sino => (0.0, 1.5, "Sinogram", "From simulate!", COLORS.cyan),
+        :apply => (0.0, 0.0, "apply_bhc_water", "Water BHC", COLORS.violet),
+        :cal => (0.0, -1.5, "calibrate_bhc_water", "From the Spectrum", COLORS.violet),
+        :fdk => (5.6, 0.75, "FBP Workspace", "create_fdk_recon_workspace", COLORS.cyan),
         :hir => (
-            8.0,
+            5.6,
             -0.75,
             "Hybrid IR Workspace",
             "create_hir_recon_workspace",
             COLORS.cyan,
         ),
-        :rec => (12.0, 0.0, "reconstruct!", "μ in 1/cm", COLORS.cyan),
-        :hu => (16.0, 0.0, "to_hounsfield", "HU, Water at 0", COLORS.green),
+        :rec => (11.2, 0.0, "reconstruct!", "μ in 1/cm", COLORS.cyan),
+        :hu => (11.2, -1.5, "to_hounsfield", "HU, Water at 0", COLORS.green),
     )
     edges = [
         :sino => :apply,
@@ -1023,7 +1034,7 @@ let
         :hir => :rec,
         :rec => :hu,
     ]
-    flow_chart!(fig[1, 1], nodes, edges; limits = (-1.9, 17.9, -1.4, 2.2), w = 3.3)
+    flow_chart!(fig[1, 1], nodes, edges; limits = (-2.4, 13.6, -2.2, 2.2), w = 4.4)
     fig
 end
 
@@ -1139,7 +1150,7 @@ md"""
 
 ### Where the Noise Is Measured
 
-A box near the image centre spans lung to iodinated blood, so its standard deviation is anatomy,
+A box near the image center spans lung to iodinated blood, so its standard deviation is anatomy,
 not noise, and would hide what HIR does. The phantom labels are carried onto the reconstruction
 grid with `BS.resample_to_recon` and the myocardium label is eroded by 2 pixels, so only pixels
 surrounded by myocardium are measured.
@@ -1373,15 +1384,15 @@ end
 # ╟─e4cbe9e4-4357-4fa8-8959-03c8ab21bc97
 # ╟─bf475777-4a27-43bb-971f-b2d78dd97840
 # ╟─02000002-0000-4000-8000-000000000001
-# ╟─02000003-0000-4000-8000-000000000001
+# ╠═02000003-0000-4000-8000-000000000001
 # ╠═02000003-0000-4000-8000-000000000002
-# ╟─02000003-0000-4000-8000-000000000003
-# ╟─02000003-0000-4000-8000-000000000004
-# ╟─02000003-0000-4000-8000-000000000005
-# ╟─02000003-0000-4000-8000-000000000006
-# ╟─05000003-0000-4000-8000-000000000003
-# ╟─b0c50f56-f6fc-4589-b699-c25f51d6b247
-# ╟─1ab8176f-2b8e-4948-a332-f326aed838c9
+# ╠═02000003-0000-4000-8000-000000000003
+# ╠═02000003-0000-4000-8000-000000000004
+# ╠═02000003-0000-4000-8000-000000000005
+# ╠═02000003-0000-4000-8000-000000000006
+# ╠═05000003-0000-4000-8000-000000000003
+# ╠═b0c50f56-f6fc-4589-b699-c25f51d6b247
+# ╠═1ab8176f-2b8e-4948-a332-f326aed838c9
 # ╟─02000004-0000-4000-8000-000000000001
 # ╠═02000005-0000-4000-8000-000000000001
 # ╟─02000007-0000-4000-8000-000000000001

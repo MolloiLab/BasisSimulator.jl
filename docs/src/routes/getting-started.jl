@@ -67,10 +67,10 @@ let BASE = get(ENV, "BASISSIM_BASE", ""),
             ("what", "What a Simulated Scan Is"),
             ("install", "Install"),
             ("first-scan", "Your First Scan"),
-            ("phantom", "1 · The Phantom"),
-            ("scan", "2 · The Scan"),
-            ("reconstruct", "3 · Reconstruction"),
-            ("spectral", "4 · Spectral Imaging"),
+            ("phantom", "1. The Phantom"),
+            ("scan", "2. The Scan"),
+            ("reconstruct", "3. Reconstruction"),
+            ("spectral", "4. Spectral Imaging"),
             ("studies", "Running Real Studies"),
             ("rough-edges", "Rough Edges"),
             ("contributing", "Contributing"),
@@ -391,15 +391,15 @@ jldsave(
                             ),
                             P(
                                 "The first scan of a session adds 5–15 s of compilation. A full clinical volume (hundreds of slices, ",
-                                "view integration on) takes seconds to minutes on a data-centre GPU, and needs one.",
+                                "view integration on) takes seconds to minutes on a data-center GPU, and needs one.",
                             ),
                         ),
                         note(
                             "Is water really 0 HU?",
                             P(
-                                "Not at the centre of this phantom, and that is physics, not a bug. The Gammex rods hold up to 600 mg/mL of ",
+                                "Not at the center of this phantom, and that is physics, not a bug. The Gammex rods hold up to 600 mg/mL of ",
                                 "calcium. They harden the beam more than water does, and a water-only beam-hardening correction cannot ",
-                                "undo that, so the water between the rods reads about +20 HU at the centre and close to 0 at the edge. ",
+                                "undo that, so the water between the rods reads about +20 HU at the center and close to 0 at the edge. ",
                                 "The same scan of a water cylinder reads 0 HU across the whole body (",
                                 link("#phantom", "The Phantom"),
                                 " builds one). Judge water on a water phantom, or over the whole body, never in a small central ROI of the Gammex.",
@@ -413,7 +413,7 @@ jldsave(
                             ),
                         ),
                         # ── 1 · The phantom ──────────────────────────────────────────────
-                        H2(:id => "phantom", :class => h2_cls, "1 · The Phantom"),
+                        H2(:id => "phantom", :class => h2_cls, "1. The Phantom"),
                         p(
                             "A phantom is a label array and a dictionary from each label to a material. Materials come from ",
                             ext(
@@ -447,8 +447,8 @@ materials = Dict(0 => BS.XA.Materials.air, 1 => BS.XA.Materials.water)
 cylinder = BS.Phantom(device(labels), materials, (voxel_cm, voxel_cm, voxel_cm))""",
                         ),
                         p(
-                            "Scanned and reconstructed exactly as above, it reads water within noise of 0 HU from the centre to the ",
-                            "edge (−3.5, +1.4 and −1.5 HU at 0, 7 and 13 cm from the centre), and air at −996 HU.",
+                            "Scanned and reconstructed exactly as above, it reads water within noise of 0 HU from the center to the ",
+                            "edge (−3.5, +1.4 and −1.5 HU at 0, 7 and 13 cm from the center), and air at −996 HU.",
                         ),
                         table(
                             ["Rule", "Why"],
@@ -466,8 +466,8 @@ cylinder = BS.Phantom(device(labels), materials, (voxel_cm, voxel_cm, voxel_cm))
                                     "Converting more than 255 labels to UInt8 wraps them around.",
                                 ],
                                 [
-                                    "The phantom is centred on the rotation axis.",
-                                    "The volume is always placed at the isocentre. Crop or pad the array to move anatomy; origin does not move it.",
+                                    "The phantom is centered on the rotation axis.",
+                                    "The volume is always placed at the isocenter. Crop or pad the array to move anatomy; origin does not move it.",
                                 ],
                                 [
                                     "Keep the whole body in the volume.",
@@ -569,7 +569,7 @@ enhancement = after .- before""",
                                     ],
                                     [
                                         "detector element size",
-                                        "mm at the isocentre, not at the detector face",
+                                        "mm at the isocenter, not at the detector face",
                                         Span(
                                             c("detector_col_size"),
                                             ", ",
@@ -594,7 +594,7 @@ enhancement = after .- before""",
                                     ],
                                     [
                                         "tube voltage",
-                                        "kVp: 80, 100, 120 or 140",
+                                        "kVp: 80, 100, 120, 135 or 140",
                                         c("CTProtocol(kVp)"),
                                     ],
                                     [
@@ -626,7 +626,7 @@ enhancement = after .- before""",
                             ),
                         ),
                         # ── 2 · The scan ─────────────────────────────────────────────────
-                        H2(:id => "scan", :class => h2_cls, "2 · The Scan"),
+                        H2(:id => "scan", :class => h2_cls, "2. The Scan"),
                         p(
                             "A scanner is a struct. The clinical scanners the examples run are documented constants of it: ",
                             c("REVOLUTION_APEX"),
@@ -652,7 +652,7 @@ enhancement = after .- before""",
                             c("detector_col_size"),
                             " and ",
                             c("detector_row_size"),
-                            " are millimetres at the isocentre, the size a detector element projects to at the centre of rotation. A ",
+                            " are millimeters at the isocenter, the size a detector element projects to at the center of rotation. A ",
                             "vendor's detector pitch is at the detector face, larger by the magnification (about 1.8). A quick check: ",
                             c("detector_cols × detector_col_size"),
                             " is the scan field, about 50 cm for a clinical scanner, and it must ",
@@ -662,7 +662,7 @@ enhancement = after .- before""",
                         bullets(
                             (
                                 c("kVp"),
-                                " is 80, 100, 120 or 140, the tube voltages with measured spectra. Anything else is an error. ",
+                                " is 80, 100, 120, 135 or 140, the tube voltages with a bundled spectrum. Anything else is an error. ",
                                 "Siemens's Sn150 is out of reach; the examples use Sn140.",
                             ),
                             (
@@ -679,7 +679,7 @@ enhancement = after .- before""",
                             ),
                             (
                                 c("collimation_mm"),
-                                " is the beam width at the isocentre, and ",
+                                " is the beam width at the isocenter, and ",
                                 c("pitch"),
                                 " makes the scan helical.",
                             ),
@@ -689,7 +689,7 @@ enhancement = after .- before""",
                                 c("[(\"Al\", 4.5)]"),
                                 " or ",
                                 c("[(\"Sn\", 0.4)]"),
-                                " in millimetres, with a decimal point.",
+                                " in millimeters, with a decimal point.",
                             ),
                         ),
                         p(
@@ -767,7 +767,7 @@ enhancement = after .- before""",
                             "Every scan reports its CTDIvol and DLP, from a Monte Carlo of the simulated beam in the 32 cm body CTDI phantom:",
                         ),
                         julia(
-                            raw"""result.dose # CTDIvol, DLP, CTDIw, and CTDI100 at the centre and the edge
+                            raw"""result.dose # CTDIvol, DLP, CTDIw, and CTDI100 at the center and the edge
 result.dose.ctdi_vol_mGy
 result.dose.dlp_mGy_cm
 
@@ -842,7 +842,7 @@ end""",
                             ),
                         ),
                         # ── 3 · Reconstruction ───────────────────────────────────────────
-                        H2(:id => "reconstruct", :class => h2_cls, "3 · Reconstruction"),
+                        H2(:id => "reconstruct", :class => h2_cls, "3. Reconstruction"),
                         p(
                             "Reconstruction is always the same three calls: calibrate the beam-hardening correction, reconstruct, convert ",
                             "to Hounsfield units. Three rules keep the numbers right:",
@@ -874,14 +874,14 @@ end""",
                         ),
                         p(
                             "The water correction leaves what water cannot explain: dense bone and calcium (the +20 HU at the Gammex ",
-                            "centre) and dense iodine, which cups by a few tens of HU in blood at 15 mg/mL. ",
+                            "center) and dense iodine, which cups by a few tens of HU in blood at 15 mg/mL. ",
                             c("apply_bhc_two_material"),
                             " corrects bone as well. HU per mg/mL of iodine also depends on the size of the ",
                             "body (about 36 in a 30 cm thorax and 44 in a 10 cm phantom at 100 kVp), so calibrate iodine on the body you scan.",
                         ),
                         p(
-                            "Images are square fields centred on the rotation axis. The corners outside the inscribed circle hold no data; ",
-                            "measure inside it. An off-centre organ needs a field large enough to include it.",
+                            "Images are square fields centered on the rotation axis. The corners outside the inscribed circle hold no data; ",
+                            "measure inside it. An off-center organ needs a field large enough to include it.",
                         ),
                         note(
                             "Reconstruction kernels",
@@ -905,7 +905,7 @@ end""",
                             ),
                         ),
                         # ── 4 · Spectral ─────────────────────────────────────────────────
-                        H2(:id => "spectral", :class => h2_cls, "4 · Spectral Imaging"),
+                        H2(:id => "spectral", :class => h2_cls, "4. Spectral Imaging"),
                         p(
                             "A photon-counting detector sorts every photon by its energy into bins. ",
                             c("PCCTScanner"),
@@ -959,7 +959,7 @@ vmi = BS.vmi_pipeline(;
     to_backend = device,
     matrix_size = recon.matrix_size,
 )
-vmi.vmis   # (512, 512, 4, 4): 40, 70, 100 and 140 keV
+vmi.vmis # (512, 512, 4, 4): 40, 70, 100 and 140 keV
 vmi.images # the water and iodine images""",
                         ),
                         p(
@@ -1253,13 +1253,13 @@ julia --project=docs -t auto -e 'using Pluto; Pluto.run()'""",
                             edge(
                                 "The anatomy is not where the origin says",
                                 (
-                                    "The projectors place the volume at the isocentre. ",
+                                    "The projectors place the volume at the isocenter. ",
                                     c("origin"),
                                     " is used only to map labels onto the ",
                                     "reconstruction grid.",
                                 ),
                                 (
-                                    "Crop or pad the label array so the anatomy you want sits at the volume's centre."
+                                    "Crop or pad the label array so the anatomy you want sits at the volume's center."
                                 ),
                             ),
                             edge(
@@ -1307,7 +1307,7 @@ julia --project=docs -t auto -e 'using Pluto; Pluto.run()'""",
                             edge(
                                 "A coarser copy of the phantom has different material volumes",
                                 (
-                                    "Resampling labels by nearest neighbour drops and duplicates voxels."
+                                    "Resampling labels by nearest neighbor drops and duplicates voxels."
                                 ),
                                 (
                                     "Keep one high-resolution phantom as the source and derive coarser ones from it, never from each other."
@@ -1329,7 +1329,7 @@ julia --project=docs -t auto -e 'using Pluto; Pluto.run()'""",
                             edge(
                                 "The fan is 80° wide, or the scan field is 80 cm",
                                 (
-                                    "Detector element sizes were entered at the detector face. BasisSimulator takes them at the isocentre."
+                                    "Detector element sizes were entered at the detector face. BasisSimulator takes them at the isocenter."
                                 ),
                                 (
                                     "Divide the face pitch by the magnification (",
@@ -1341,8 +1341,8 @@ julia --project=docs -t auto -e 'using Pluto; Pluto.run()'""",
                                 ),
                             ),
                             edge(
-                                "\"kVp must be one of (80, 100, 120, 140)\"",
-                                ("Spectra exist for those four tube voltages."),
+                                "\"kVp must be one of (80, 100, 120, 135, 140)\"",
+                                ("Spectra exist for those five tube voltages."),
                                 (
                                     "Use the nearest of them; 150 kVp is not available, so Sn150 protocols use Sn140."
                                 ),
@@ -1457,7 +1457,7 @@ julia --project=docs -t auto -e 'using Pluto; Pluto.run()'""",
                                 ("Pass ", c("μ_water = bhc.μ_water_ref"), "."),
                             ),
                             edge(
-                                "Water is about +20 HU at the centre of the Gammex",
+                                "Water is about +20 HU at the center of the Gammex",
                                 (
                                     "The calcium rods harden the beam beyond what a water correction can undo."
                                 ),
@@ -1870,9 +1870,9 @@ SETUP
 
 THE CHAIN
 - phantom = BS.Phantom(device(labels), Dict(label => BS.XA.Materials.x, ...), (dx_cm, dy_cm, dz_cm))
-- scanner = a documented constant (BS.REVOLUTION_APEX, BS.NAEOTOM_ALPHA, BS.SOMATOM_FORCE / BS.SOMATOM_FORCE_B, BS.SOMATOM_DEFINITION_FLASH / BS.SOMATOM_DEFINITION_FLASH_B) or BS.EICTScanner(...) / BS.PCCTScanner(...; energy_thresholds). Scatter is on by default (SimOptions(use_scatter = true), each constant names its Geant4 kernels, scatter_correction = true on both families); a scanner built from scratch names none and throws unless use_scatter = false, so start from a constant. A variant copies a scanner and replaces keywords: BS.EICTScanner(BS.SOMATOM_FORCE; detector_rows = 48); CTProtocol(protocol; kVp = 140) likewise. NEVER write or ask for a preset function or a mode keyword; a different mode is a different constant. The scintillator's switches are EICTScanner fields, not SimOptions: use_fill_factor, use_detector_efficiency, detector_efficiency_mode (:mc_lut | :beer_lambert), use_optical_crosstalk, use_lag.
+- scanner = a documented constant (BS.REVOLUTION_APEX, BS.NAEOTOM_ALPHA, BS.SOMATOM_FORCE / BS.SOMATOM_FORCE_B, BS.SOMATOM_DEFINITION_FLASH / BS.SOMATOM_DEFINITION_FLASH_B, BS.BRILLIANCE_ICT, BS.AQUILION_ONE) or BS.EICTScanner(...) / BS.PCCTScanner(...; energy_thresholds). Scatter is on by default (SimOptions(use_scatter = true), each constant names its Geant4 kernels, scatter_correction = true on both families); a scanner built from scratch names none and throws unless use_scatter = false, so start from a constant. A variant copies a scanner and replaces keywords: BS.EICTScanner(BS.SOMATOM_FORCE; detector_rows = 48); CTProtocol(protocol; kVp = 140) likewise. NEVER write or ask for a preset function or a mode keyword; a different mode is a different constant. The scintillator's switches are EICTScanner fields, not SimOptions: use_fill_factor, use_detector_efficiency, detector_efficiency_mode (:mc_lut | :beer_lambert), use_optical_crosstalk, use_lag.
 - Dual source = one acquisition per tube/detector chain (SOMATOM_FORCE + SOMATOM_FORCE_B), each with its own protocol and seed; rapid kVp switching = two protocols on one scanner. Combine them with spectral_basis_from_acquisitions.
-- protocol = BS.CTProtocol(kVp = 80|100|120|140, mA, views, rotation_time, collimation_mm, additional_filters = [("Al", 4.5)], pitch)
+- protocol = BS.CTProtocol(kVp = 80|100|120|135|140, mA, views, rotation_time, collimation_mm, additional_filters = [("Al", 4.5)], pitch)
 - sim_opts = BS.SimOptions(seed = k, view_samples = 1|5); recon = BS.ReconOptions(matrix_size, fov_cm, z_cm)
 - ws = BS.create_workspace(scanner, protocol, sim_opts, recon, phantom); result = BS.simulate!(ws, phantom, protocol, sim_opts) -> ws.sinogram (cols, rows, views), result.dose.ctdi_vol_mGy
 - bhc = BS.calibrate_bhc_water(sim_opts, protocol; scanner, geom = ws.geom); sino = BS.apply_bhc_water(ws.sinogram, bhc)
@@ -1887,9 +1887,9 @@ RULES
 - Every independent acquisition (tube, kVp, time point, repeat) gets its own seed; simulate! reseeds from seed every call.
 - Physics switches are fixed at create_workspace; rebuild the workspace to change them.
 - BHC uses the scan's own sim_opts, scanner and ws.geom; to_hounsfield always gets μ_water = bhc.μ_water_ref; HIR projector equals SimOptions projector.
-- Every label needs a material (missing -> air silently). Phantom voxel <= recon voxel. Whole body cross-section in the volume, z margin beyond the recon slab; the volume is centred at the isocentre (origin does not move it). Any number of materials (the fast projector's cost follows the elements present; compact_materials drops unused ones; never merge across measured regions).
+- Every label needs a material (missing -> air silently). Phantom voxel <= recon voxel. Whole body cross-section in the volume, z margin beyond the recon slab; the volume is centered at the isocenter (origin does not move it). Any number of materials (the fast projector's cost follows the elements present; compact_materials drops unused ones; never merge across measured regions).
 - Detector must cover the body: detector_cols * detector_col_size (mm) > body width. Even views per rotation for helical. Measure inside the inscribed FOV circle.
-- Water on a Gammex centre ROI reads about +20 HU (calcium hardening); judge water on a water phantom. HU per mg/mL iodine depends on body size; calibrate on the scanned body.
+- Water on a Gammex center ROI reads about +20 HU (calcium hardening); judge water on a water phantom. HU per mg/mL iodine depends on body size; calibrate on the scanned body.
 - PCCT: GPU only in practice; thresholds among the response table's 16 (20-90 keV); calibration = BS.calibrate(scanner, protocol, recon, phantom; sim_opts) once, then create_workspace(...; calibration); simulate! corrects pile-up, flat field, then scatter, in that order (a realistic Alpha with the scatter correction on throws without it); noise_reduction stays 0.
 - reconstruct! returns the workspace's buffer: copy before the next call. vmi_pipeline(recon_method = :hir) cannot use PairFilter or image HYPR.
 - Pluto: simulate! mutates in place (return values from cells); restart after package updates; one heavy scan at a time (a full chest/head scan peaks at 10-11 GB).

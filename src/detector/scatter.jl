@@ -632,7 +632,7 @@ function _scatter_phantom_rays!(p::ScatterPlan, F)
         F = F,
         Q = Q,
         nb = nb
-        AK.foreachindex(wet) do ray
+        _foreachindex(wet) do ray
             base = Q * (ray - 1)
             w = 10 * F[1 + base]
             wet[ray] = w
@@ -909,7 +909,7 @@ function _scatter_water_lengths!(p::ScatterPlan, photons::Real, subtract::Bool)
         n_est = size(p.estimate, 3),
         photons = photons,
         subtract = subtract
-        AK.foreachindex(wet) do ray
+        _foreachindex(wet) do ray
             T = eltype(wet)
             o = one(T)
             q = ray - 1
@@ -1017,7 +1017,7 @@ function _reduce_footprints!(
         n_cc = n_cc,
         n_g = n_g,
         nc = nc
-        AK.foreachindex(out) do idx
+        _foreachindex(out) do idx
             q = Int32(idx - 1)
             i = q % n_cc + Int32(1)
             g = (q ÷ n_cc) % n_g + Int32(1)
@@ -1072,7 +1072,7 @@ function _add_eict_scatter!(
         vw = p.view_w,
         nc = nc,
         nr = nr
-        AK.foreachindex(s) do idx
+        _foreachindex(s) do idx
             q = Int32(idx - 1)
             col = q % nc + Int32(1)
             row = (q ÷ nc) % nr + Int32(1)
@@ -1110,7 +1110,7 @@ function _subtract_eict_scatter!(
         nc = nc,
         nr = nr,
         floor = one(T) / I0v
-        AK.foreachindex(s) do idx
+        _foreachindex(s) do idx
             q = Int32(idx - 1)
             col = q % nc + Int32(1)
             row = (q ÷ nc) % nr + Int32(1)
@@ -1156,7 +1156,7 @@ function _pcct_scatter!(
             ch = Int32(b),
             n = T(sign * photons),
             floor = floor
-            AK.foreachindex(s) do idx
+            _foreachindex(s) do idx
                 q = Int32(idx - 1)
                 col = q % nc + Int32(1)
                 row = (q ÷ nc) % nr + Int32(1)

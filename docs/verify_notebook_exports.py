@@ -27,7 +27,7 @@ MC_PREFIX = "mc-"
 HASH_META = "basissim-export-fingerprint"
 EXPORT_CONTRACT = (
     "basissim-lean-v4|therapy=true|fragment=true|islands=true|verify=true|"
-    "optimize=size|forced-fallback=01:z_slice,05:z_helical,11:z_idx"
+    "optimize=size|forced-fallback=05:z_helical,11:z_idx"
 )
 # MC_EXPORT_CONTRACT in docs/extract_montecarlo.jl
 MC_EXPORT_CONTRACT = (
@@ -54,7 +54,6 @@ BAD_REPORT_REASONS = ("failed to parse", "package ", "not found in current path"
 # must be cells of the notebook (checked against the source), so editing a notebook never needs
 # a cell id here.
 FORCED_FALLBACKS = {
-    "01_five_struct_api": "z_slice",
     "05_xcat_grid_to_recon": "z_helical",
     "11_helical_scanning": "z_idx",
     # MC_FORCE_FALLBACK_BONDS in docs/extract_montecarlo.jl

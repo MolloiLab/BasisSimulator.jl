@@ -1,4 +1,4 @@
-# CodeBlock — a dark Julia listing with a copy pill. Therapy's page shell loads Prism
+# CodeBlock — a Julia listing with a copy pill. Therapy's page shell loads Prism
 # (prism-julia) and highlights every `code.language-julia`, so the source goes in as text.
 # The pill copies the listing and marks itself `data-copied` for a moment; CSS (`.bs-copy`) swaps its label.
 
@@ -9,7 +9,7 @@ const _COPY_BUTTON = """<button type="button" aria-label="Copy code" onclick="(f
 """
     CodeBlock(code; title = nothing, language = "julia")
 
-A dark listing with a copy pill; `title` adds a small caption bar (e.g. the notebooks a
+A listing with a copy pill; `title` adds a small caption bar (e.g. the notebooks a
 parameter set comes from). `language = "bash"` for shell commands, `"text"` for plain text (wrapped).
 """
 function CodeBlock(code::AbstractString; title = nothing, language = "julia")

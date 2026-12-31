@@ -114,10 +114,10 @@ html {
     --pill-hover: rgba(255, 255, 255, 0.96);
     --pill-on-bg: #2a2520;
     --pill-on-text: #f8f5ef;
-    --plate: #ffffff;
+    --plate: #f9f8f4;
     --plate-filter: none;
-    --code-bg: #24201c;
-    --code-text: #ece6dc;
+    --code-bg: #f5f1e9;
+    --code-text: #2a2520;
     --code-edge: rgba(42, 37, 32, 0.12);
     --inline-code-bg: rgba(124, 58, 237, 0.07);
     --inline-code-text: #5b21b6;
@@ -153,9 +153,9 @@ html {
     --pill-hover: rgba(255, 248, 238, 0.18);
     --pill-on-bg: #f2ece2;
     --pill-on-text: #1a1714;
-    --plate: #f4f1ea;
+    --plate: #f9f8f4;
     --plate-filter: brightness(0.9) contrast(1.04);
-    --code-bg: #0c0b0a;
+    --code-bg: #0e0d0b;
     --code-text: #e8e1d6;
     --code-edge: rgba(255, 244, 228, 0.08);
     --inline-code-bg: rgba(167, 139, 250, 0.12);
@@ -430,10 +430,22 @@ html {
     border-radius: 1.25rem;
     overflow: hidden;
     background: var(--plate);
-    box-shadow: inset 0 0 0 1px var(--hairline);
-  }
-  .bs-plate img {
     filter: var(--plate-filter);
+    position: relative;
+  }
+  /* the outline lies over the figure, so it stays whole where the figure reaches the edge */
+  .bs-plate::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px var(--hairline);
+    pointer-events: none;
+  }
+  /* figures drawn on another background than the site's paper */
+  .bs-plate-white { background: #ffffff; }
+  .bs-plate-night { background: #0c1015; }
+  .bs-plate img {
     transition: transform 620ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   a.bs-tile:hover .bs-plate img,
@@ -571,6 +583,18 @@ html {
   .bs-table td { padding: 0.6rem 1rem; border-bottom: 1px solid var(--hairline); vertical-align: top; color: var(--ink-2); }
   .bs-table tr:last-child td { border-bottom: 0; }
   .bs-table td code { white-space: nowrap; }
+  /* a phone has no room for three columns: the meaning goes under its keywords and values */
+  @media (max-width: 640px) {
+    .bs-keywords .bs-table thead th:last-child { display: none; }
+    .bs-keywords .bs-table tr { display: grid; grid-template-columns: 1fr auto; border-bottom: 1px solid var(--hairline); }
+    .bs-keywords .bs-table th, .bs-keywords .bs-table td { padding-left: 0.75rem; padding-right: 0.75rem; }
+    .bs-keywords .bs-table td { border-bottom: 0; min-width: 0; }
+    .bs-keywords .bs-table td:first-child { padding-right: 0; }
+    .bs-keywords .bs-table :is(th, td):nth-child(2) { text-align: right; }
+    .bs-keywords .bs-table td:nth-child(2) .bs-stack { align-items: flex-end; }
+    .bs-keywords .bs-table td:last-child { grid-column: 1 / -1; padding-top: 0; }
+    .bs-keywords .bs-table td:not(:last-child) code { font-size: 0.72rem; }
+  }
 
   .bs-steps { counter-reset: bs-step; list-style: none; padding-left: 0; }
   .bs-steps > li { counter-increment: bs-step; position: relative; padding-left: 2.75rem; }
@@ -602,22 +626,22 @@ html {
   }
   .bs-figure figcaption { margin-top: 0.75rem; font-size: 1rem; font-style: italic; color: var(--ink-3); line-height: 1.55; text-align: center; text-wrap: balance; }
 
-  /* Code listings: a dark slab with a copy pill, on every page. */
+  /* Code listings: the slab of the notebooks' code cells, with a copy pill, on every page. */
   .bs-codeblock {
     position: relative;
     border-radius: 1.25rem;
     background: var(--code-bg);
-    box-shadow: inset 0 0 0 1px var(--code-edge), 0 14px 30px -18px rgba(20, 16, 12, 0.55);
+    box-shadow: inset 0 0 0 1px var(--code-edge);
     overflow: hidden;
   }
   .bs-codeblock-title {
     padding: 0.6rem 1.25rem;
-    border-bottom: 1px solid rgba(255, 244, 228, 0.08);
+    border-bottom: 1px solid var(--code-edge);
     font-family: var(--font-sans);
     font-size: 0.6875rem;
     letter-spacing: 0.16em;
     text-transform: uppercase;
-    color: rgba(236, 230, 220, 0.55);
+    color: var(--ink-3);
   }
   .bs-pre {
     color: var(--code-text);
@@ -626,6 +650,8 @@ html {
     font-size: 0.8125rem;
     line-height: 1.7;
   }
+  /* keywords and their values, one under the other in a table cell */
+  .bs-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 0.3rem; }
   .bs-copy {
     position: absolute;
     top: 0.625rem;
@@ -639,15 +665,19 @@ html {
     border-radius: 999px;
     font-family: var(--font-sans);
     font-size: 0.75rem;
-    color: rgba(236, 230, 220, 0.75);
-    background: rgba(255, 248, 238, 0.08);
-    box-shadow: inset 0 0 0 1px rgba(255, 248, 238, 0.14);
+    color: var(--ink-3);
+    background: var(--code-bg);
+    box-shadow: inset 0 0 0 1px var(--hairline);
     opacity: 0.75;
     transition: opacity 200ms, background 200ms, color 200ms;
   }
   [data-codeblock]:hover .bs-copy,
   .bs-copy:focus-visible { opacity: 1; }
-  .bs-copy:hover { background: rgba(255, 248, 238, 0.16); color: #fff; }
+  .bs-copy:hover { color: var(--accent); }
+  /* on a phone the pill has its own line: over the listing it would cover the code */
+  @media (max-width: 640px) {
+    .bs-copy { position: static; display: flex; width: max-content; margin: 0.625rem 0.625rem 0 auto; }
+  }
   .bs-copy .bs-copy-done { display: none; }
   .bs-copy[data-copied] .bs-copy-idle { display: none; }
   .bs-copy[data-copied] .bs-copy-done { display: inline; }
@@ -679,20 +709,6 @@ html {
   html { scroll-behavior: auto; }
 }
 
-/* Julia syntax highlighting for CodeBlock */
-@layer components {
-  .suite-hl-keyword { color: #c792ea; }
-  .suite-hl-string  { color: #c3e88d; }
-  .suite-hl-comment { color: #7d766e; font-style: italic; }
-  .suite-hl-number  { color: #f78c6c; }
-  .suite-hl-funcall { color: #82aaff; }
-  .suite-hl-type    { color: #ffcb6b; }
-  .suite-hl-symbol  { color: #ff5370; }
-  .suite-hl-macro   { color: #c792ea; font-weight: 600; }
-  .suite-hl-special { color: #f78c6c; font-style: italic; }
-  .suite-hl-operator { color: #89ddff; }
-}
-
 /* Prism's theme gives every `pre[class*="language-"]` its own margin, background, radius, padding and font size.
    The code block owns those; this stays unlayered so it outranks the (unlayered) Prism stylesheet. */
 [data-codeblock] pre[class*="language-"] {
@@ -704,6 +720,10 @@ html {
   line-height: 1.7;
   text-shadow: none;
 }
+@media (max-width: 640px) {
+  /* the copy pill already has its own line above the code */
+  [data-codeblock] pre[class*="language-"] { padding-top: 0.25rem; }
+}
 [data-codeblock] code[class*="language-"] {
   font-family: var(--font-mono);
   font-size: inherit;
@@ -711,7 +731,25 @@ html {
   text-shadow: none;
   background: none;
 }
-[data-codeblock] .token.comment { color: #8a8279; font-style: italic; }
+/* The same syntax colors as the notebooks' code cells ("Notebook pages", below) */
+[data-codeblock] {
+  --syntax-keyword: #7c3aed; --syntax-function: #1d4ed8; --syntax-type: #0e7490;
+  --syntax-string: #3f7f3a; --syntax-number: #b45309; --syntax-macro: #be185d; --syntax-comment: #7a7269;
+}
+html.dark [data-codeblock] {
+  --syntax-keyword: #c4b0ff; --syntax-function: #8cb4ff; --syntax-type: #67dbee;
+  --syntax-string: #a9d98d; --syntax-number: #f5a97a; --syntax-macro: #f58fc0; --syntax-comment: #8a8279;
+}
+[data-codeblock] code[class*="language-"] { color: var(--code-text); }
+[data-codeblock] .token { background: none; text-shadow: none; }
+[data-codeblock] .token:is(.operator, .punctuation, .parameter) { color: inherit; }
+[data-codeblock] .token.keyword { color: var(--syntax-keyword); }
+[data-codeblock] .token.function { color: var(--syntax-function); }
+[data-codeblock] .token.class-name { color: var(--syntax-type); }
+[data-codeblock] .token:is(.string, .char) { color: var(--syntax-string); }
+[data-codeblock] .token:is(.number, .boolean, .constant, .symbol) { color: var(--syntax-number); }
+[data-codeblock] .token.macro { color: var(--syntax-macro); }
+[data-codeblock] .token.comment { color: var(--syntax-comment); font-style: italic; }
 
 /* ── The API reference: one glass card per name ───────────────────────── */
 .bs-search-bar {
@@ -901,7 +939,7 @@ html.dark #page-content .snap-notebook {
   color: var(--ink);
   font-feature-settings: "kern", "liga", "onum";
 }
-#page-content .snap-notebook pluto-output h1 { font-size: 2.4rem; line-height: 1.1; }
+#page-content .snap-notebook pluto-output h1 { font-size: 2.4rem; line-height: 1.1; padding-bottom: 0.6rem; }
 #page-content .snap-notebook pluto-output h2 {
   font-size: 2rem;
   line-height: 1.15;
@@ -911,6 +949,7 @@ html.dark #page-content .snap-notebook {
   scroll-margin-top: 6rem;
 }
 #page-content .snap-notebook pluto-output h3 { font-size: 1.5rem; font-style: italic; margin-block-start: 1.75rem; scroll-margin-top: 6rem; }
+#page-content .snap-notebook pluto-output h3 + p { margin-top: 0.5rem; }
 #page-content .snap-notebook pluto-output h4 { font-size: 1.25rem; margin-block-start: 1.25rem; }
 #page-content .snap-notebook pluto-output :is(h2, h3) code { font-size: 0.72em; }
 #page-content .snap-notebook pluto-output strong { color: var(--ink); font-weight: 600; }
@@ -924,6 +963,43 @@ html.dark #page-content .snap-notebook {
 }
 #page-content .snap-notebook .markdown > :is(p, ul, ol, blockquote, details, .admonition) { max-width: 46rem; }
 #page-content .snap-notebook .markdown > p:has(> img:only-child) { max-width: none; }
+#page-content .snap-notebook .markdown :is(ul, ol) { padding-left: 1.4rem; margin-block: 0.75rem 1rem; }
+#page-content .snap-notebook .markdown ul { list-style: disc; }
+#page-content .snap-notebook .markdown ol { list-style: decimal; }
+#page-content .snap-notebook .markdown li { margin-block: 0.35rem; }
+#page-content .snap-notebook .markdown li::marker { color: var(--accent); }
+#page-content .snap-notebook .markdown li > p { margin: 0; }
+/* a value printed as text keeps its lines */
+#page-content .snap-notebook pluto-output[data-mime="text/plain"] {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  white-space: pre-wrap;
+}
+/* the sections of a notebook's appendix: closed drop-downs */
+#page-content .snap-notebook .bs-fold { border-top: 1px solid var(--hairline); }
+#page-content .snap-notebook .bs-fold:last-of-type { border-bottom: 1px solid var(--hairline); }
+#page-content .snap-notebook .bs-fold[open] { padding-bottom: 2rem; }
+#page-content .snap-notebook .bs-fold > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.9rem 0;
+  cursor: pointer;
+  list-style: none;
+}
+#page-content .snap-notebook .bs-fold > summary::-webkit-details-marker { display: none; }
+#page-content .snap-notebook .bs-fold > summary::before { content: "+"; width: 1rem; color: var(--accent); font-size: 1.5rem; line-height: 1; }
+#page-content .snap-notebook .bs-fold[open] > summary::before { content: "−"; }
+#page-content .snap-notebook .bs-fold > summary h2 {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+  font-weight: 500;
+  color: var(--ink);
+  scroll-margin-top: 6rem;
+}
 #page-content .snap-notebook .snap-cells > .pl-cell:first-child { margin-top: 0; }
 #page-content .snap-notebook .snap-cells > .pl-cell:first-child .markdown > h1:first-child { display: none; }
 #page-content .snap-notebook .snap-cells > .pl-cell:first-child .markdown > h1:first-child + p { margin-top: 0; }
@@ -931,14 +1007,13 @@ html.dark #page-content .snap-notebook {
 
 /* Code cells: a slab of warm paper in light mode, near-black in dark, with a hairline and a soft radius. */
 #page-content .snap-notebook .pl-code {
-  background: var(--color-base-200);
+  background: var(--code-bg);
   border-radius: 1rem;
   padding: 0.85rem 1.1rem;
   font-size: 0.8125rem;
   line-height: 1.65;
   box-shadow: inset 0 0 0 1px var(--hairline);
 }
-html.dark #page-content .snap-notebook .pl-code { background: #0e0d0b; }
 
 /* Markdown tables read as text (Pluto styles every table as data: monospace, right-aligned). */
 #page-content .snap-notebook .markdown :is(table, th, td) { font-family: inherit; }
@@ -992,10 +1067,10 @@ html.dark #page-content .snap-notebook pluto-output div.admonition.danger { --ad
 }
 
 /* Figures: white CairoMakie canvases, rounded like prints; dimmed a touch in dark mode so they sit in the glass. */
-#page-content .snap-notebook pluto-output img {
+#page-content .snap-notebook pluto-output :is(img, .looping-figure canvas) {
   border-radius: 0.875rem;
 }
-html.dark #page-content .snap-notebook pluto-output img {
+html.dark #page-content .snap-notebook pluto-output :is(img, .looping-figure canvas) {
   filter: var(--plate-filter);
 }
 

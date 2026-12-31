@@ -40,8 +40,14 @@ using FFTW
 import AcceleratedKernels as AK
 import XrayAttenuation as XA
 
-# `foreachindex` over `itr` on `backend` (AcceleratedKernels 0.5 takes it as a keyword)
-_foreachindex(f, itr, backend) = AK.foreachindex(f, itr; backend)
+# Every kernel is launched here: `foreachindex` over `itr` on `backend`, compiled as
+# `_kernel_backend` says (a backend's package extension adds its method).
+_foreachindex(f, itr, backend = AK.get_backend(itr)) = AK.foreachindex(
+    f,
+    itr;
+    backend = _kernel_backend(backend),
+)
+_kernel_backend(backend) = backend
 
 # XCAT phantom download/load (artifact store + XCIST voxelized parsing)
 import Artifacts
@@ -107,6 +113,7 @@ include("projection/dd_transpose.jl")
 
 # :dd_fast — same DD3 model, single-pass per-material path-length fused kernels
 # (agree with the per-energy DD kernels to float ordering; full spectrum in ONE volume walk).
+include("projection/bricks.jl")
 include("projection/dd_fast.jl")
 
 # Projector selection (:dd_fast default / :siddon) — shared by the forward sim, the IR
@@ -153,6 +160,7 @@ include("detector/fill_factor.jl")
 
 # Heel effect (anode self-attenuation)
 include("source/heel_effect.jl")
+include("source/source_transmission.jl")
 
 # Beam hardening correction (water-based polynomial, two-material per-column)
 include("correction/bhc_sinogram.jl")

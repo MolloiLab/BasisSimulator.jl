@@ -8,7 +8,14 @@ using InteractiveUtils
 macro bind(def, element)
     #! format: off
     return quote
-        local iv = try Base.loaded_modules[Base.PkgId(Base.UUID("6e696c72-6542-2067-7265-42206c756150"), "AbstractPlutoDingetjes")].Bonds.initial_value catch; b -> missing; end
+        local iv = try
+            Base.loaded_modules[Base.PkgId(
+                Base.UUID("6e696c72-6542-2067-7265-42206c756150"),
+                "AbstractPlutoDingetjes",
+            )].Bonds.initial_value
+        catch
+            b -> missing
+        end
         local el = $(esc(element))
         global $(esc(def)) = Core.applicable(Base.get, el) ? Base.get(el) : iv(el)
         el
@@ -57,7 +64,7 @@ volume-axial stations cover the same 30 cm of a phantom that changes along z.**
 Before spiral CT, long coverage meant step-and-shoot: scan a slab, move the table, scan the next.
 Each station is a clean axial scan, but every station has cone-beam edges, and the stitched volume
 can step at a station boundary. A helical scan instead sweeps a narrow beam past every slice
-continuously: each z position is, at some moment of the spiral, at the centre of the beam.
+continuously: each z position is, at some moment of the spiral, at the center of the beam.
 """
 
 # ╔═╡ 27540bb6-e69c-4c78-8d86-10efe26727d9
@@ -66,7 +73,7 @@ let
     fig, axes = locator_band(
         ["The Phantom", "Helical: 20 mm, 16 Turns", "Volume Axial: 3 Stations"],
         [
-            "A Lung Rod Winds Round, a Fat Cone Narrows",
+            "Lung Rod, Narrowing Fat Cone",
             "The Table Glides at Pitch $(protocol_helical.pitch)",
             "160 mm Cones, 10 cm Slabs, Stitched",
         ];
@@ -125,37 +132,37 @@ Markdown.parse("**Backend detected:** $(GPU_BACKEND.name)")
 md"""
 ## Figure Style
 
-The colours, the theme and the drawing helpers every BasisSimulator notebook shares, then this
+The colors, the theme and the drawing helpers every BasisSimulator notebook shares, then this
 notebook's own drawings: the phantom from the side, the helical source path and the axial stations.
 """
 
 # ╔═╡ e92386a8-e385-45da-87a5-a8fc2e43ab52
-# BasisSimulator's colours: the docs site's warm paper and ink, its violet and cyan accents
+# BasisSimulator's colors: the docs site's warm paper and ink, its violet and cyan accents
 COLORS = (
     paper = Mke.RGBf(0.973, 0.969, 0.957), # #f8f7f4, every figure's background
-    card = Mke.RGBf(0.941, 0.925, 0.894),  # #f0ece4, boxes in diagrams
-    rule = Mke.RGBf(0.831, 0.816, 0.784),  # #d4d0c8, outlines and grid
-    ink = Mke.RGBf(0.165, 0.145, 0.125),   # #2a2520, text
-    muted = Mke.RGBf(0.42, 0.396, 0.376),  # #6b6560, secondary text
+    card = Mke.RGBf(0.941, 0.925, 0.894), # #f0ece4, boxes in diagrams
+    rule = Mke.RGBf(0.831, 0.816, 0.784), # #d4d0c8, outlines and grid
+    ink = Mke.RGBf(0.165, 0.145, 0.125), # #2a2520, text
+    muted = Mke.RGBf(0.42, 0.396, 0.376), # #6b6560, secondary text
     night = Mke.RGBf(0.067, 0.067, 0.063), # #111110, the locator band
     night_card = Mke.RGBf(0.137, 0.129, 0.122),
     night_ink = Mke.RGBf(0.94, 0.925, 0.894),
     night_muted = Mke.RGBf(0.62, 0.6, 0.57),
-    violet = Mke.RGBf(0.486, 0.227, 0.929),      # #7c3aed, BasisSimulator itself
+    violet = Mke.RGBf(0.486, 0.227, 0.929), # #7c3aed, BasisSimulator itself
     violet_soft = Mke.RGBf(0.867, 0.839, 0.996), # #ddd6fe
-    cyan = Mke.RGBf(0.031, 0.569, 0.698),        # #0891b2, measurements and data
-    cyan_soft = Mke.RGBf(0.647, 0.953, 0.988),   # #a5f3fc
-    beam = Mke.RGBf(0.96, 0.62, 0.14),           # x rays
-    red = Mke.RGBf(0.796, 0.235, 0.2),           # Julia red: calcium, failures
-    green = Mke.RGBf(0.22, 0.596, 0.149),        # Julia green: iodine, passes
-    blue = Mke.RGBf(0.251, 0.388, 0.847),        # Julia blue: water, references
-    purple = Mke.RGBf(0.584, 0.345, 0.698),      # Julia purple
+    cyan = Mke.RGBf(0.031, 0.569, 0.698), # #0891b2, measurements and data
+    cyan_soft = Mke.RGBf(0.647, 0.953, 0.988), # #a5f3fc
+    beam = Mke.RGBf(0.96, 0.62, 0.14), # x rays
+    red = Mke.RGBf(0.796, 0.235, 0.2), # Julia red: calcium, failures
+    green = Mke.RGBf(0.22, 0.596, 0.149), # Julia green: iodine, passes
+    blue = Mke.RGBf(0.251, 0.388, 0.847), # Julia blue: water, references
+    purple = Mke.RGBf(0.584, 0.345, 0.698), # Julia purple
 );
 
 # ╔═╡ 6fa82e51-0f08-4da2-b395-f56f03d5b131
 # Large, uncluttered type on warm paper for every figure
 THEME = Mke.Theme(
-    fontsize = 18,
+    fontsize = 29,
     backgroundcolor = COLORS.paper,
     textcolor = COLORS.ink,
     figure_padding = (12, 24, 12, 12),
@@ -170,15 +177,15 @@ THEME = Mke.Theme(
     ],),
     Axis = (
         backgroundcolor = COLORS.paper,
-        titlesize = 22,
+        titlesize = 35,
         titlealign = :left,
         titlegap = 12,
-        subtitlesize = 17,
+        subtitlesize = 27,
         subtitlecolor = COLORS.muted,
-        xlabelsize = 19,
-        ylabelsize = 19,
-        xticklabelsize = 16,
-        yticklabelsize = 16,
+        xlabelsize = 30,
+        ylabelsize = 30,
+        xticklabelsize = 26,
+        yticklabelsize = 26,
         xgridcolor = (COLORS.ink, 0.07),
         ygridcolor = (COLORS.ink, 0.07),
         leftspinecolor = COLORS.rule,
@@ -191,13 +198,13 @@ THEME = Mke.Theme(
         ylabelpadding = 12,
     ),
     Legend = (
-        labelsize = 17,
+        labelsize = 27,
         framevisible = false,
         backgroundcolor = COLORS.paper,
         patchsize = (30, 14),
         rowgap = 8,
     ),
-    Colorbar = (labelsize = 18, ticklabelsize = 15),
+    Colorbar = (labelsize = 29, ticklabelsize = 24),
     Lines = (linewidth = 2.5,),
 );
 
@@ -212,7 +219,7 @@ begin
         return ax
     end
 
-    """The corners of a rectangle centred at `c`, `w` × `h`, its corners rounded by `r`."""
+    """The corners of a rectangle centered at `c`, `w` × `h`, its corners rounded by `r`."""
     function rounded_rect(c, w, h, r)
         x0, y0, x1, y1 = c[1] - w / 2, c[2] - h / 2, c[1] + w / 2, c[2] + h / 2
         r = min(r, w / 2, h / 2)
@@ -228,34 +235,49 @@ begin
         )
     end
 
-    """A straight arrow from `a` to `b`; `head` is the arrowhead's size in pixels."""
+    """An arrow through `points` (two or more): its tip is on the last one, or `gap` pixels before it."""
     function arrow!(
         ax,
-        a,
-        b;
-        color = COLORS.muted,
-        linewidth = 2.5,
-        head = 15,
+        points...;
+        color = COLORS.ink,
+        linewidth = 3,
+        head = 20,
         linestyle = :solid,
+        gap = 0,
     )
-        a, b = Mke.Point2f(a), Mke.Point2f(b)
-        Mke.lines!(ax, [a, b]; color, linewidth, linestyle)
-        t = b - a
-        Mke.scatter!(
+        scene = ax.scene
+        # in pixels, so that the head keeps its shape and the line ends where the head begins
+        shape = Mke.lift(scene.camera.projectionview, scene.viewport) do _, _
+            path = [
+                Mke.Point2f(Mke.Makie.project(scene, Mke.Point2f(p))[1:2])
+                for p in points
+            ]
+            way = path[end] - path[end - 1]
+            along = way / max(hypot(way...), 1.0f-6)
+            across = Mke.Point2f(-along[2], along[1])
+            tip = path[end] - gap * along
+            base = tip - head * along
+            (
+                line = [path[1:(end - 1)]; [base + along]],
+                head = [tip, base + 0.42f0 * head * across, base - 0.42f0 * head * across],
+            )
+        end
+        Mke.lines!(
             ax,
-            [b];
-            marker = :utriangle,
-            markersize = head,
-            rotation = atan(t[2], t[1]) - π / 2,
+            Mke.lift(s -> s.line, shape);
+            space = :pixel,
             color,
-            markerspace = :pixel,
+            linewidth,
+            linestyle,
+            joinstyle = :round,
         )
+        Mke.poly!(ax, Mke.lift(s -> s.head, shape); space = :pixel, color, strokewidth = 0)
         return nothing
     end
 
     """
-    A box in a flow chart: centred at `c`, `w` × `h`, a bold `title` and an optional smaller
-    `subtitle`. `accent` colours its outline (and a strip down its left edge).
+    A box in a flow chart: centered at `c`, `w` × `h`, a bold `title` and an optional smaller
+    `subtitle`. `accent` colors its outline.
     """
     function node!(
         ax,
@@ -268,8 +290,8 @@ begin
         fill = COLORS.card,
         textcolor = COLORS.ink,
         subcolor = COLORS.muted,
-        titlesize = 19,
-        subtitlesize = 15,
+        titlesize = 30,
+        subtitlesize = 24,
         code = false,
     )
         Mke.poly!(
@@ -279,13 +301,11 @@ begin
             strokecolor = accent,
             strokewidth = 2,
         )
-        strip = rounded_rect((c[1] - w / 2 + 0.06, c[2]), 0.12, h - 0.1, 0.05)
-        Mke.poly!(ax, strip; color = accent)
         font = code ? "DejaVu Sans Mono Bold" : :bold
-        dy = isempty(subtitle) ? 0.0 : 0.17 * h
+        dy = isempty(subtitle) ? 0.0 : 0.19 * h
         Mke.text!(
             ax,
-            c[1] + 0.05,
+            c[1],
             c[2] + dy;
             text = title,
             align = (:center, :center),
@@ -296,8 +316,8 @@ begin
         isempty(subtitle) ||
             Mke.text!(
                 ax,
-                c[1] + 0.05,
-                c[2] - 0.22 * h;
+                c[1],
+                c[2] - 0.24 * h;
                 text = subtitle,
                 align = (:center, :center),
                 fontsize = subtitlesize,
@@ -334,17 +354,11 @@ begin
             p, q = port(from, to)
             if abs(p[1] - q[1]) < 1.0e-6 || abs(p[2] - q[2]) < 1.0e-6
                 # straight across or straight down
-                arrow!(ax, p, q)
+                arrow!(ax, p, q; gap = 5)
             else
                 # a right-angled connector: across to the gap's middle, along it, then in
                 mx = (p[1] + q[1]) / 2
-                Mke.lines!(
-                    ax,
-                    Mke.Point2f[p, (mx, p[2]), (mx, q[2])];
-                    color = COLORS.muted,
-                    linewidth = 2.5,
-                )
-                arrow!(ax, (mx, q[2]), q)
+                arrow!(ax, p, (mx, p[2]), (mx, q[2]), q; gap = 5)
             end
             haskey(labels, from => to) &&
                 Mke.text!(
@@ -353,7 +367,7 @@ begin
                     q[2] + 0.12;
                     text = labels[from => to],
                     align = (:center, :bottom),
-                    fontsize = 15,
+                    fontsize = 24,
                     color = COLORS.muted,
                 )
         end
@@ -372,9 +386,9 @@ begin
     end
 
     """
-    A CT gantry seen along z, centred at the origin: the source(s) at radius `sid` (one per entry
+    A CT gantry seen along z, centered at the origin: the source(s) at radius `sid` (one per entry
     of `angles`, degrees), the fan, the detector arc at `sdd` from each source, and a round object
-    of radius `r_object`. Draws on `ax` in the colours of `dark` (the locator band) or paper.
+    of radius `r_object`. Draws on `ax` in the colors of `dark` (the locator band) or paper.
     """
     function gantry!(
         ax;
@@ -419,7 +433,7 @@ begin
                 s * 1.18;
                 text = labels[mod1(k, end)],
                 align = (:center, :center),
-                fontsize = 17,
+                fontsize = 27,
                 font = :bold,
                 color = ink,
             )
@@ -454,7 +468,7 @@ begin
             Mke.Label(
                 fig[2, i],
                 titles[i];
-                fontsize = 25,
+                fontsize = 40,
                 font = :bold,
                 color = COLORS.night_ink,
                 tellwidth = false,
@@ -462,7 +476,7 @@ begin
             Mke.Label(
                 fig[3, i],
                 subtitles[i];
-                fontsize = 17,
+                fontsize = 27,
                 color = COLORS.night_muted,
                 tellwidth = false,
             )
@@ -610,7 +624,7 @@ function stations!(
             radius + 1.0;
             text = "Station $(k)",
             align = (:center, :bottom),
-            fontsize = 15,
+            fontsize = 24,
             font = :bold,
             color = muted,
         )
@@ -620,7 +634,7 @@ end
 
 # ╔═╡ 11000003-0000-4000-8000-000000000001
 md"""
-## 1. A Phantom That Changes Along z
+## 1. A Phantom That Changes Along z (`Phantom`)
 
 Two design rules. A uniform cylinder would look the same at every slice, useless for judging
 long-z fidelity, so every slice must differ. And **no high-Z inserts**: beam hardening is its own
@@ -635,9 +649,9 @@ topic (notebook 10), and here it would only confound the geometry comparison.
 
 # ╔═╡ 11000003-0000-4000-8000-000000000002
 phantom_data = let
-    n = 128     # in-plane grid
-    nz = 180    # 2 mm z-voxels → 36 cm slab
-    fov = 30.0  # cm, in-plane phantom extent
+    n = 128 # in-plane grid
+    nz = 180 # 2 mm z-voxels → 36 cm slab
+    fov = 30.0 # cm, in-plane phantom extent
     zext = 36.0 # cm, phantom z extent
     vox = fov / n
     voxz = zext / nz
@@ -689,7 +703,7 @@ phantom = BS.Phantom(
 
 # ╔═╡ 11000004-0000-4000-8000-000000000001
 md"""
-## 2. The Helical Scan: `pitch` Is the Whole API
+## 2. The Helical Scan: One Keyword, `pitch` (`CTProtocol`)
 
 IEC pitch is the table feed per rotation over the active collimation. With **20 mm** collimation
 (32 of the scanner's 256 × 0.625 mm rows), pitch 1.0 and 16 rotations, the table travels
@@ -703,7 +717,7 @@ Everything else (`Phantom`, the scanner, `SimOptions`, `ReconOptions`, `simulate
 corrections, the reconstruction call) is the same as in an axial workflow.
 
 The scanner is the GE Revolution Apex (`REVOLUTION_APEX`), whose 256 × 0.625 mm rows are the volume
-detector this comparison needs, with the notebook's 512 one-millimetre columns in place of its 834
+detector this comparison needs, with the notebook's 512 one-millimeter columns in place of its 834
 so the scans cost what they did. Both scans include the patient's scatter (on by default), from the
 Geant4 kernels the Apex names, and the DAS's scatter correction; the kernels are made for one
 scanner's distances, so the scans run at the Apex's 625.6 and 1100 mm.
@@ -711,7 +725,7 @@ scanner's distances, so the scans run at the Apex's 625.6 and 1100 mm.
 
 # ╔═╡ 11000004-0000-4000-8000-000000000002
 scanner = BS.EICTScanner(BS.REVOLUTION_APEX; # 256 × 0.625 mm = 16 cm wide-cone volume scanner
-    # the notebook's 512 one-millimetre columns, not the Apex's 834
+    # the notebook's 512 one-millimeter columns, not the Apex's 834
     detector_cols = 512,
     detector_col_size = 1.0,
 );
@@ -752,8 +766,8 @@ begin
         views = 360,
         rotation_time = 0.5,
         collimation_mm = 20.0, # NARROW: one eighth of the physical detector
-        pitch = 1.0,           # ← the one helical kwarg
-        n_rotations = 16,      # 16 × 2 cm = 32 cm table travel
+        pitch = 1.0, # ← the one helical kwarg
+        n_rotations = 16, # 16 × 2 cm = 32 cm table travel
     )
     protocol_axial = BS.CTProtocol(
         # Three 160 mm stations match 16 × 20 mm helical rotations when
@@ -790,7 +804,7 @@ end;
 
 # ╔═╡ 11000005-0000-4000-8000-000000000001
 md"""
-## 3. The Reconstruction Chain
+## 3. The Reconstruction Chain (`reconstruct!`)
 
 One water beam-hardening correction (BHC) per protocol, calibrated on that acquisition's geometry,
 then per reconstruction: sinogram-domain water BHC, reconstruction, and HU with the BHC's own
@@ -846,11 +860,11 @@ end;
 
 # ╔═╡ 11000006-0000-4000-8000-000000000001
 md"""
-## 4. Run Both Acquisitions
+## 4. Run Both Acquisitions (`simulate!`)
 
 **Helical**: one `simulate!`, one reconstruction. **Volume axial (step-and-shoot)**: three 10 cm
 reconstruction stations. For each, the table (here, the phantom window) moves so that the station
-is centred on the isocentre; the three slabs are then stitched at ``z = ±5`` cm. The 16 cm beams of
+is centered on the isocenter; the three slabs are then stitched at ``z = ±5`` cm. The 16 cm beams of
 neighbouring stations overlap by 6 cm, so each station's dose is reported with a 10 cm table
 increment.
 """
@@ -870,19 +884,19 @@ end;
 # ╔═╡ 11000006-0000-4000-8000-000000000003
 sns_result = let
     station_zs = [-10.0, 0.0, 10.0] # 3 stations × 10 cm, back to back
-    n_slab = 50                     # 10 cm at 2 mm recon slices
+    n_slab = 50 # 10 cm at 2 mm recon slices
     hu = zeros(Float32, 160, 160, 150)
     t_total = 0.0
     bhc_ax = nothing
     doses = BS.DoseReport[]
     for (s, z0) in enumerate(station_zs)
-        # move the "table": phantom window (±10 cm) centred on this station
+        # move the "table": phantom window (±10 cm) centered on this station
         k0 = round(Int, 90 + z0 / phantom_data.voxz)
         requested = (k0 - 49):(k0 + 50) # 100 slices = 20 cm (covers the cone)
         available = max(first(requested), 1):min(last(requested), phantom_data.nz)
         # End stations extend beyond the finite source phantom. Keep their
-        # isocentres fixed and pad the missing exterior with material 0 (air),
-        # rather than clamping the window and shifting anatomy toward isocentre.
+        # isocenters fixed and pad the missing exterior with material 0 (air),
+        # rather than clamping the window and shifting anatomy toward isocenter.
         station_mask = zeros(
             eltype(phantom_data.mask),
             size(phantom_data.mask, 1),
@@ -972,15 +986,17 @@ md"""
 
 The dose above is the pitch-1.0 scan. At a fixed tube current and rotation time, CTDIvol scales as
 1 / pitch, and the table feed per rotation is pitch × collimation, which sets how many rotations
-(and seconds) a range takes. Move the slider: the numbers below are computed live in your browser
-from this scan's measured CTDIvol and its 20 mm collimation.
+(and seconds) a range takes. The numbers below are computed live in your browser from this
+scan's measured CTDIvol and its 20 mm collimation.
+
+**Drag the slider to choose the pitch, times 100:**
 """
 
 # ╔═╡ 1100000b-0000-4000-8000-000000000002
 # The calculator's inputs — this scan's CTDIvol at pitch 1 (mGy), collimation (mm) and rotation time
 # (s) — written as constants: the browser runs the calculator compiled to WebAssembly, which bakes
 # constants in but would have to compile any computation behind them (here, the whole simulation).
-# The cell below checks them against the scan, so they cannot go stale.
+# The next cell checks them against the scan, so they cannot go stale.
 const HELICAL_INPUTS = (10.31, 20.0, 0.5);
 
 # ╔═╡ 1100000b-0000-4000-8000-000000000006
@@ -1025,7 +1041,9 @@ md"""
 Top: where the slice is, on the phantom seen from the side. Middle: the phantom's labels in that
 slice. Bottom: the **helical** scan (20 mm collimation) and the **volume axial** one (the full
 16 cm detector, 8× wider). Watch the rod rotate and the cone shrink, and watch what the wide cone
-does away from each station's centre; the station boundaries are at ``z = ±5`` cm.
+does away from each station's center; the station boundaries are at ``z = ±5`` cm.
+
+**Drag the slider to choose a slice:**
 """
 
 # ╔═╡ 11000007-0000-4000-8000-000000000002
@@ -1104,7 +1122,7 @@ plot reduces the profiles to numbers.
 """
 
 # ╔═╡ 71683b27-eb99-42f1-913d-9b1234da5815
-# the water ROI of the profiles (9.4 cm left of centre, clear of the rod's ring and the cone), the
+# the water ROI of the profiles (9.4 cm left of center, clear of the rod's ring and the cone), the
 # slices' z (cm), and each scan's mean HU in it, slice by slice
 water_profiles = let
     xr, yr = 25:36, 73:88
@@ -1146,13 +1164,13 @@ z_profile_fig = let
     )
     Mke.text!(
         side,
-        -14.6,
-        sum(w.x_range) / 2;
+        5.4,
+        w.x_range[2];
         text = "Water ROI",
-        align = (:left, :center),
-        fontsize = 17,
+        align = (:left, :bottom),
+        fontsize = 27,
         font = :bold,
-        color = COLORS.paper,
+        color = COLORS.ink,
     )
 
     ax = Mke.Axis(
@@ -1274,7 +1292,7 @@ Markdown.parse(
       advanced along ``z`` with the table.
     - **Helical reconstruction is rebinned WFBP** (Stierstorfer *et al.*, Phys Med Biol 49:2209, 2004):
       row-wise fan→parallel rebinning, parallel ramp filtering, and aperture-weighted (cos², plateau
-      ``Q = 0.7``) wedge backprojection with per-half-turn redundancy normalisation. This is the
+      ``Q = 0.7``) wedge backprojection with per-half-turn redundancy normalization. This is the
       production spiral-CT algorithm family (Siemens WFBP; UCLA FreeCT), and `reconstruct!` /
       `fdk_reconstruct` dispatch to it whenever `is_helical(geom)`.
     - **Both scans got identical corrections.** Exposure is matched by beam width × current:
@@ -1302,7 +1320,7 @@ let
         """
         ## Summary
 
-        `pitch` and `n_rotations` are the only additions that turn the axial acquisition into a centred
+        `pitch` and `n_rotations` are the only additions that turn the axial acquisition into a centered
         helical trajectory; `:dd_fast` projects it unchanged, and `reconstruct!` sends helical
         geometries to rebinned WFBP and axial stations to FDK.
 
@@ -1316,6 +1334,13 @@ let
         """,
     )
 end
+
+# ╔═╡ 4d1f6b0e-8a2c-4c39-b1d7-52e9a7c3f608
+md"""
+## The Numbers Behind the Pitch Slider
+
+The constants of the pitch slider, the test that they still match the scan, and the calculation.
+"""
 
 # ╔═╡ Cell order:
 # ╟─11000002-0000-4000-8000-000000000001
@@ -1353,13 +1378,10 @@ end
 # ╠═11000006-0000-4000-8000-000000000003
 # ╟─11000006-0000-4000-8000-000000000004
 # ╟─1100000b-0000-4000-8000-000000000001
-# ╠═1100000b-0000-4000-8000-000000000002
-# ╠═1100000b-0000-4000-8000-000000000006
-# ╠═1100000b-0000-4000-8000-000000000003
-# ╠═1100000b-0000-4000-8000-000000000004
+# ╟─1100000b-0000-4000-8000-000000000003
 # ╟─1100000b-0000-4000-8000-000000000005
 # ╟─11000007-0000-4000-8000-000000000001
-# ╠═11000007-0000-4000-8000-000000000002
+# ╟─11000007-0000-4000-8000-000000000002
 # ╟─11000007-0000-4000-8000-000000000003
 # ╟─11000008-0000-4000-8000-000000000001
 # ╠═71683b27-eb99-42f1-913d-9b1234da5815
@@ -1368,3 +1390,7 @@ end
 # ╟─11000008-0000-4000-8000-000000000003
 # ╟─11000009-0000-4000-8000-000000000001
 # ╟─1100000a-0000-4000-8000-000000000001
+# ╟─4d1f6b0e-8a2c-4c39-b1d7-52e9a7c3f608
+# ╠═1100000b-0000-4000-8000-000000000002
+# ╠═1100000b-0000-4000-8000-000000000006
+# ╠═1100000b-0000-4000-8000-000000000004

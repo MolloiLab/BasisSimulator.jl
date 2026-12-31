@@ -515,7 +515,7 @@ function apply_fov_mask!(
     voxel_y = T(fov_y / ny)
     sentinel = T(sentinel_μ)
 
-    AK.foreachindex(volume) do idx
+    _foreachindex(volume) do idx
         ci = CartesianIndices(volume)[idx]
         ix, iy, _ = Tuple(ci)
 

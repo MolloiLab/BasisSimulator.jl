@@ -347,7 +347,7 @@ function apply_bhc!(
     # Core.Box heuristic and break GPU kernel compile with "non-bitstype
     # argument" errors.
     let coeffs = coeffs, order = order, n_col = n_col
-        AK.foreachindex(sinogram) do idx
+        _foreachindex(sinogram) do idx
             col = ((idx - 1) % n_col) + 1
             p = sinogram[idx]
             p_corrected = coeffs[1, col]
@@ -810,7 +810,7 @@ function apply_bhc_two_material(
         μ_w_ref = μ_w_ref,
         hu_low_T = hu_low_T,
         hu_high_T = hu_high_T
-        AK.foreachindex(recon_gpu) do idx
+        _foreachindex(recon_gpu) do idx
             μ_val = recon_gpu[idx]
             hu_val = T(1000) * (μ_val - μ_w_ref) / μ_w_ref
             bf = if hu_val <= hu_low_T
@@ -830,7 +830,7 @@ function apply_bhc_two_material(
     p_s_gpu = similar(sino_water)
     copyto!(p_s_gpu, sino_water)
     let p_s_gpu = p_s_gpu, p_b_gpu = p_b_gpu
-        AK.foreachindex(p_s_gpu) do idx
+        _foreachindex(p_s_gpu) do idx
             p_s_gpu[idx] = p_s_gpu[idx] - p_b_gpu[idx]
         end
     end
@@ -861,7 +861,7 @@ function apply_bhc_two_material(
         μ_b_ref = μ_b_ref,
         n_e = n_e,
         n_col = n_col
-        AK.foreachindex(sino_out) do idx
+        _foreachindex(sino_out) do idx
             col = ((idx - 1) % n_col) + 1
             Lw = max(p_s_gpu[idx] / μ_w_ref, zero(T))
             Lb = max(p_b_gpu[idx] / μ_b_ref, zero(T))

@@ -29,9 +29,9 @@ BasisSim-original loader; phantom data © the XCIST authors (Segars XCAT), BSD-3
 const _XCAT_BASE_URL = "https://raw.githubusercontent.com/xcist/phantoms-voxelized/HEAD"
 
 struct XCATPhantomEntry
-    zipname::String        # file in the phantoms-voxelized repo
-    sha256::String         # SHA-256 of the .zip (download integrity)
-    tree_hash::String      # git-tree-sha1 of the extracted tree (artifact store key)
+    zipname::String # file in the phantoms-voxelized repo
+    sha256::String # SHA-256 of the .zip (download integrity)
+    tree_hash::String # git-tree-sha1 of the extracted tree (artifact store key)
     matrix::NTuple{3, Int} # nominal (nx, ny, nz) from the phantom name
     desc::String
 end
@@ -335,7 +335,7 @@ function _assemble_xcist(
     dGS = max(1, GS ÷ f)
     mask = zeros(UInt8, dGC, dGR, dGS)
     best = zeros(UInt16, dGC, dGR, dGS) # votes for the current winner per voxel
-    cnt = zeros(UInt16, dGC, dGR, dGS)  # votes for material i (reused each i)
+    cnt = zeros(UInt16, dGC, dGR, dGS) # votes for material i (reused each i)
     for i in 1:nm
         T = _xcist_eltype(dtypes[i])
         A = reshape(
@@ -403,8 +403,8 @@ your device first when you want a GPU simulation (`create_workspace` picks
 the compute backend from the mask's array type):
 
 ```julia
-p = load_xcat_female_slab()                                     # auto-download → pieces
-phantom = Phantom(p.mask, p.materials, p.voxel_size_cm)         # CPU
+p = load_xcat_female_slab() # auto-download → pieces
+phantom = Phantom(p.mask, p.materials, p.voxel_size_cm) # CPU
 phantom = Phantom(to_gpu(p.mask), p.materials, p.voxel_size_cm) # GPU
 
 # customize materials up front, by XCIST name …

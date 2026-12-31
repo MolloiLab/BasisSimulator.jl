@@ -37,11 +37,6 @@ mutable struct PCCTWorkspace{
 }
     # ─── Forward projection (GPU-side) ───
     bins::Vector{A3} # n_bins sinogram buffers (output of forward projection)
-    μ_volume::A3     # attenuation volume, reused per energy
-    sino_buf::A3     # forward projection scratch, reused per energy
-
-    # ─── Spatial kernel scratch (GPU-side) ───
-    scratch::A3 # ONE buffer for spatial kernels
 
     # ─── Pre-computed CPU vectors/matrices ───
     R::Matrix{Float64} # spectral response matrix (n_energies × n_bins)
@@ -55,9 +50,9 @@ mutable struct PCCTWorkspace{
     I0::A3 # [n_cols, n_rows, n_bins], binned resolution, backend
     # [n_cols, n_rows]: Σ_b I0, the whole-spectrum air response per ray
     I0_all::A2
-    I0_cpu::Array{Float64, 3}     # the same on the host
+    I0_cpu::Array{Float64, 3} # the same on the host
     I0_native::Union{Nothing, A3} # [native cols, native rows, n_bins] when bf > 1
-    thresholds_T::Vector{T}       # T-typed thresholds (n_bins)
+    thresholds_T::Vector{T} # T-typed thresholds (n_bins)
 
     # ─── μ lookup table (pre-computed for all energies × materials) ───
     μ_lut_cpu::Vector{T} # μ LUT CPU buffer (n_regions)
@@ -69,12 +64,12 @@ mutable struct PCCTWorkspace{
     # ─── Pre-computed geometry arrays (T-typed, same backend as mask) ───
     geom_source_positions::A2 # (3, n_angles) source positions
     geom_detector_centers::A2 # (3, n_angles) detector centers
-    geom_detector_u::A2       # (3, n_angles) detector u vectors
-    geom_detector_v::A2       # (3, n_angles) detector v vectors
+    geom_detector_u::A2 # (3, n_angles) detector u vectors
+    geom_detector_v::A2 # (3, n_angles) detector v vectors
 
     # ─── Native-resolution buffers (for spatial binning path, bf > 1) ───
-    native_bins::Union{Nothing, Vector{A3}} # per-bin at native dexel res
-    native_sino_buf::Union{Nothing, A3}     # Siddon scratch at native res
+    # per-bin at native dexel res: views of `native_outputs_flat`
+    native_bins::Union{Nothing, Vector{<:AbstractArray{T, 3}}}
     native_geom::Union{Nothing, CTGeometry} # native-res geometry
     native_geom_source_positions::Union{Nothing, A2}
     native_geom_detector_centers::Union{Nothing, A2}
@@ -95,8 +90,8 @@ mutable struct PCCTWorkspace{
     # [n_cols, n_rows, n_energies_padded] source transmission per ray (bowtie × heel), nothing when flat
     bowtie_spectral::Union{Nothing, A3}
     native_bowtie_spectral::Union{Nothing, A3} # the same at native resolution when bf > 1
-    # flattened output buffer [n_elements * n_bins] on GPU
-    outputs_flat::A1
+    # flattened output buffer [n_elements * n_bins] on GPU (nothing if bf>1)
+    outputs_flat::Union{Nothing, A1}
     # native-res flattened output (nothing if bf==1)
     native_outputs_flat::Union{Nothing, A1}
 
@@ -230,9 +225,6 @@ function create_workspace(
     end
     try
         bins = [allocate_backend(sino_shape) for _ in 1:n_bins]
-        μ_volume = allocate_backend(vol_shape)
-        sino_buf = allocate_backend(sino_shape)
-        scratch = allocate_backend(sino_shape)
 
         energies, weights_vec = resolve_source_spectrum_without_bowtie(
             sim_opts,
@@ -303,7 +295,7 @@ function create_workspace(
             # but with bf× more cols and rows at native dexel pitch
             _native_n_cols = geom.n_cols * bf
             _native_n_rows = geom.n_rows * bf
-            _native_pixel_size = native_col_iso_mm / 10.0     # mm → cm
+            _native_pixel_size = native_col_iso_mm / 10.0 # mm → cm
             _native_pixel_row_size = native_row_iso_mm / 10.0 # mm → cm
             _native_geom = CTGeometry(
                 geom.SAD,
@@ -331,8 +323,9 @@ function create_workspace(
                 _native_geom.n_rows,
                 _native_geom.n_angles,
             )
-            _native_bins = [allocate_backend(native_sino_shape) for _ in 1:n_bins]
-            _native_sino_buf = allocate_backend(native_sino_shape)
+            # one buffer for every bin, written by the projection and read bin by bin
+            _native_outputs_flat = allocate_backend(prod(native_sino_shape) * n_bins)
+            _native_bins = _flat_bins(_native_outputs_flat, native_sino_shape, n_bins)
             # Pre-computed geometry arrays at native resolution
             _n_src = allocate_backend(size(_native_geom.source_positions)...)
             copyto!(_n_src, T.(_native_geom.source_positions))
@@ -345,7 +338,7 @@ function create_workspace(
         else
             _native_geom = nothing
             _native_bins = nothing
-            _native_sino_buf = nothing
+            _native_outputs_flat = nothing
             _n_src = nothing
             _n_det = nothing
             _n_u = nothing
@@ -396,93 +389,46 @@ function create_workspace(
         # At the projection's resolution (native when binned) it carries the grid's shadow too:
         # each native dexel's gain in its 4 × 6 cell (`pcct_position_gain`), the response being
         # the cell's mean.
-        _bt_table(g; grid::Bool) = let
-            bt = bowtie_filter !== nothing && bowtie_filter.name != "none" ?
-                compute_bowtie_attenuation_spectral(bowtie_filter, g, Float64.(energies)) :
-                nothing
-            heel = config.heel_effect !== nothing ?
-                compute_heel_spectral(config.heel_effect, g, Float64.(energies)) :
-                nothing
-            trans = bt === nothing ? heel : (heel === nothing ? bt : bt .* heel)
-            if grid
-                gain = pcct_position_gain(energies)
-                cell = [
-                    gain[mod1(c, 4), mod1(r, 6), e]
-                    for c in 1:g.n_cols, r in 1:g.n_rows, e in 1:n_energies
-                ]
-                trans = trans === nothing ? cell : trans .* cell
-            end
-            trans === nothing && return nothing
-            padded = zeros(T, size(trans, 1), size(trans, 2), n_energies_padded)
-            padded[:, :, 1:n_energies] .= T.(trans)
-            out = allocate_backend(size(padded)...)
-            copyto!(out, padded)
-            (out, trans)
-        end
         bowtie_filter = resolve_bowtie_filter(scanner.bowtie_filter)
-        _bt_binned = _bt_table(geom; grid = bf == 1)
-        _bt_native = bf > 1 ? _bt_table(_native_geom; grid = true) : nothing
-        _bowtie_spectral_gpu = _bt_binned === nothing ? nothing : _bt_binned[1]
-        _native_bowtie_spectral_gpu = _bt_native === nothing ? nothing : _bt_native[1]
+        _source_table(g; grid::Bool) = _source_transmission(
+            phantom.mask,
+            T,
+            g,
+            bowtie_filter,
+            config.heel_effect,
+            energies,
+            n_energies_padded;
+            cell = grid ? pcct_position_gain(energies) : nothing,
+        )
+        _bowtie_spectral_gpu = _source_table(geom; grid = bf == 1)
+        _native_bowtie_spectral_gpu = bf > 1 ?
+            _source_table(_native_geom; grid = true) :
+            nothing
 
         # ─── Air response per ray: I0[col, row, b] = Σ_e W[e, b] · trans[col, row, e] ───
-        # exactly the fused kernel's output for a ray through nothing, so p_air ≡ 0 per ray. On the
-        # native path the binned response is the binned native response (the same sum the binning
-        # does to the counts).
-        _air_response(nc, nr, trans) = let out = zeros(Float64, nc, nr, n_bins)
-            for b in 1:n_bins, e in 1:n_energies
-                w = Float64(W_kernel[e, b])
-                w == 0 && continue
-                if trans === nothing
-                    out[:, :, b] .+= w
-                else
-                    @views out[:, :, b] .+= w .* Float64.(trans[:, :, e])
-                end
-            end
-            out
-        end
-        I0_cpu = if bf > 1
-            native = _air_response(
+        # the fused kernel's output for a ray through nothing, so p_air ≡ 0 per ray. On the native
+        # path the binned response is the binned native response (the same sum the binning does to
+        # the counts).
+        _I0_native_gpu = bf > 1 ?
+            _air_response(
+                _native_bowtie_spectral_gpu,
+                _W_matrix_gpu,
                 _native_n_cols,
                 _native_n_rows,
-                _bt_native === nothing ? nothing : _bt_native[2],
-            )
-            binned = zeros(Float64, sino_shape[1], sino_shape[2], n_bins)
-            for b in 1:n_bins, r in 1:sino_shape[2], c in 1:sino_shape[1]
-                binned[c, r, b] = sum(
-                    @view native[
-                        ((c - 1) * bf + 1):(c * bf),
-                        ((r - 1) * bf + 1):(r * bf),
-                        b,
-                    ]
-                )
-            end
-            _I0_native_gpu = allocate_backend(size(native)...)
-            copyto!(_I0_native_gpu, T.(native))
-            binned
-        else
-            _I0_native_gpu = nothing
-            _air_response(
-                sino_shape[1],
-                sino_shape[2],
-                _bt_binned === nothing ? nothing : _bt_binned[2],
-            )
-        end
-        _I0_gpu = allocate_backend(size(I0_cpu)...)
-        copyto!(_I0_gpu, T.(I0_cpu))
-        _I0_all_gpu = allocate_backend(size(I0_cpu, 1), size(I0_cpu, 2))
-        copyto!(_I0_all_gpu, T.(dropdims(sum(I0_cpu; dims = 3); dims = 3)))
+            ) :
+            nothing
+        _I0_gpu = _air_response(
+            bf > 1 ? _native_bowtie_spectral_gpu : _bowtie_spectral_gpu,
+            _W_matrix_gpu,
+            sino_shape[1],
+            sino_shape[2],
+            bf,
+        )
+        I0_cpu = Float64.(Array(_I0_gpu))
+        _I0_all_gpu = dropdims(sum(_I0_gpu; dims = 3); dims = 3)
 
         # Flattened output buffer for spectral projection
-        _outputs_flat = allocate_backend(n_elements * n_bins)
-
-        # Native-resolution flattened output (for spatial binning path)
-        _native_outputs_flat = if bf > 1
-            native_n_elements = prod(native_sino_shape)
-            allocate_backend(native_n_elements * n_bins)
-        else
-            nothing
-        end
+        _outputs_flat = bf > 1 ? nothing : allocate_backend(n_elements * n_bins)
 
         # ─── The pile-up family (`pileup_family`) ───
         # S[i, j] = the counts recorded in bin i per count of bin j: column sums ≤ 1, the deficit
@@ -573,14 +519,11 @@ function create_workspace(
 
         return PCCTWorkspace{
             T,
-            typeof(sino_buf),
+            eltype(bins),
             typeof(μ_lut_gpu),
             typeof(geom_source_positions),
         }(
             bins,
-            μ_volume,
-            sino_buf,
-            scratch,
             R_mat,
             _I0_gpu,
             _I0_all_gpu,
@@ -595,7 +538,6 @@ function create_workspace(
             geom_detector_u,
             geom_detector_v,
             _native_bins,
-            _native_sino_buf,
             _native_geom,
             _n_src,
             _n_det,
@@ -666,22 +608,19 @@ mutable struct EICTWorkspace{
     A1 <: AbstractArray{T, 1},
 }
     # ─── Forward projection (GPU-side) ───
-    sinogram::A3      # output sinogram (n_cols, n_rows, n_angles)
-    dispersion::A3    # per-ray signal variance per unit mean, S₂/S₁ (sino shape)
-    μ_volume::A3      # attenuation volume, reused per energy (nx, ny, nz)
-    sino_mono::A3     # monochromatic sinogram scratch (sino shape)
-    I_transmitted::A3 # Beer-Lambert accumulator (sino shape)
+    sinogram::A3 # output sinogram (n_cols, n_rows, n_angles)
+    dispersion::A3 # per-ray signal variance per unit mean, S₂/S₁ (sino shape)
 
     # ─── Physics effect scratch buffers (GPU-side, shared) ───
     physics_output::A3 # sinogram-sized scratch for convolution effects (shared)
-    lag_intensity::A3  # sinogram-sized scratch for lag intensity computation
+    lag_intensity::A3 # sinogram-sized scratch for lag intensity computation
 
     # ─── Pre-computed physics kernels (GPU-side) ───
     scatter_correction::Bool # EICTScanner.scatter_correction
     # the scatter library on this acquisition's rays (nothing: use_scatter off)
     scatter::Union{Nothing, ScatterPlan}
     optical_crosstalk_kernel::Union{Nothing, A2} # 3×3 optical crosstalk kernel
-    focal_spot_kernel::Union{Nothing, A2}        # focal spot blur kernel
+    focal_spot_kernel::Union{Nothing, A2} # focal spot blur kernel
     # [n_cols, n_rows, n_energies] spectral transmission
     bowtie_spectral::Union{Nothing, A3}
     # [n_cols, n_rows] air signal S₁ of each dexel
@@ -693,27 +632,27 @@ mutable struct EICTWorkspace{
     lag_coeffs::Union{Nothing, A1} # lag coefficients (n_frames)
 
     # ─── Noise (CPU + GPU) ───
-    noise_rand_cpu::Vector{T}  # randn output (n_elements)
-    noise_rand_gpu::A1         # GPU transfer buffer (n_elements)
+    noise_rand_cpu::Vector{T} # randn output (n_elements)
+    noise_rand_gpu::A1 # GPU transfer buffer (n_elements)
     enoise_rand_cpu::Vector{T} # electronic noise randn output (n_elements)
-    enoise_rand_gpu::A1        # electronic noise GPU transfer buffer (n_elements)
+    enoise_rand_gpu::A1 # electronic noise GPU transfer buffer (n_elements)
 
     # ─── Pre-computed vectors ───
     weights_norm::Vector{T} # T.(weights ./ sum(weights))
-    μ_lut_cpu::Vector{T}    # μ LUT CPU buffer (n_regions)
-    μ_lut_gpu::A1           # μ LUT GPU buffer (matches mask backend)
-    μ_table::Matrix{T}      # pre-computed μ[region, energy] (n_regions × n_energies)
-    μ_table_gpu::A2         # GPU copy of μ_table for zero-copy create_μ_volume!
-    m1::Vector{Float64}     # mean signal per incident photon, keV (eid_signal_moments)
-    m2::Vector{Float64}     # mean squared signal per incident photon, keV²
-    wm1_gpu::A1             # w̄·m₁/E_ref, padded to the projection tiles
-    wm2_gpu::A1             # w̄·m₂/E_ref², padded likewise
+    μ_lut_cpu::Vector{T} # μ LUT CPU buffer (n_regions)
+    μ_lut_gpu::A1 # μ LUT GPU buffer (matches mask backend)
+    μ_table::Matrix{T} # pre-computed μ[region, energy] (n_regions × n_energies)
+    μ_table_gpu::A2 # GPU copy of μ_table for zero-copy create_μ_volume!
+    m1::Vector{Float64} # mean signal per incident photon, keV (eid_signal_moments)
+    m2::Vector{Float64} # mean squared signal per incident photon, keV²
+    wm1_gpu::A1 # w̄·m₁/E_ref, padded to the projection tiles
+    wm2_gpu::A1 # w̄·m₂/E_ref², padded likewise
 
     # ─── Pre-computed geometry arrays (T-typed, same backend as mask) ───
     geom_source_positions::A2 # (3, n_angles) source positions
     geom_detector_centers::A2 # (3, n_angles) detector centers
-    geom_detector_u::A2       # (3, n_angles) detector u vectors
-    geom_detector_v::A2       # (3, n_angles) detector v vectors
+    geom_detector_u::A2 # (3, n_angles) detector u vectors
+    geom_detector_v::A2 # (3, n_angles) detector v vectors
 
     # ─── Pre-computed setup data ───
     geom::CTGeometry
@@ -783,7 +722,6 @@ function _create_eict_workspace(
 
     # Dimensions
     sino_shape = (geom.n_cols, geom.n_rows, geom.n_angles)
-    vol_shape = size(phantom.mask)
     n_elements = prod(sino_shape)
 
     # Reference array for similar() — matches GPU backend
@@ -791,9 +729,6 @@ function _create_eict_workspace(
 
     # GPU-side buffers
     sinogram = similar(ref, T, sino_shape)
-    μ_volume = similar(ref, T, vol_shape)
-    sino_mono = similar(ref, T, sino_shape)
-    I_transmitted = similar(ref, T, sino_shape)
 
     # Physics effect scratch buffers (sinogram-sized, shared)
     physics_output = similar(ref, T, sino_shape)
@@ -870,50 +805,25 @@ function _create_eict_workspace(
     # Source spectral transmission: bowtie × heel effect (both per-pixel, per-energy)
     # These are pre-patient source effects applied during spectral forward projection.
     bowtie_filter = resolve_bowtie_filter(scanner.bowtie_filter)
-    bowtie_spectral_gpu = nothing
-    # S₁ = Σ w̄ m₁′ = 1 without a bowtie
-    air_ref_cpu = ones(T, sino_shape[1], sino_shape[2])
-
-    # Start with heel effect spectral transmission (energy-dependent, per-column)
-    heel_trans = if config.heel_effect !== nothing
-        compute_heel_spectral(config.heel_effect, geom, Float64.(energies))
-    else
-        nothing
-    end
-
-    # Bowtie spectral transmission (energy-dependent, per-pixel)
-    bowtie_trans = if bowtie_filter !== nothing && bowtie_filter.name != "none"
-        compute_bowtie_attenuation_spectral(bowtie_filter, geom, Float64.(energies))
-    else
-        nothing
-    end
-
-    # Combine: source_transmission = bowtie × heel (both are [n_cols, n_rows, n_energies])
-    has_source_spectral = bowtie_trans !== nothing || heel_trans !== nothing
-    if has_source_spectral
-        if bowtie_trans !== nothing && heel_trans !== nothing
-            trans_cpu = bowtie_trans .* heel_trans # Element-wise multiply
-        elseif bowtie_trans !== nothing
-            trans_cpu = bowtie_trans
-        else
-            trans_cpu = heel_trans
-        end
-
-        # Pad to n_energies_padded
-        bt_padded_cpu = zeros(T, size(trans_cpu, 1), size(trans_cpu, 2), n_energies_padded)
-        bt_padded_cpu[:, :, 1:n_energies] .= T.(trans_cpu)
-        bt_gpu = similar(ref, T, size(bt_padded_cpu)...)
-        copyto!(bt_gpu, bt_padded_cpu)
-        bowtie_spectral_gpu = bt_gpu
-
-        # The air signal of each dexel: S₁(col, row) = Σ w̄ m₁′ T_source(col, row)
-        air_ref_cpu .= T.(dropdims(
-            sum(trans_cpu .* reshape(w̄ .* m1 ./ E_ref, 1, 1, :); dims = 3);
-            dims = 3,
-        ))
-    end
-    air_reference = similar(ref, T, sino_shape[1], sino_shape[2])
-    copyto!(air_reference, air_ref_cpu)
+    bowtie_spectral_gpu = _source_transmission(
+        ref,
+        T,
+        geom,
+        bowtie_filter,
+        config.heel_effect,
+        energies,
+        n_energies_padded,
+    )
+    # The air signal of each dexel: S₁(col, row) = Σ w̄ m₁′ T_source(col, row), 1 without a bowtie
+    air_reference = dropdims(
+        _air_response(
+            bowtie_spectral_gpu,
+            reshape(wm1_gpu, :, 1),
+            sino_shape[1],
+            sino_shape[2],
+        );
+        dims = 3,
+    )
 
     # The scatter library on this acquisition's rays: a scattered photon's signal in units of E_ref
     # (S₁), and its second moment (S₂) as the detector's m₂/m₁ at the photon's energy
@@ -937,7 +847,7 @@ function _create_eict_workspace(
             ),
             measured_channels = 1,
             correction = scanner.scatter_correction,
-            air = Float64.(air_ref_cpu),
+            air = Float64.(Array(air_reference)),
             materials = mats,
             ref,
             T,
@@ -971,9 +881,6 @@ function _create_eict_workspace(
     }(
         sinogram,
         similar(ref, T, sino_shape),
-        μ_volume,
-        sino_mono,
-        I_transmitted,
         physics_output,
         lag_intensity,
         scanner.scatter_correction,
@@ -1101,8 +1008,8 @@ mutable struct FDKReconWorkspace{
     volume::A3 # Reconstructed volume (nx, ny, nz)
 
     # ─── Filtering scratch ───
-    filtered::A3      # Cosine-weighted + filtered sinogram (sino shape)
-    conv_scratch::A3  # Convolution output scratch (sino shape)
+    filtered::A3 # Cosine-weighted + filtered sinogram (sino shape)
+    conv_scratch::A3 # Convolution output scratch (sino shape)
     filter_kernel::A1 # Spatial domain filter kernel
 
     # ─── Backprojection geometry (GPU-side, pre-computed) ───
@@ -1346,8 +1253,8 @@ mutable struct HIRReconWorkspace{
     output_z::UnitRange{Int}
 
     # ─── FDK filtering scratch ───
-    filtered::A3      # (sino shape)
-    conv_scratch::A3  # (sino shape)
+    filtered::A3 # (sino shape)
+    conv_scratch::A3 # (sino shape)
     filter_kernel::A1 # (~n_cols elements)
 
     # ─── Shared geometry (GPU-side, used by fwd_proj + backproj) ───
@@ -1358,25 +1265,25 @@ mutable struct HIRReconWorkspace{
 
     # ─── PWLS pre-computed weights (computed once in create) ───
     W_proj::A3 # Projection domain weights (sino shape)
-    V_inv::A3  # Image domain weights (vol shape)
+    V_inv::A3 # Image domain weights (vol shape)
 
     # ─── PWLS iteration scratch (reused every iteration) ───
     # `data_weights` holds W_proj ⊙ stat_weights, folded once per reconstruct!
     # call (the product is loop-invariant), so the subset residual kernel reads
     # one array instead of two.
     data_weights::A3 # W_proj ⊙ statistical weights (sino shape)
-    correction::A3   # Backprojection scratch (vol shape)
-    reg_grad::A3     # Regularization gradient (vol shape)
+    correction::A3 # Backprojection scratch (vol shape)
+    reg_grad::A3 # Regularization gradient (vol shape)
 
     # ─── Ordered subsets (pre-computed) ───
-    subsets::Vector{Vector{Int}}             # angle indices per subset
-    subset_geometries::Vector{CTGeometry}    # pre-built geometry per subset
+    subsets::Vector{Vector{Int}} # angle indices per subset
+    subset_geometries::Vector{CTGeometry} # pre-built geometry per subset
     subset_geom_source_positions::Vector{A2} # GPU geometry arrays per subset
     subset_geom_detector_centers::Vector{A2}
     subset_geom_detector_u::Vector{A2}
     subset_geom_detector_v::Vector{A2}
     subset_angle_idx::Vector{AI} # device-side global angle index per subset
-    subset_Ax_buf::A3            # (n_cols, n_rows, max_subset_size)
+    subset_Ax_buf::A3 # (n_cols, n_rows, max_subset_size)
 
     # ─── Pre-computed HIR params ───
     params::HIRParams

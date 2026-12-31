@@ -366,8 +366,8 @@ Base.show(io::IO, k::ScatterKernels) = print(
 # =============================================================================
 
 struct ScatterKernelArtifact
-    file::String   # the header's file name inside the artifact
-    url::String    # the release asset (a .zip of the header and its .bin)
+    file::String # the header's file name inside the artifact
+    url::String # the release asset (a .zip of the header and its .bin)
     sha256::String # SHA-256 of the .zip
     # git-tree-sha1 of the extracted directory (the artifact store's key)
     tree_hash::String
@@ -475,8 +475,9 @@ function scatter_kernels(scanner::Scanner)
                 "`SimOptions(use_scatter = true)` has nothing to simulate. The library has kernels for " *
                 "SOMATOM_FORCE and SOMATOM_FORCE_B (\"SOMATOM Force\"), SOMATOM_DEFINITION_FLASH and " *
                 "SOMATOM_DEFINITION_FLASH_B (\"SOMATOM Definition Flash\"), REVOLUTION_APEX " *
-                "(\"Revolution Apex\") and NAEOTOM_ALPHA and NAEOTOM_ALPHA_UHR (\"NAEOTOM Alpha\"), and " *
-                "for \"Brilliance iCT\" and \"Aquilion ONE\". Start from one of those constants, name " *
+                "(\"Revolution Apex\"), NAEOTOM_ALPHA and NAEOTOM_ALPHA_UHR (\"NAEOTOM Alpha\"), " *
+                "BRILLIANCE_ICT (\"Brilliance iCT\") and AQUILION_ONE (\"Aquilion ONE\"). Start from " *
+                "one of those constants, name " *
                 "an entry (`$(nameof(typeof(scanner)))(s; scatter_kernels = \"SOMATOM Force\")`), or " *
                 "set `use_scatter = false`.",
         ))
@@ -1078,6 +1079,10 @@ function _single_scatter!(out::AbstractArray{<:Real, 4}, medium, angle_deg, t)
     own = clamp(searchsortedlast(cols, angle_deg), 1, nc)
     window = t.grid == 0 ? (1:nc) : (max(1, own - C):min(nc, own + C))
     area = D * deg2rad(Δc / Q) * (Δr / Z)
+    # the points along the rows; where the rows mirror each other about the fan's plane so do their
+    # points, and one half of them gives both
+    n_z = nr * Z
+    mirrored = all(k -> abs(rows[k] + rows[nr + 2 - k]) <= T(1.0e-6) * Δr, 1:(nr + 1))
     for m in 1:M
         # the scattering site (a double-float: the way out's decisions are taken from it), and the
         # water-equivalent length the photon crossed to reach it
@@ -1101,7 +1106,9 @@ function _single_scatter!(out::AbstractArray{<:Real, 4}, medium, angle_deg, t)
             exit = _exit_wet(medium, P, _dd_way(P, sγ, cγ, t.sdd2))
             sΔ = _dd_sub(_dd_mul(su2, cγ), _dd_mul(cu2, sγ))
             cΔ = _dd_add(_dd_mul(cu2, cγ), _dd_mul(su2, sγ))
-            for ri in 1:nr, qz in 1:Z
+            for k in 1:(mirrored ? cld(n_z, 2) : n_z)
+                ri, qz = fldmod1(k, Z)
+                twin = mirrored && k != n_z + 1 - k ? nr + 1 - ri : 0
                 z = rows[ri] + (qz - T(0.5)) / Z * Δr
                 w, v, obliquity, lengthen = _single_point(
                     ℓ,
@@ -1127,8 +1134,13 @@ function _single_scatter!(out::AbstractArray{<:Real, 4}, medium, angle_deg, t)
                         exit * lengthen,
                         obliquity,
                     )
-                    out[ri, ci, e, 1] += ρ * dt * w * compton
-                    out[ri, ci, e, p] += ρ * dt * w * rayleigh
+                    compton *= ρ * dt * w
+                    rayleigh *= ρ * dt * w
+                    out[ri, ci, e, 1] += compton
+                    out[ri, ci, e, p] += rayleigh
+                    twin == 0 && continue
+                    out[twin, ci, e, 1] += compton
+                    out[twin, ci, e, p] += rayleigh
                 end
             end
         end
@@ -1280,7 +1292,7 @@ function _scatter_ray_shapes!(
         grid = grid,
         n_cc = n_cc,
         mark = mark
-        AK.foreachindex(wet) do ray
+        _foreachindex(wet) do ray
             T_min, T_max, r_min, r_max, u_last = grid
             o = one(T)
             q = ray - 1

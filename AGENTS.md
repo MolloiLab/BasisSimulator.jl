@@ -182,7 +182,7 @@ A Therapy.jl static site: `docs/app.jl`, pages in `docs/src/routes/`, components
   an Int `PlutoUI.Slider`; one hidden cell (ending in `;`) that returns a plain tuple; a `md"""…"""`
   readout that only interpolates `$(t[1])`, `$(t[2])`, … in ASCII text. Sliders that drive GPU
   volumes are forced to an honest static fallback (`FORCE_FALLBACK_BONDS` in `docs/extract_all.jl`,
-  mirrored in `docs/verify_notebook_exports.py`: 01 `z_slice`, 05 `z_helical`, 11 `z_idx`);
+  mirrored in `docs/verify_notebook_exports.py`: 05 `z_helical`, 11 `z_idx`);
   renaming such a bond means updating both lists. The verifier accepts compiled islands and exactly
   those fallbacks; it rejects a partial island or any other fallback. Check a new island in a real
   browser (`python3 -m http.server -d docs/dist`, move the slider).

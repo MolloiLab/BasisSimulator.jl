@@ -2,7 +2,7 @@
 
 julia_version = "1.13.1"
 manifest_format = "2.1"
-project_hash = "8ddb0c7dbec0347e73aadf12a0b71ac48d0b108e"
+project_hash = "0f9e65920db204f4b7ba719f02d7dfed9d713d94"
 
 [[deps.ADTypes]]
 deps = ["PrecompileTools"]
@@ -2479,10 +2479,10 @@ version = "1.11.0"
 
 [[deps.Therapy]]
 deps = ["Downloads", "FileWatching", "HTTP", "JSON", "MIMEs", "SHA", "Sockets", "TOML", "UUIDs", "WasmTarget"]
-git-tree-sha1 = "87ec1c6e8eee9d4f47b0bdc116e09ee0527757bb"
+git-tree-sha1 = "a3d1d05bbdc25a27e17321b1cad47a671692aee5"
 registries = "General"
 uuid = "b2c3d4e5-f6a7-8901-bcde-f12345678901"
-version = "0.2.6"
+version = "0.5.5"
 
 [[deps.ThreadTeams]]
 deps = ["ChunkSplitters", "OhMyThreads", "ScopedValues"]
@@ -2599,35 +2599,57 @@ registries = "General"
 uuid = "e17b2a0c-0bdf-430a-bd0c-3a23cae4ff39"
 version = "1.0.0"
 
+[[deps.WasmMakie]]
+deps = ["Base64", "Dates", "WasmTarget"]
+git-tree-sha1 = "4b824678ecf1d67b4759fa523637a447f38fcd95"
+registries = "General"
+uuid = "782397d3-b2e0-4093-86f4-3070b4a5c6bd"
+version = "0.4.0"
+weakdeps = ["AbstractPlutoDingetjes", "LaTeXStrings", "Therapy", "Unitful"]
+
+    [deps.WasmMakie.extensions]
+    WasmMakieLaTeXStringsExt = "LaTeXStrings"
+    WasmMakiePlutoExt = "AbstractPlutoDingetjes"
+    WasmMakieTherapyExt = "Therapy"
+    WasmMakieUnitfulExt = "Unitful"
+
 [[deps.WasmTarget]]
-deps = ["Binaryen_jll", "JSON", "PrecompileTools"]
-git-tree-sha1 = "9d40d644f7ad0beda8a7900b3bca8eb4e912f453"
+deps = ["Binaryen_jll", "LinearAlgebra", "Random"]
+git-tree-sha1 = "02e838954a992b42d99c6a20833864daf3fda842"
 registries = "General"
 uuid = "9f3a1415-1112-405b-ae89-c61daf9872bd"
-version = "0.5.3"
+version = "0.8.1"
 
     [deps.WasmTarget.extensions]
-    WasmTargetDatesExt = "Dates"
-    WasmTargetForwardDiffExt = "ForwardDiff"
-    WasmTargetLinearAlgebraExt = "LinearAlgebra"
-    WasmTargetRandomExt = ["Random", "SHA"]
-    WasmTargetSimpleDiffEqExt = ["SimpleDiffEq", "SciMLBase", "DiffEqBase", "LinearAlgebra"]
+    WasmTargetDiffEqBaseExt = "DiffEqBase"
+    WasmTargetFFTLExt = "FFTL"
+    WasmTargetFFTWFFTLExt = ["AbstractFFTs", "FFTW", "FFTL"]
+    WasmTargetImageFilteringExt = "ImageFiltering"
+    WasmTargetImageQualityIndexesExt = "ImageQualityIndexes"
+    WasmTargetLazyModulesExt = "LazyModules"
+    WasmTargetLinearSolveExt = "LinearSolve"
+    WasmTargetLoggingExt = "Logging"
+    WasmTargetPrintfExt = "Printf"
+    WasmTargetSciMLBaseExt = "SciMLBase"
     WasmTargetSparseArraysExt = "SparseArrays"
-    WasmTargetStaticArraysExt = "StaticArrays"
     WasmTargetStatisticsExt = "Statistics"
+    WasmTargetTOMLExt = "TOML"
 
     [deps.WasmTarget.weakdeps]
-    Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"
+    AbstractFFTs = "621f4979-c628-5d54-868e-fcf4e3e8185c"
     DiffEqBase = "2b5f629d-d688-5b77-993f-72d75c75574e"
-    ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
-    LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
-    Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
-    SHA = "ea8e919c-243c-51af-8825-aaa63cd721ce"
+    FFTL = "b53ef638-a7f0-46a4-97a9-16ee08a896af"
+    FFTW = "7a1cc6ca-52ef-59f5-83cd-3a7055c09341"
+    ImageFiltering = "6a3955dd-da59-5b1f-98d4-e7296123deb5"
+    ImageQualityIndexes = "2996bd0c-7a13-11e9-2da2-2f5ce47296a9"
+    LazyModules = "8cdb02fc-e678-4876-92c5-9defec4f444e"
+    LinearSolve = "7ed4a6bd-45f5-4d41-b270-4a48e9bafcae"
+    Logging = "56ddb016-857b-54e1-b83d-db4d58db5568"
+    Printf = "de0858da-6303-5e67-8744-51eddeeeb8d7"
     SciMLBase = "0bca4576-84f4-4d90-8ffe-ffa030f20462"
-    SimpleDiffEq = "05bca326-078c-5bf0-a5bf-ce7c7982d7fd"
     SparseArrays = "2f01184e-e22b-5df5-ae63-d93ebab69eaf"
-    StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
     Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
+    TOML = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
 
 [[deps.WebP]]
 deps = ["CEnum", "ColorTypes", "FileIO", "FixedPointNumbers", "ImageCore", "libwebp_jll"]

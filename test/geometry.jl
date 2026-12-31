@@ -234,7 +234,7 @@ end
             v = g.detector_v[:, i]
             @test v == [0.0, 0.0, 1.0]
             @test abs(u[1]^2 + u[2]^2 + u[3]^2 - 1) < 1.0e-12 # |u| = 1
-            @test abs(sum(u .* v)) < 1.0e-12                  # u ⊥ v
+            @test abs(sum(u .* v)) < 1.0e-12 # u ⊥ v
         end
     end
 end

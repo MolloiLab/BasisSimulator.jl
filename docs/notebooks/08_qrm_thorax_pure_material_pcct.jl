@@ -28,7 +28,7 @@ let
             "Siemens NAEOTOM Alpha, 140 kVp",
             "One Beam, Counted in Four Ranges",
         ];
-        limits = [(-170, 170, -130, 130), (-7.5, 7.5, -7.5, 7.5), (-0.8, 15.6, -2.4, 7.2)],
+        limits = [(-170, 170, -130, 130), (-7.5, 7.5, -7.5, 7.5), (-0.8, 15.6, -3.4, 7.2)],
     )
     thorax!(axes[1]; voxel_mm = 0.4)
 
@@ -50,14 +50,14 @@ end
 # ╔═╡ 46a1725c-1bfa-4076-9b9f-b06b9cc0cd30
 let
     Mke.set_theme!(THEME)
-    fig = Mke.Figure(size = (1500, 330))
+    fig = Mke.Figure(size = (1500, 248))
     nodes = Dict(
-        :phantom => (0.0, 2.0, "Phantom", "QRM-Thorax + 4 Rods"),
-        :sim => (4.0, 2.0, "simulate!", "3 Draws, 1 Projection", COLORS.cyan),
-        :basis => (8.0, 2.0, "spectral_basis", "Per-Ray Response", COLORS.cyan),
-        :pair => (8.0, 0.2, "spectral_pair", "From the Calibration Draw", COLORS.cyan),
-        :vmi => (12.0, 2.0, "vmi_pipeline", "Four Bins to VMIs", COLORS.cyan),
-        :rois => (16.0, 2.0, "Rod HU", "vs Theory, vs Noise-Free", COLORS.green),
+        :phantom => (0.0, 0.0, "Phantom", "QRM-Thorax + 4 Rods"),
+        :sim => (5.3, 0.0, "simulate!", "3 Draws, 1 Projection", COLORS.cyan),
+        :basis => (10.6, 0.0, "spectral_basis", "Per-Ray Response", COLORS.cyan),
+        :pair => (10.6, -1.7, "spectral_pair", "From Calibration Draw", COLORS.cyan),
+        :vmi => (15.9, 0.0, "vmi_pipeline", "Four Bins to VMIs", COLORS.cyan),
+        :rois => (15.9, -1.7, "Rod HU", "vs Theory, Noise-Free", COLORS.green),
     )
     edges = [
         :phantom => :sim,
@@ -67,7 +67,14 @@ let
         :pair => :vmi,
         :vmi => :rois,
     ]
-    flow_chart!(fig[1, 1], nodes, edges; limits = (-1.7, 17.7, -0.5, 2.7), w = 3.2, h = 1.2)
+    flow_chart!(
+        fig[1, 1],
+        nodes,
+        edges;
+        limits = (-2.35, 18.25, -2.42, 0.72),
+        w = 4.4,
+        h = 1.15,
+    )
     fig
 end
 
@@ -134,38 +141,38 @@ Markdown.parse("**Backend detected:** $(GPU_BACKEND.name)")
 md"""
 ## Figure Style
 
-BasisSimulator's figure kit (colours, theme, flow charts, the gantry and the locator band),
+BasisSimulator's figure kit (colors, theme, flow charts, the gantry and the locator band),
 shared by every example notebook, then this notebook's own drawings: the phantom, the heart
 with its rods, and the spectrum split into bins.
 """
 
 # ╔═╡ ade0946d-d027-40d6-880e-bb1988bbbc31
-# BasisSimulator's colours: the docs site's warm paper and ink, its violet and cyan accents
+# BasisSimulator's colors: the docs site's warm paper and ink, its violet and cyan accents
 COLORS = (
     paper = Mke.RGBf(0.973, 0.969, 0.957), # #f8f7f4, every figure's background
-    card = Mke.RGBf(0.941, 0.925, 0.894),  # #f0ece4, boxes in diagrams
-    rule = Mke.RGBf(0.831, 0.816, 0.784),  # #d4d0c8, outlines and grid
-    ink = Mke.RGBf(0.165, 0.145, 0.125),   # #2a2520, text
-    muted = Mke.RGBf(0.42, 0.396, 0.376),  # #6b6560, secondary text
+    card = Mke.RGBf(0.941, 0.925, 0.894), # #f0ece4, boxes in diagrams
+    rule = Mke.RGBf(0.831, 0.816, 0.784), # #d4d0c8, outlines and grid
+    ink = Mke.RGBf(0.165, 0.145, 0.125), # #2a2520, text
+    muted = Mke.RGBf(0.42, 0.396, 0.376), # #6b6560, secondary text
     night = Mke.RGBf(0.067, 0.067, 0.063), # #111110, the locator band
     night_card = Mke.RGBf(0.137, 0.129, 0.122),
     night_ink = Mke.RGBf(0.94, 0.925, 0.894),
     night_muted = Mke.RGBf(0.62, 0.6, 0.57),
-    violet = Mke.RGBf(0.486, 0.227, 0.929),      # #7c3aed, BasisSimulator itself
+    violet = Mke.RGBf(0.486, 0.227, 0.929), # #7c3aed, BasisSimulator itself
     violet_soft = Mke.RGBf(0.867, 0.839, 0.996), # #ddd6fe
-    cyan = Mke.RGBf(0.031, 0.569, 0.698),        # #0891b2, measurements and data
-    cyan_soft = Mke.RGBf(0.647, 0.953, 0.988),   # #a5f3fc
-    beam = Mke.RGBf(0.96, 0.62, 0.14),           # x rays
-    red = Mke.RGBf(0.796, 0.235, 0.2),           # Julia red: calcium, failures
-    green = Mke.RGBf(0.22, 0.596, 0.149),        # Julia green: iodine, passes
-    blue = Mke.RGBf(0.251, 0.388, 0.847),        # Julia blue: water, references
-    purple = Mke.RGBf(0.584, 0.345, 0.698),      # Julia purple
+    cyan = Mke.RGBf(0.031, 0.569, 0.698), # #0891b2, measurements and data
+    cyan_soft = Mke.RGBf(0.647, 0.953, 0.988), # #a5f3fc
+    beam = Mke.RGBf(0.96, 0.62, 0.14), # x rays
+    red = Mke.RGBf(0.796, 0.235, 0.2), # Julia red: calcium, failures
+    green = Mke.RGBf(0.22, 0.596, 0.149), # Julia green: iodine, passes
+    blue = Mke.RGBf(0.251, 0.388, 0.847), # Julia blue: water, references
+    purple = Mke.RGBf(0.584, 0.345, 0.698), # Julia purple
 );
 
 # ╔═╡ 93358bcb-f683-43e3-a75d-d74036ad199e
 # Large, uncluttered type on warm paper for every figure
 THEME = Mke.Theme(
-    fontsize = 18,
+    fontsize = 29,
     backgroundcolor = COLORS.paper,
     textcolor = COLORS.ink,
     figure_padding = (12, 24, 12, 12),
@@ -180,15 +187,15 @@ THEME = Mke.Theme(
     ],),
     Axis = (
         backgroundcolor = COLORS.paper,
-        titlesize = 22,
+        titlesize = 35,
         titlealign = :left,
         titlegap = 12,
-        subtitlesize = 17,
+        subtitlesize = 27,
         subtitlecolor = COLORS.muted,
-        xlabelsize = 19,
-        ylabelsize = 19,
-        xticklabelsize = 16,
-        yticklabelsize = 16,
+        xlabelsize = 30,
+        ylabelsize = 30,
+        xticklabelsize = 26,
+        yticklabelsize = 26,
         xgridcolor = (COLORS.ink, 0.07),
         ygridcolor = (COLORS.ink, 0.07),
         leftspinecolor = COLORS.rule,
@@ -201,13 +208,13 @@ THEME = Mke.Theme(
         ylabelpadding = 12,
     ),
     Legend = (
-        labelsize = 17,
+        labelsize = 27,
         framevisible = false,
         backgroundcolor = COLORS.paper,
         patchsize = (30, 14),
         rowgap = 8,
     ),
-    Colorbar = (labelsize = 18, ticklabelsize = 15),
+    Colorbar = (labelsize = 29, ticklabelsize = 24),
     Lines = (linewidth = 2.5,),
 );
 
@@ -222,7 +229,7 @@ begin
         return ax
     end
 
-    """The corners of a rectangle centred at `c`, `w` × `h`, its corners rounded by `r`."""
+    """The corners of a rectangle centered at `c`, `w` × `h`, its corners rounded by `r`."""
     function rounded_rect(c, w, h, r)
         x0, y0, x1, y1 = c[1] - w / 2, c[2] - h / 2, c[1] + w / 2, c[2] + h / 2
         r = min(r, w / 2, h / 2)
@@ -238,34 +245,49 @@ begin
         )
     end
 
-    """A straight arrow from `a` to `b`; `head` is the arrowhead's size in pixels."""
+    """An arrow through `points` (two or more): its tip is on the last one, or `gap` pixels before it."""
     function arrow!(
         ax,
-        a,
-        b;
-        color = COLORS.muted,
-        linewidth = 2.5,
-        head = 15,
+        points...;
+        color = COLORS.ink,
+        linewidth = 3,
+        head = 20,
         linestyle = :solid,
+        gap = 0,
     )
-        a, b = Mke.Point2f(a), Mke.Point2f(b)
-        Mke.lines!(ax, [a, b]; color, linewidth, linestyle)
-        t = b - a
-        Mke.scatter!(
+        scene = ax.scene
+        # in pixels, so that the head keeps its shape and the line ends where the head begins
+        shape = Mke.lift(scene.camera.projectionview, scene.viewport) do _, _
+            path = [
+                Mke.Point2f(Mke.Makie.project(scene, Mke.Point2f(p))[1:2])
+                for p in points
+            ]
+            way = path[end] - path[end - 1]
+            along = way / max(hypot(way...), 1.0f-6)
+            across = Mke.Point2f(-along[2], along[1])
+            tip = path[end] - gap * along
+            base = tip - head * along
+            (
+                line = [path[1:(end - 1)]; [base + along]],
+                head = [tip, base + 0.42f0 * head * across, base - 0.42f0 * head * across],
+            )
+        end
+        Mke.lines!(
             ax,
-            [b];
-            marker = :utriangle,
-            markersize = head,
-            rotation = atan(t[2], t[1]) - π / 2,
+            Mke.lift(s -> s.line, shape);
+            space = :pixel,
             color,
-            markerspace = :pixel,
+            linewidth,
+            linestyle,
+            joinstyle = :round,
         )
+        Mke.poly!(ax, Mke.lift(s -> s.head, shape); space = :pixel, color, strokewidth = 0)
         return nothing
     end
 
     """
-    A box in a flow chart: centred at `c`, `w` × `h`, a bold `title` and an optional smaller
-    `subtitle`. `accent` colours its outline (and a strip down its left edge).
+    A box in a flow chart: centered at `c`, `w` × `h`, a bold `title` and an optional smaller
+    `subtitle`. `accent` colors its outline.
     """
     function node!(
         ax,
@@ -278,8 +300,8 @@ begin
         fill = COLORS.card,
         textcolor = COLORS.ink,
         subcolor = COLORS.muted,
-        titlesize = 19,
-        subtitlesize = 15,
+        titlesize = 30,
+        subtitlesize = 24,
         code = false,
     )
         Mke.poly!(
@@ -289,13 +311,11 @@ begin
             strokecolor = accent,
             strokewidth = 2,
         )
-        strip = rounded_rect((c[1] - w / 2 + 0.06, c[2]), 0.12, h - 0.1, 0.05)
-        Mke.poly!(ax, strip; color = accent)
         font = code ? "DejaVu Sans Mono Bold" : :bold
-        dy = isempty(subtitle) ? 0.0 : 0.17 * h
+        dy = isempty(subtitle) ? 0.0 : 0.19 * h
         Mke.text!(
             ax,
-            c[1] + 0.05,
+            c[1],
             c[2] + dy;
             text = title,
             align = (:center, :center),
@@ -306,8 +326,8 @@ begin
         isempty(subtitle) ||
             Mke.text!(
                 ax,
-                c[1] + 0.05,
-                c[2] - 0.22 * h;
+                c[1],
+                c[2] - 0.24 * h;
                 text = subtitle,
                 align = (:center, :center),
                 fontsize = subtitlesize,
@@ -344,17 +364,11 @@ begin
             p, q = port(from, to)
             if abs(p[1] - q[1]) < 1.0e-6 || abs(p[2] - q[2]) < 1.0e-6
                 # straight across or straight down
-                arrow!(ax, p, q)
+                arrow!(ax, p, q; gap = 5)
             else
                 # a right-angled connector: across to the gap's middle, along it, then in
                 mx = (p[1] + q[1]) / 2
-                Mke.lines!(
-                    ax,
-                    Mke.Point2f[p, (mx, p[2]), (mx, q[2])];
-                    color = COLORS.muted,
-                    linewidth = 2.5,
-                )
-                arrow!(ax, (mx, q[2]), q)
+                arrow!(ax, p, (mx, p[2]), (mx, q[2]), q; gap = 5)
             end
             haskey(labels, from => to) &&
                 Mke.text!(
@@ -363,7 +377,7 @@ begin
                     q[2] + 0.12;
                     text = labels[from => to],
                     align = (:center, :bottom),
-                    fontsize = 15,
+                    fontsize = 24,
                     color = COLORS.muted,
                 )
         end
@@ -382,9 +396,9 @@ begin
     end
 
     """
-    A CT gantry seen along z, centred at the origin: the source(s) at radius `sid` (one per entry
+    A CT gantry seen along z, centered at the origin: the source(s) at radius `sid` (one per entry
     of `angles`, degrees), the fan, the detector arc at `sdd` from each source, and a round object
-    of radius `r_object`. Draws on `ax` in the colours of `dark` (the locator band) or paper.
+    of radius `r_object`. Draws on `ax` in the colors of `dark` (the locator band) or paper.
     """
     function gantry!(
         ax;
@@ -429,7 +443,7 @@ begin
                 s * 1.18;
                 text = labels[mod1(k, end)],
                 align = (:center, :center),
-                fontsize = 17,
+                fontsize = 27,
                 font = :bold,
                 color = ink,
             )
@@ -464,7 +478,7 @@ begin
             Mke.Label(
                 fig[2, i],
                 titles[i];
-                fontsize = 25,
+                fontsize = 40,
                 font = :bold,
                 color = COLORS.night_ink,
                 tellwidth = false,
@@ -472,7 +486,7 @@ begin
             Mke.Label(
                 fig[3, i],
                 subtitles[i];
-                fontsize = 17,
+                fontsize = 27,
                 color = COLORS.night_muted,
                 tellwidth = false,
             )
@@ -484,33 +498,33 @@ begin
 end;
 
 # ╔═╡ c10956e5-f3de-4782-8122-26edfd58b851
-# The colour of each phantom label in the drawings (air, labels 1 and 7, stays transparent)
+# The color of each phantom label in the drawings (air, labels 1 and 7, stays transparent)
 LABEL_COLORS = Dict(
-    2 => Mke.RGBf(0.77, 0.84, 0.9),  # lung
+    2 => Mke.RGBf(0.77, 0.84, 0.9), # lung
     3 => Mke.RGBf(0.89, 0.73, 0.67), # soft tissue
     4 => Mke.RGBf(0.95, 0.91, 0.79), # cortical bone
     5 => Mke.RGBf(0.76, 0.47, 0.38), # marrow
-    6 => COLORS.blue,                # the water rod in the lung
+    6 => COLORS.blue, # the water rod in the lung
     8 => Mke.RGBf(0.89, 0.73, 0.67), # unused: soft tissue
-    9 => COLORS.blue,                # water
-    10 => COLORS.beam,               # lipid
-    11 => COLORS.purple,             # collagen
-    12 => COLORS.green,              # 5 mg/mL iodine
+    9 => COLORS.blue, # water
+    10 => COLORS.beam, # lipid
+    11 => COLORS.purple, # collagen
+    12 => COLORS.green, # 5 mg/mL iodine
 );
 
 # ╔═╡ 2871c6e1-b1d7-4d8a-ab3b-763141cd92e6
-# The four rods' colours, in the order of ROD_LABELS (water, lipid, collagen, iodine)
+# The four rods' colors, in the order of ROD_LABELS (water, lipid, collagen, iodine)
 ROD_COLORS = Tuple(LABEL_COLORS[l] for l in 9:12);
 
 # ╔═╡ 77f8e4df-f64e-40f1-902c-1c628442994c
-# The four counting bins' colours, lowest energy first
+# The four counting bins' colors, lowest energy first
 BIN_COLORS = (COLORS.violet, COLORS.cyan, COLORS.green, COLORS.beam);
 
 # ╔═╡ 9a5e2331-b1b5-4201-aaee-fb089974777e
 begin
     """
-    The QRM-Thorax mid-slice drawn on `ax` at `voxel_mm` (coarser is faster), centred at the
-    origin with `scale` drawing units per millimetre: every label in its `LABEL_COLORS` colour,
+    The QRM-Thorax mid-slice drawn on `ax` at `voxel_mm` (coarser is faster), centered at the
+    origin with `scale` drawing units per millimeter: every label in its `LABEL_COLORS` color,
     air transparent.
     """
     function thorax!(ax; voxel_mm = 1.0, scale = 1.0)
@@ -526,7 +540,7 @@ begin
         return ax
     end
 
-    # where each rod's name sits: the direction away from the heart's centre, and the alignment
+    # where each rod's name sits: the direction away from the heart's center, and the alignment
     ROD_NAME_SPOTS = Dict(
         9 => ((0.0, 1.0), (:center, :bottom)),
         10 => ((1.0, 0.0), (:left, :center)),
@@ -535,7 +549,7 @@ begin
     )
 
     """
-    The cardiac insert and its four rods, in millimetres, each rod named and in its colour.
+    The cardiac insert and its four rods, in millimeters, each rod named and in its color.
     `rois` are `(center, radius, label)` circles drawn on top: the ROIs a plot measures.
     """
     function heart_sketch!(ax; rois = ())
@@ -561,7 +575,7 @@ begin
                 rod.center[2] + 10.5 * direction[2];
                 text = first(split(ROD_NAMES[k])),
                 align,
-                fontsize = 17,
+                fontsize = 27,
                 font = :bold,
                 color = COLORS.ink,
             )
@@ -581,7 +595,7 @@ begin
                     c[2] - 0.8 * r - 1.0;
                     text = label,
                     align = (:left, :top),
-                    fontsize = 16,
+                    fontsize = 26,
                     font = :bold,
                     color = COLORS.red,
                 )
@@ -593,7 +607,7 @@ begin
     """
     The tube spectrum `E` (keV), `phi` drawn on a canvas: x = (E − 15) / 8.5, the continuum's
     peak at height 4.5 (the characteristic lines clipped at 6.4), its area split into the
-    counting bins at `thresholds`, each in its `BIN_COLORS` colour.
+    counting bins at `thresholds`, each in its `BIN_COLORS` color.
     """
     function bin_spectrum!(ax, E, phi; thresholds, dark = false)
         ink = dark ? COLORS.night_ink : COLORS.ink
@@ -613,10 +627,10 @@ begin
             Mke.text!(
                 ax,
                 xof((edges[k] + edges[k + 1]) / 2),
-                -1.0;
-                text = "Bin $(k)",
+                -1.55;
+                text = dark ? "$(k)" : "Bin $(k)",
                 align = (:center, :top),
-                fontsize = 16,
+                fontsize = 26,
                 font = :bold,
                 color = BIN_COLORS[k],
             )
@@ -631,17 +645,17 @@ begin
                 -0.2;
                 text = string(round(Int, t)),
                 align = (:center, :top),
-                fontsize = 15,
+                fontsize = 24,
                 color = muted,
             )
         end
         Mke.text!(
             ax,
             maximum(x),
-            -1.0;
+            -1.55;
             text = "keV",
             align = (:right, :top),
-            fontsize = 15,
+            fontsize = 24,
             color = muted,
         )
         return ax
@@ -650,12 +664,12 @@ end;
 
 # ╔═╡ 08020001-0000-4000-8000-000000000001
 md"""
-## 1. The Phantom
+## 1. The Phantom (`Phantom`)
 
 The QRM-Thorax is built analytically, from 2-D shapes: a flat-fronted superellipse body, the
 two lungs, the cardiac insert with the mediastinum above it, a water rod and an air rod in the
 lungs, six ribs and the sternum, and the vertebra with its canal, laminae and spinous process.
-Every dimension was measured on the labelled 1600 × 1100 (0.2 mm) mid-slice of the scanned
+Every dimension was measured on the labeled 1600 × 1100 (0.2 mm) mid-slice of the scanned
 phantom, in CT display orientation (spine at the bottom). The slice is tiled in z to
 **1600 × 1100 × 20** at **0.2 mm isotropic** (320 × 220 × 4 mm), finer than the demagnified dexel
 pitch, so the forward projector samples a high-resolution object.
@@ -663,7 +677,7 @@ pitch, so the forward projector samples a high-resolution object.
 As in the reference slice, the cardiac insert is soft tissue (label 3, like the body) with four
 15 mm pure-material rods bored into it where the reference slice has them
 (`QRM_GEOMETRY.heart_rods`: 25 mm north, east, south and west of a point 20.7 mm above the slice
-centre). `qrm_thorax_slice` draws labels 1–7 and the rods are painted last, as labels 9–12, so
+center). `qrm_thorax_slice` draws labels 1–7 and the rods are painted last, as labels 9–12, so
 label 8 is unused. Every material is a prebuilt `XA.Materials` entry.
 
 | Label | Material | Label | Material |
@@ -684,8 +698,8 @@ label 8 is unused. Every material is a prebuilt `XA.Materials` entry.
 
 # ╔═╡ 08020001-0000-4000-8000-000000000010
 begin
-    # The QRM-Thorax mid-slice as 2-D shapes, measured on the labelled 1600 × 1100 (0.2 mm)
-    # reference slice. Millimetres from the slice centre, +x to the image right and +y up:
+    # The QRM-Thorax mid-slice as 2-D shapes, measured on the labeled 1600 × 1100 (0.2 mm)
+    # reference slice. Millimeters from the slice center, +x to the image right and +y up:
     # the CT display orientation, sternum at the top and spine at the bottom.
     const QRM_GEOMETRY = (
         # |x/a|^n + |(y - yc)/b|^n ≤ 1, cut flat at the front and back (y range)
@@ -697,14 +711,14 @@ begin
         heart = (center = (0.0, 18.4), r = 55.2),
         # the four pure-material rods in the heart, as the reference slice has them (labels 9–12)
         heart_rods = (
-            (center = (0.0, 45.8), r = 7.5, label = 9),    # north: water
-            (center = (24.9, 20.7), r = 7.5, label = 10),  # east: lipid
-            (center = (0.0, -4.3), r = 7.5, label = 11),   # south: collagen
+            (center = (0.0, 45.8), r = 7.5, label = 9), # north: water
+            (center = (24.9, 20.7), r = 7.5, label = 10), # east: lipid
+            (center = (0.0, -4.3), r = 7.5, label = 11), # south: collagen
             (center = (-25.1, 20.7), r = 7.5, label = 12), # west: 5 mg/mL iodine
         ),
         lung_rods = (
             (center = (-91.4, 0.0), r = 7.5, label = 6), # water rod
-            (center = (90.2, 0.0), r = 7.5, label = 7),  # air rod
+            (center = (90.2, 0.0), r = 7.5, label = 7), # air rod
         ),
         # the spine; `cortex` is the thickness of the cortical-bone shell, mm
         vertebra = (center = (0.0, -53.3), r = 17.4, cortex = 0.6),
@@ -827,7 +841,7 @@ materials_dict = Dict{Int, BS.XA.Material}(
     4 => BS.XA.Materials.corticalbone,
     5 => BS.XA.Materials.marrow_red,
     6 => BS.XA.Materials.water, # water rod in the lung
-    7 => BS.XA.Materials.air,   # air rod
+    7 => BS.XA.Materials.air, # air rod
     # unused: the heart insert is soft tissue (label 3)
     8 => BS.XA.Materials.muscle,
     # Pure-material rod inserts
@@ -892,7 +906,7 @@ let
         QRM_GEOMETRY.lung_rods[2].center[2] - 11;
         text = "Air Rod",
         align = (:center, :top),
-        fontsize = 16,
+        fontsize = 26,
         color = COLORS.muted,
     )
 
@@ -957,11 +971,11 @@ end
 
 # ╔═╡ 08030001-0000-4000-8000-000000000001
 md"""
-## 2. The Scanner: Siemens NAEOTOM Alpha
+## 2. The Scanner: Siemens NAEOTOM Alpha (`PCCTScanner`)
 
 `NAEOTOM_ALPHA`, the documented constant, in its standard mode: native CdTe dexels at a
 0.34 × 0.364 mm pitch summed digitally 2 × 2 after counting (1376 columns of 0.373 mm and 144
-rows of 0.399 mm at the isocentre), an arc detector with the quarter-detector offset, a 50 cm
+rows of 0.399 mm at the isocenter), an arc detector with the quarter-detector offset, a 50 cm
 scan field behind the large-body bowtie, and a 1.6 mm CdTe sensor whose response (absorption,
 charge sharing, electronic noise, the anti-scatter grid) is BasisMonteCarlo's Geant4 table. The
 thresholds `T = [20, 35, 55, 70] keV` make four bins: **20–35, 35–55, 55–70 and above 70 keV**.
@@ -1012,7 +1026,7 @@ end
 
 # ╔═╡ 08030002-0000-4000-8000-000000000001
 md"""
-## 3. The Protocol: 140 kVp at the Physical Scan's Dose
+## 3. The Protocol: 140 kVp at the Physical Scan's Dose (`CTProtocol`)
 
 The protocol of the physical NAEOTOM Alpha Gammex scan: 140 kVp, 0.5 s rotation, 1200 views,
 5 mm collimation, 0.9 mm titanium added, 174 mA and a reported CTDIvol of 10.12 mGy. A tube's
@@ -1045,7 +1059,7 @@ protocol = alpha_protocol(174.0 * DOSE_SCALE);
 
 # ╔═╡ 08030003-0000-4000-8000-000000000001
 md"""
-## 4. Physics and Reconstruction Options
+## 4. Physics and Reconstruction Options (`SimOptions`, `ReconOptions`)
 
 A `PCCTScanner` selects the photon-counting path (per-bin sinograms, the Monte Carlo detector
 response, the Geant4 scatter kernels, pile-up); the detector-model settings live on the scanner,
@@ -1058,7 +1072,7 @@ response; the heel effect off.
 <details><summary><strong>View integration: five sub-views per view</strong></summary>
 
 A detector integrates while the gantry turns, so each view reads the transmitted intensity
-averaged over the arc it sweeps: a blur of the object, largest far from the isocentre, that the
+averaged over the arc it sweeps: a blur of the object, largest far from the isocenter, that the
 noise, counted once per view, does not share. `view_samples = 5` samples that arc with five
 sub-views per view (the midpoint rule), and `view_arc = 1.0` because a photon-counting detector
 reads for the whole view period.
@@ -1076,7 +1090,7 @@ simulating them afresh:
 | `calibration` | on | 9234 | fixing the spectral pair, never measured |
 | `measured` | on | 1234 | every result below |
 
-The reconstruction is notebook 07's centred 3-slice grid; the workspace adds the symmetric
+The reconstruction is notebook 07's centered 3-slice grid; the workspace adds the symmetric
 detector guard rows for full cone support.
 """
 
@@ -1107,7 +1121,7 @@ recon_opts = BS.ReconOptions(matrix_size = (512, 512, 3), fov_cm = 32.0, z_cm = 
 
 # ╔═╡ 08030004-0000-4000-8000-000000000001
 md"""
-## 5. Simulate: `simulate!` and `spectral_basis`
+## 5. Simulate (`simulate!`, `spectral_basis`)
 
 `simulate!` runs the whole photon-counting detector model on the GPU: polychromatic forward
 projection of every sub-view through the Monte Carlo detector response, the patient scatter (the
@@ -1206,7 +1220,7 @@ let
         | Quantity | Value |
         |---|---|
         | sinogram per bin | $(nc) columns × $(nr) rows × $(size(first(a.channels[:measured]), 3)) views |
-        | air counts per ray and view, centre ray (bins 1 to 4) | $(join(round.(Int, a.I0[c, r, :]), " / ")) |
+        | air counts per ray and view, center ray (bins 1 to 4) | $(join(round.(Int, a.I0[c, r, :]), " / ")) |
         | spectral basis | $(size(a.basis.Φ, 3)) energies, ray-resolved = $(a.basis.ray_resolved) |
         | largest relative mismatch of Σ Φ and I0 | $(fmt(a.basis.I0_relerr)) |
         | tube current | $(round(protocol.mA; digits = 1)) mA (174 mA × DOSE_SCALE = $(round(DOSE_SCALE; digits = 3))) |
@@ -1242,7 +1256,7 @@ let
     ]
 
     fig = Mke.Figure(size = (1500, 860))
-    top = canvas(fig[1, 1:5], (-0.6, 15.4, -2.4, 7.2))
+    top = canvas(fig[1, 1:5], (-0.6, 15.4, -3.4, 7.2))
     top.aspect = nothing
     top.title = "The 140 kVp Beam, Counted in Four Bins"
     beam = BS.dose_source(scanner, protocol)
@@ -1269,7 +1283,7 @@ let
     Mke.Label(
         fig[3, 1:5],
         "Central detector row of the measured draw, every view; one sinogram per bin.";
-        fontsize = 16,
+        fontsize = 26,
         color = COLORS.muted,
     )
     Mke.rowsize!(fig.layout, 1, Mke.Relative(0.3))
@@ -1278,7 +1292,7 @@ end
 
 # ╔═╡ 08030000-0000-4000-8000-0000000000f1
 md"""
-## 6. The VMI Chain
+## 6. The VMI Chain (`vmi_pipeline`)
 
 The denoiser is generalized HYPR-LR in both domains, `BS.SpectralHYPR()`, the chain of
 basis-spectral-denoising:
@@ -1472,17 +1486,17 @@ end
 # ╔═╡ 08030007-0000-4000-8000-000000000040
 let
     Mke.set_theme!(THEME)
-    fig = Mke.Figure(size = (1500, 1560))
+    fig = Mke.Figure(size = (1500, 1640))
 
-    # the chain inside vmi_pipeline, and where the two rows of panels below come from
+    # the chain inside vmi_pipeline: "Decompose" makes the sinograms below, "Image HYPR" the maps
     nodes = Dict(
         :bins => (0.0, 0.0, "Four Bins", "Corrected Counts"),
-        :hp => (3.4, 0.0, "Projection", "HYPR, 3 × 3", COLORS.cyan),
-        :dec => (6.8, 0.0, "Decompose", "K = 4, Max. Likelihood", COLORS.cyan),
-        :fdk => (10.2, 0.0, "FDK", "Pair Windows", COLORS.cyan),
-        :acnr => (13.6, 0.0, "ACNR", "On the Complement", COLORS.cyan),
-        :hi => (17.0, 0.0, "Image", "HYPR", COLORS.cyan),
-        :vmi => (20.4, 0.0, "VMIs", "50 to 140 keV", COLORS.green),
+        :hp => (5.3, 0.0, "Projection HYPR", "3 × 3", COLORS.cyan),
+        :dec => (10.6, 0.0, "Decompose", "The Basis Sinograms", COLORS.cyan),
+        :fdk => (15.9, 0.0, "FDK", "A Window Each", COLORS.cyan),
+        :acnr => (15.9, -1.7, "ACNR", "On the Complement", COLORS.cyan),
+        :hi => (10.6, -1.7, "Image HYPR", "The Basis Maps", COLORS.cyan),
+        :vmi => (5.3, -1.7, "VMIs", "50 to 140 keV", COLORS.green),
     )
     edges = [
         :bins => :hp,
@@ -1492,22 +1506,13 @@ let
         :acnr => :hi,
         :hi => :vmi,
     ]
-    chain = flow_chart!(
+    flow_chart!(
         fig[1, 1:4],
         nodes,
         edges;
-        limits = (-1.6, 22.0, -1.6, 0.9),
-        w = 2.9,
-        h = 1.2,
-    )
-    Mke.text!(
-        chain,
-        [6.8, 17.0],
-        [-0.8, -0.8];
-        text = ["Row 2: Basis Sinograms", "Row 3: Basis Maps"],
-        align = (:center, :top),
-        fontsize = 16,
-        color = COLORS.muted,
+        limits = (-2.35, 18.25, -2.45, 0.75),
+        w = 4.4,
+        h = 1.15,
     )
 
     # the decomposed sinograms, central detector row
@@ -1560,7 +1565,7 @@ let
         Mke.hidedecorations!(ax)
         Mke.Colorbar(fig[3, 2c]; colormap = :viridis, colorrange = window, label)
     end
-    Mke.rowsize!(fig.layout, 1, Mke.Relative(0.12))
+    Mke.rowsize!(fig.layout, 1, Mke.Relative(0.15))
     fig
 end
 
@@ -1627,7 +1632,7 @@ let
         fill(0.06, length(pcct_vmi_energies));
         text = ["$(round(Int, E)) keV" for E in pcct_vmi_energies],
         align = (:left, :bottom),
-        fontsize = 16,
+        fontsize = 26,
         color = COLORS.muted,
     )
     Mke.axislegend(ax; position = :rt)
@@ -1706,7 +1711,7 @@ begin
     roi_values(vol, roi) = Float64[vol[c, z] for z in axes(vol, 3) for c in roi]
 
     # Rod centroids from the phantom labels on the recon grid; the noise ROI sits at the
-    # centre of the rod cross, the mean of the four rod centroids.
+    # center of the rod cross, the mean of the four rod centroids.
     rod_rois = let
         mask_2d = phantom_in_recon[:, :, size(phantom_in_recon, 3) ÷ 2 + 1]
         nx, ny = size(mask_2d)
@@ -1771,7 +1776,7 @@ let
     ax = Mke.Axis(
         fig[1, 1];
         title = "Phantom Labels on the 70 keV VMI",
-        subtitle = "$(n_labels) Labels Resampled to the Reconstruction Grid (Nearest)",
+        subtitle = "$(n_labels) Labels, Nearest Voxel",
         xlabel = "x (mm)",
         ylabel = "y (mm)",
         aspect = Mke.DataAspect(),
@@ -1811,7 +1816,7 @@ let
             c[2] + 10.5 * direction[2];
             text = first(split(ROD_NAMES[k])),
             align,
-            fontsize = 18,
+            fontsize = 29,
             font = :bold,
             color = :white,
             strokecolor = :black,
@@ -1889,7 +1894,7 @@ let
             h;
             text = "$(round(h, digits = 1)) HU",
             align = (:center, h ≥ 0 ? :bottom : :top),
-            fontsize = 17,
+            fontsize = 27,
             offset = (0, h ≥ 0 ? 12 : -12),
         )
     end
@@ -1909,7 +1914,7 @@ end
 md"""
 ### Noise in the Heart
 
-The standard deviation of HU in a 7.5 mm ROI in the soft-tissue heart, at the centre of the four
+The standard deviation of HU in a 7.5 mm ROI in the soft-tissue heart, at the center of the four
 rods, at every VMI energy: how the chain carries noise from the basis pair into each VMI. It is
 measured on the difference of the measured VMI and the noise-free reference, in which any
 structure in the ROI (streaks, cupping) cancels; the labels give the measured VMI's mean HU.
@@ -1981,10 +1986,10 @@ let
     sketch = canvas(fig[1, 1], (-66, 66, -42, 80))
     sketch.title = "The Noise ROI"
     rods = QRM_GEOMETRY.heart_rods
-    centre = (mean(rod.center[1] for rod in rods), mean(rod.center[2] for rod in rods))
+    center = (mean(rod.center[1] for rod in rods), mean(rod.center[2] for rod in rods))
     heart_sketch!(
         sketch;
-        rois = [(centre, HEART_NOISE_ROI_RADIUS_PX * RECON_PIXEL_MM, "ROI")],
+        rois = [(center, HEART_NOISE_ROI_RADIUS_PX * RECON_PIXEL_MM, "ROI")],
     )
 
     Es = sort(collect(keys(vmi_noise_by_keV)))
@@ -2000,7 +2005,7 @@ let
     )
     Mke.scatterlines!(ax, Es, σd; color = COLORS.red, markersize = 18, linewidth = 3)
     for (E, σ, μ) in zip(Es, σd, μs)
-        # the noisiest point is labelled above, the rest below, clear of the line
+        # the noisiest point is labeled above, the rest below, clear of the line
         up = σ == maximum(σd)
         Mke.text!(
             ax,
@@ -2008,7 +2013,7 @@ let
             σ;
             text = "σ $(round(σ; digits = 1)) HU\nMean $(round(μ; digits = 1)) HU",
             align = (:center, up ? :bottom : :top),
-            fontsize = 16,
+            fontsize = 26,
             offset = (0, up ? 14 : -14),
         )
     end
@@ -2088,7 +2093,7 @@ md"""
 ### Measured vs Theoretical HU
 
 Every rod at every energy: measured (solid lines with circles), theory (dashed) and the
-noise-free reference (open diamonds), each rod in its colour.
+noise-free reference (open diamonds), each rod in its color.
 """
 
 # ╔═╡ 080b0001-0000-4000-8000-000000000031
