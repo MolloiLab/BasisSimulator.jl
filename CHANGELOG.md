@@ -12,6 +12,8 @@ onward they are written by hand, and releases are cut by hand — see
 
 ## [Unreleased]
 
+## [0.16.9](https://github.com/MolloiLab/BasisSimulator.jl/compare/v0.16.8...v0.16.9) (2026-12-31)
+
 ### Added
 
 - **Two more clinical scanners: `BRILLIANCE_ICT` (Philips Brilliance iCT) and `AQUILION_ONE` (Canon
