@@ -36,7 +36,8 @@ using Random
 using DelimitedFiles
 using Serialization
 using Unitful
-using FFTW
+import FFTL
+using PrecompileTools: @compile_workload
 import AcceleratedKernels as AK
 import XrayAttenuation as XA
 
@@ -336,5 +337,8 @@ include("reconstruction/vmi/image_domain_decomp.jl")
 # chain built on it: count-domain row/channel reduction → decomposition → T-LBF → anti-aliased
 # FDK → Kalender ACNR → two-basis synthesis.  The published estimator of notebooks 03/04/12.
 include("reconstruction/vmi/nchannel.jl")
+
+# Every reconstruction, run once in miniature while the package precompiles.
+include("precompile.jl")
 
 end # module

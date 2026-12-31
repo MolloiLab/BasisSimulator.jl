@@ -16,7 +16,7 @@ Paper is SILENT on (best guesses, all tunable):
 
 # Workspace
 
-Mono+ runs entirely on CPU (FFTW), so memory pressure is system RAM, not
+Mono+ runs entirely on CPU (FFTL), so memory pressure is system RAM, not
 GPU memory.  The workspace owns:
   • `lp_buf`   — vol-shape Float32 LP scratch (reused across calls).
   • `lp_opt`   — vol-shape Float32 LP(VMI_opt) cache (uniform-σ fast path).
@@ -32,8 +32,6 @@ Reference:
   Grant, Flohr, Krauss, Sedlmair, Thomas, Schmidt (2014)
   *Invest Radiol* 49(9):586–592.  DOI 10.1097/RLI.0000000000000060.
 """
-
-import FFTW
 
 # ════════════════════════════════════════════════════════════════════════
 #  Workspace
@@ -73,7 +71,7 @@ Allocate the Mono+ workspace on the same backend as `vol_template`.
 # Keyword arguments
 - `n_energies`    : number of target energies — sizes `out_vols`.
 - `mem_budget_GB` : explicit budget override.  `nothing` = auto-probe via
-  `Sys.free_memory() · 0.6`.  Even though Mono+ runs on CPU (FFTW), the
+  `Sys.free_memory() · 0.6`.  Even though Mono+ runs on CPU (FFTL), the
   output volumes can be large enough on big inputs to OOM the host —
   the constructor will retry-with-shrink-on-failure.
 
@@ -238,7 +236,7 @@ function apply_mono_plus!(
         kernel = _kernel_for(σ)
         Threads.@threads for k in 1:nz
             slice = Float64.(@view img[:, :, k])
-            dst[:, :, k] .= Float32.(real.(FFTW.ifft(FFTW.fft(slice) .* kernel)))
+            dst[:, :, k] .= Float32.(real.(FFTL.ifft(FFTL.fft(slice) .* kernel)))
         end
         return dst
     end
@@ -447,7 +445,7 @@ function apply_mono_plus_regression!(
         kernel = _kernel_for(σ)
         Threads.@threads for k in 1:nz
             slice = Float64.(@view img[:, :, k])
-            dst[:, :, k] .= Float32.(real.(FFTW.ifft(FFTW.fft(slice) .* kernel)))
+            dst[:, :, k] .= Float32.(real.(FFTL.ifft(FFTL.fft(slice) .* kernel)))
         end
         return dst
     end

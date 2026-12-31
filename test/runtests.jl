@@ -22,6 +22,7 @@ include("scatter_library.jl")
     end
     @testset "detector/" begin
         include("scatter.jl")
+        include("gpu_float32.jl")
         include("detector.jl")
         include("detector_offset.jl")
         include("eict_signal.jl")

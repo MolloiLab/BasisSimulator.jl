@@ -494,9 +494,10 @@ end
     return norm * accum
 end
 
-# Four adjacent arc-detector rows share the complete column/view setup and the
-# transaxial voxel traversal.  Each accumulator still observes voxel
-# contributions in the scalar kernel's exact `il -> it -> ip` order.
+# Four adjacent arc-detector rows share the complete column/view setup and the transaxial voxel
+# traversal, in the arithmetic of `_dd_plen_walk` (dd_fast.jl): the footprint's edges are straight
+# lines in the depth, in voxels from the volume's centre. `support_radius_sq > 0` says that the volume
+# is zero outside that circle, and the walk keeps to the slabs where the footprint can meet it.
 @inline function _dd_trace_rows4(
     volume::AbstractArray{T, 3},
     col::Int32,
@@ -526,9 +527,10 @@ end
     vy::T,
     vz::T,
     dγ::T,
+    support_radius_sq::T,
 ) where {T}
     (
-        valid_x,
+        valid,
         vertical,
         s_long,
         s_tran,
@@ -539,7 +541,7 @@ end
         scale_col,
         n_t,
         v_t,
-        vmin_t,
+        _,
         n_long,
         v_long,
         vmin_long,
@@ -564,144 +566,107 @@ end
         true,
         dγ,
     )
-
-    row2 = row1 + Int32(1)
-    row3 = row1 + Int32(2)
-    row4 = row1 + Int32(3)
-    use1 = row1 <= n_rows
-    use2 = row2 <= n_rows
-    use3 = row3 <= n_rows
-    use4 = row4 <= n_rows
-    valid1, dZlo1, dZhi1, norm1 = _dd_row_setup(
-        row1,
-        sz,
-        dcz,
-        vvz,
-        mag,
-        prs,
-        row_center,
-        scale_col,
-        s_long,
-        deltaT,
-        v_long,
-        detXstep,
-    )
-    valid2, dZlo2, dZhi2, norm2 = _dd_row_setup(
-        row2,
-        sz,
-        dcz,
-        vvz,
-        mag,
-        prs,
-        row_center,
-        scale_col,
-        s_long,
-        deltaT,
-        v_long,
-        detXstep,
-    )
-    valid3, dZlo3, dZhi3, norm3 = _dd_row_setup(
-        row3,
-        sz,
-        dcz,
-        vvz,
-        mag,
-        prs,
-        row_center,
-        scale_col,
-        s_long,
-        deltaT,
-        v_long,
-        detXstep,
-    )
-    valid4, dZlo4, dZhi4, norm4 = _dd_row_setup(
-        row4,
-        sz,
-        dcz,
-        vvz,
-        mag,
-        prs,
-        row_center,
-        scale_col,
-        s_long,
-        deltaT,
-        v_long,
-        detXstep,
-    )
-    valid1 = valid_x && valid1 && use1
-    valid2 = valid_x && valid2 && use2
-    valid3 = valid_x && valid3 && use3
-    valid4 = valid_x && valid4 && use4
-
-    acc1 = zero(T)
-    acc2 = zero(T)
-    acc3 = zero(T)
-    acc4 = zero(T)
+    acc = ntuple(_ -> zero(T), Val(4))
+    valid || return acc
+    half = T(0.5)
+    inv_long = one(T) / s_long
     il = Int32(1)
-    while il <= n_long
-        lp = fma(T(il) - T(0.5), v_long, vmin_long)
-        mag_fac = s_long / (s_long - lp)
-        inv_mf = one(T) / mag_fac
-        it_s, it_e = _dd_bounds(dXlo, dXhi, s_tran, vmin_t, v_t, inv_mf, n_t)
-        ip_s1, ip_e1 = _dd_bounds(dZlo1, dZhi1, sz, vmin_z, vz, inv_mf, nz)
-        ip_s2, ip_e2 = _dd_bounds(dZlo2, dZhi2, sz, vmin_z, vz, inv_mf, nz)
-        ip_s3, ip_e3 = _dd_bounds(dZlo3, dZhi3, sz, vmin_z, vz, inv_mf, nz)
-        ip_s4, ip_e4 = _dd_bounds(dZlo4, dZhi4, sz, vmin_z, vz, inv_mf, nz)
+    il_end = n_long
+    if support_radius_sq > zero(T)
+        # the footprint's centre line `tm + q·lp` against the circle, widened by its width and two voxels
+        tm = half * (dXlo + dXhi)
+        q = (s_tran - tm) * inv_long
+        reach = sqrt(support_radius_sq) + detXstep + T(2) * (v_t + v_long)
+        a = fma(q, q, one(T))
+        disc = fma(tm * q, tm * q, -a * fma(tm, tm, -reach * reach))
+        disc > zero(T) || return acc
+        root = sqrt(disc)
+        first_slab = floor(((-tm * q - root) / a - vmin_long) / v_long + half)
+        last_slab = ceil(((-tm * q + root) / a - vmin_long) / v_long + half)
+        il = max(il, unsafe_trunc(Int32, max(first_slab, zero(T))))
+        il_end = min(il_end, unsafe_trunc(Int32, max(last_slab, zero(T))))
+    end
 
-        it = it_s
-        while it <= it_e
-            t0 = _dd_edge(s_tran, vmin_t, T(it - Int32(1)), v_t, mag_fac)
-            t1 = _dd_edge(s_tran, vmin_t, T(it), v_t, mag_fac)
-            ox = _dd_overlap(dXlo, dXhi, min(t0, t1), max(t0, t1))
-            if ox > zero(T)
+    inv_t = one(T) / v_t
+    inv_z = one(T) / vz
+    tlo = dXlo * inv_t
+    thi = dXhi * inv_t
+    slope_tlo = (s_tran - dXlo) * inv_long * inv_t
+    slope_thi = (s_tran - dXhi) * inv_long * inv_t
+    # the rows' five edges, evenly spaced on the iso-plane
+    step = scale_col * prs * mag * vvz
+    edge1 = fma(T(row1) - half - row_center, step, fma(scale_col, dcz - sz, sz))
+    slope_edge1 = (sz - edge1) * inv_long * inv_z
+    slope_step = -step * inv_long * inv_z
+    area = v_t * vz # of a voxel's face
+    half_t = T(n_t) * half
+    half_z = T(nz) * half
+    while il <= il_end
+        lp = fma(T(il) - half, v_long, vmin_long)
+        t_lo = max(fma(slope_tlo, lp, tlo), -half_t)
+        t_hi = min(fma(slope_thi, lp, thi), half_t)
+        if t_hi > t_lo
+            inv_m = (s_long - lp) * inv_long # one over the slab's magnification
+            face = area / (inv_m * inv_m)    # a voxel's face, projected onto the iso-plane
+            z1 = fma(slope_edge1, lp, edge1 * inv_z)
+            dz = fma(slope_step, lp, step * inv_z)
+            it = unsafe_trunc(Int32, t_lo + half_t)
+            while T(it) - half_t < t_hi
+                ox = (min(t_hi, T(it + Int32(1)) - half_t) - max(t_lo, T(it) - half_t)) *
+                    face
+                it += Int32(1)
                 ixv = vertical ? it : il
                 iyv = vertical ? il : it
-                if valid1
-                    ip = ip_s1
-                    while ip <= ip_e1
-                        z0 = _dd_edge(sz, vmin_z, T(ip - Int32(1)), vz, mag_fac)
-                        z1 = _dd_edge(sz, vmin_z, T(ip), vz, mag_fac)
-                        oz = _dd_overlap(dZlo1, dZhi1, min(z0, z1), max(z0, z1))
-                        oz > zero(T) && (acc1 = fma(ox * oz, volume[ixv, iyv, ip], acc1))
-                        ip += Int32(1)
-                    end
-                end
-                if valid2
-                    ip = ip_s2
-                    while ip <= ip_e2
-                        z0 = _dd_edge(sz, vmin_z, T(ip - Int32(1)), vz, mag_fac)
-                        z1 = _dd_edge(sz, vmin_z, T(ip), vz, mag_fac)
-                        oz = _dd_overlap(dZlo2, dZhi2, min(z0, z1), max(z0, z1))
-                        oz > zero(T) && (acc2 = fma(ox * oz, volume[ixv, iyv, ip], acc2))
-                        ip += Int32(1)
-                    end
-                end
-                if valid3
-                    ip = ip_s3
-                    while ip <= ip_e3
-                        z0 = _dd_edge(sz, vmin_z, T(ip - Int32(1)), vz, mag_fac)
-                        z1 = _dd_edge(sz, vmin_z, T(ip), vz, mag_fac)
-                        oz = _dd_overlap(dZlo3, dZhi3, min(z0, z1), max(z0, z1))
-                        oz > zero(T) && (acc3 = fma(ox * oz, volume[ixv, iyv, ip], acc3))
-                        ip += Int32(1)
-                    end
-                end
-                if valid4
-                    ip = ip_s4
-                    while ip <= ip_e4
-                        z0 = _dd_edge(sz, vmin_z, T(ip - Int32(1)), vz, mag_fac)
-                        z1 = _dd_edge(sz, vmin_z, T(ip), vz, mag_fac)
-                        oz = _dd_overlap(dZlo4, dZhi4, min(z0, z1), max(z0, z1))
-                        oz > zero(T) && (acc4 = fma(ox * oz, volume[ixv, iyv, ip], acc4))
-                        ip += Int32(1)
-                    end
+                so_far = acc # assigned once, so the closure does not box it
+                acc = ntuple(Val(4)) do k
+                    row = Int32(k - 1)
+                    row1 + row <= n_rows || return so_far[k]
+                    a_z = fma(T(row), dz, z1)
+                    b_z = fma(T(row + Int32(1)), dz, z1)
+                    fma(
+                        ox,
+                        _dd_z_run(volume, ixv, iyv, min(a_z, b_z), max(a_z, b_z), half_z),
+                        so_far[k],
+                    )
                 end
             end
-            it += Int32(1)
         end
         il += Int32(1)
     end
-    return (norm1 * acc1, norm2 * acc2, norm3 * acc3, norm4 * acc4)
+    total = acc
+    return ntuple(Val(4)) do k
+        row1 + Int32(k - 1) <= n_rows || return zero(T)
+        setup = _dd_row_setup(
+            row1 + Int32(k - 1),
+            sz,
+            dcz,
+            vvz,
+            mag,
+            prs,
+            row_center,
+            scale_col,
+            s_long,
+            deltaT,
+            v_long,
+            detXstep,
+        )
+        setup[4] * total[k]
+    end
+end
+
+# The volume's values along z at (ix, iy) times their overlaps with [z_lo, z_hi], in voxels from the centre.
+@inline function _dd_z_run(volume, ix, iy, z_lo::T, z_hi::T, half_z::T) where {T}
+    z_lo = max(z_lo, -half_z)
+    z_hi = min(z_hi, half_z)
+    acc = zero(T)
+    z_hi > z_lo || return acc
+    ip = unsafe_trunc(Int32, z_lo + half_z)
+    while T(ip) - half_z < z_hi
+        oz = min(z_hi, T(ip + Int32(1)) - half_z) - max(z_lo, T(ip) - half_z)
+        ip += Int32(1)
+        acc = fma(oz, volume[ix, iy, ip], acc)
+    end
+    return acc
 end
 
 # -----------------------------------------------------------------------------
@@ -803,7 +768,8 @@ function dd_forward_project!(
     return sinogram
 end
 
-# HIR-only arc fast path: four detector rows share one column/view DD setup.
+# HIR-only arc fast path: four detector rows share one column/view DD setup. `circular_support`: the
+# volume is zero outside the circle its grid encloses, as every HIR iterate is.
 # The public `dd_forward_project!` remains the generic reference entry point.
 function _dd_forward_project_arc_rowtile4!(
     sinogram::AbstractArray{T, 3},
@@ -814,6 +780,7 @@ function _dd_forward_project_arc_rowtile4!(
     ws_detector_u = nothing,
     ws_detector_v = nothing,
     volume_extent::Union{Nothing, NTuple{3, Float64}} = nothing,
+    circular_support::Bool = false,
 ) where {T <: AbstractFloat}
     is_arc(geom) || return dd_forward_project!(
         sinogram,
@@ -850,8 +817,10 @@ function _dd_forward_project_arc_rowtile4!(
     dc = _dd_geom_array(ws_detector_centers, volume, geom.detector_centers, T)
     du = _dd_geom_array(ws_detector_u, volume, geom.detector_u, T)
     dv = _dd_geom_array(ws_detector_v, volume, geom.detector_v, T)
+    support_radius_sq = circular_support ? T(min(bounds[1], bounds[2]) / 2)^2 : zero(T)
     let sino = sinogram,
         vol = volume,
+        support_radius_sq = support_radius_sq,
         sp = sp,
         dc = dc,
         du = du,
@@ -914,6 +883,7 @@ function _dd_forward_project_arc_rowtile4!(
                 vsy,
                 vsz,
                 dγ,
+                support_radius_sq,
             )
             sino[col, row1, angle] = a1
             row2 <= nr && (sino[col, row2, angle] = a2)

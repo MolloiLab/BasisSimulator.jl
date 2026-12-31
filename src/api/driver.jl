@@ -1378,17 +1378,26 @@ function _hir_continue_z!(work::AbstractArray{T, 3}, output_z) where {T}
     return work
 end
 
-"Place a caller's initial volume (the requested grid) into its window of the work grid."
+"""
+Place a caller's initial volume (the requested grid) into its window of the work grid, inside the
+requested reconstruction circle: in the corners beyond it an image holds the constant of
+`apply_fov_mask!`, not an estimate, and the work grid keeps its own FDK there.
+"""
 function _hir_seed_work!(
     work::AbstractArray{T, 3},
     init::AbstractArray{T, 3},
     output_x,
     output_y,
     output_z,
+    geom::CTGeometry,
 ) where {T}
     work === init && return work
     nx = Int32(size(init, 1))
     ny = Int32(size(init, 2))
+    # half-pixels from the centre, in units of the circle's radius
+    radius = min(geom.fov[1], geom.fov[2]) / 2
+    sx = T(geom.fov[1] / nx / 2 / radius)
+    sy = T(geom.fov[2] / ny / 2 / radius)
     x0 = Int32(first(output_x))
     y0 = Int32(first(output_y))
     z0 = Int32(first(output_z))
@@ -1398,7 +1407,11 @@ function _hir_seed_work!(
         i = (idx0 % nx) + Int32(1)
         j = ((idx0 ÷ nx) % ny) + Int32(1)
         k = (idx0 ÷ (nx * ny)) + Int32(1)
-        work[x0 + i - Int32(1), y0 + j - Int32(1), z0 + k - Int32(1)] = init[idx]
+        x = T(Int32(2) * i - Int32(1) - nx) * sx
+        y = T(Int32(2) * j - Int32(1) - ny) * sy
+        if x * x + y * y <= one(T)
+            work[x0 + i - Int32(1), y0 + j - Int32(1), z0 + k - Int32(1)] = init[idx]
+        end
     end
     return _hir_continue_z!(work, output_z)
 end
@@ -1497,7 +1510,7 @@ workspace creation time — no runtime overrides on this hot path.
 
 # Keyword Arguments
 - `init_volume`: Optional warm-start volume on the requested grid (same shape as `ws.volume`).
-  It replaces the FDK seed inside the requested window only: the rest of HIR's support (the
+  It replaces the FDK seed inside the requested circle only: the rest of HIR's support (the
   patient outside the requested circle, the cone halo along z) is still seeded by FDK from the
   sinogram, so the model holds everything the detector saw. The caller's array is unchanged.
 - `air_reference`: Optional 2D array `[n_cols, n_rows]` of bowtie air
@@ -1627,7 +1640,14 @@ function reconstruct!(
             )
         end
         copyto!(ws.volume, init_volume)
-        _hir_seed_work!(model_volume, ws.volume, ws.output_x, ws.output_y, ws.output_z)
+        _hir_seed_work!(
+            model_volume,
+            ws.volume,
+            ws.output_x,
+            ws.output_y,
+            ws.output_z,
+            geom,
+        )
     end
 
     # ─── Step 2: OS-PWLS refinement with Huber regularization ───
@@ -1744,6 +1764,7 @@ function reconstruct!(
                 ax_view,
                 model_volume,
                 geom_s;
+                circular_support = true,
                 ws_source_positions = ws.subset_geom_source_positions[s],
                 ws_detector_centers = ws.subset_geom_detector_centers[s],
                 ws_detector_u = ws.subset_geom_detector_u[s],

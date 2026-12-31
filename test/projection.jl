@@ -113,7 +113,18 @@ end
         if shape === :arc
             Ax_tiled = similar(Ax)
             BS._dd_forward_project_arc_rowtile4!(Ax_tiled, x, geom)
-            @test Ax_tiled == Ax
+            @test Ax_tiled ≈ Ax rtol = 1.0e-12
+            # a volume that is zero outside the circle, walked inside it only
+            inside = [hypot(i - 5, j - 5) <= 4.5 for i in 1:9, j in 1:9, _ in 1:5]
+            full = BS.dd_forward_project(x .* inside, geom)
+            clipped = similar(Ax)
+            BS._dd_forward_project_arc_rowtile4!(
+                clipped,
+                x .* inside,
+                geom;
+                circular_support = true,
+            )
+            @test clipped ≈ full rtol = 1.0e-12
         end
         Aty = zeros(Float64, size(x))
         BS.dd_backproject!(Aty, y, geom)
@@ -128,11 +139,11 @@ end
 
         if shape === :arc
             # The HIR hot path tiles an arbitrary active z range four planes
-            # at a time.  It must preserve the scalar kernel's per-plane sum
-            # order, including a nonzero range offset and a partial last tile.
+            # at a time.  It must give the scalar kernel's planes, including a
+            # nonzero range offset and a partial last tile.
             tiled = fill(NaN, size(Aty))
             BS.dd_backproject!(tiled, y, geom; active_z = 2:4)
-            @test tiled[:, :, 2:4] == Aty[:, :, 2:4]
+            @test tiled[:, :, 2:4] ≈ Aty[:, :, 2:4] rtol = 1.0e-12
             @test all(isnan, tiled[:, :, 1])
             @test all(isnan, tiled[:, :, 5])
         end

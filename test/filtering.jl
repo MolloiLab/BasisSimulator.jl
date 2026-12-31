@@ -1,6 +1,6 @@
 # The FBP kernel: exact frequency-domain windows, and the bandlimit that ties them to the image
 # grid rather than to the detector.
-using FFTW: fft
+using FFTL: fft
 
 @testset "frequency windows" begin
     for F in (

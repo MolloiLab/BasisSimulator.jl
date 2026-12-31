@@ -823,6 +823,11 @@ end
 const _LOG_FACTORIAL_TABLE = Tuple(
     Float64[sum(log(j) for j in 1:k; init = 0.0) for k in 0:20]
 )
+const _LOG_FACTORIAL_TABLE_32 = Float32.(_LOG_FACTORIAL_TABLE)
+
+# The table in the caller's precision: a GPU kernel must not touch Float64, which Metal does not have.
+@inline _log_factorials(::Type{Float32}) = _LOG_FACTORIAL_TABLE_32
+@inline _log_factorials(::Type{T}) where {T <: AbstractFloat} = _LOG_FACTORIAL_TABLE
 
 function _log_factorial(k::Int)
     k <= 20 && return @inbounds _LOG_FACTORIAL_TABLE[k + 1]
@@ -839,7 +844,7 @@ end
 @inline function _log_poisson_pmf(k::T, λ::T) where {T <: AbstractFloat}
     k <= 20 && return k * log(λ) -
         λ -
-        T(@inbounds _LOG_FACTORIAL_TABLE[unsafe_trunc(Int, k) + 1])
+        T(@inbounds _log_factorials(T)[unsafe_trunc(Int, k) + 1])
     invk = inv(k)
     t = (λ - k) * invk
     return k * (log1p(t) - t) -

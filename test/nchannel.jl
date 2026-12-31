@@ -394,11 +394,16 @@ end
         basis.normal_WW,
         controls,
     )
-    @test ours[1] == theirs[1]                         # iodine, bit for bit
-    @test ours[2] == theirs[2]                         # water
-    @test ours[3:5] == theirs[3:5]                     # Fisher information
-    @test ours[6] == theirs[6] && ours[7] == theirs[7] # quality flags, score
-    @test ours[8] == theirs[8] && ours[9] == theirs[9] # iteration counts
+    # the same estimate, to a small part of each ray's own statistical error (the CRLB of its Fisher
+    # information): the package reaches the published solution with fewer evaluations of the model
+    FAA, FAC, FCC = Float64.(theirs[3]), Float64.(theirs[4]), Float64.(theirs[5])
+    det = @. FAA * FCC - FAC^2
+    @test maximum(abs.(ours[1] .- theirs[1]) ./ sqrt.(FCC ./ det)) < 5.0e-3 # iodine
+    @test maximum(abs.(ours[2] .- theirs[2]) ./ sqrt.(FAA ./ det)) < 5.0e-3 # water
+    @test all(isapprox(ours[k], theirs[k]; rtol = 1.0e-3) for k in 3:5) # Fisher information
+    @test ours[6] == theirs[6] # quality flags
+    @test maximum(ours[7]) < 1.0e-2 # score at the solution
+    @test all(ours[8] .<= theirs[8] .+ 1) # outer iterations
 
     expected = BS.total_expected_counts(ours[1], ours[2], basis.Φ, basis.μρ_I, basis.μρ_W)
     measured = BS.total_measured_counts(channels, basis.I0)

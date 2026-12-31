@@ -28,8 +28,6 @@ Reference:
   Kalender, Klotz, Kostaridou (1988) IEEE TMI 7(3):218–224.
 """
 
-import FFTW
-
 """
     apply_acnr!(sino_a, sino_b;
                 c_a, c_b,
@@ -99,7 +97,7 @@ function apply_acnr!(
     s_smooth = similar(s_orth)
     Threads.@threads for k in 1:n3
         slice = Float64.(@view s_orth[:, :, k])
-        s_smooth[:, :, k] .= real.(FFTW.ifft(FFTW.fft(slice) .* transfer))
+        s_smooth[:, :, k] .= real.(FFTL.ifft(FFTL.fft(slice) .* transfer))
     end
     dt = time() - t0
 
@@ -352,106 +350,94 @@ function apply_acnr_kalender!(
     beta_max::Real = 8.0,
     passes::Int = 2,
 ) where {T <: AbstractFloat}
+    size(W) == size(I) ||
+        throw(DimensionMismatch("water $(size(W)) and iodine $(size(I)) differ"))
+    σ = Float64(hp_sigma_px)
+    r = max(2, ceil(Int, 3σ))
+    g = exp.(-(collect(-r:r).^2) ./ (2σ^2))
+    taps = copyto!(similar(W, T, 2r + 1), T.(g ./ sum(g)))
+    hW, hI, tmp = similar(W), similar(W), similar(W)
+
     # Multi-pass: the one-sided clamp on a NOISY local β̂ under-corrects on
     # average (β̂ > 0 pixels keep their full anti-correlated noise), leaving
     # residual C_WI < 0 that puts the VMI noise-vs-keV minimum inside the
     # clinical range (tail flips up at 140 keV).  Each pass shrinks the
     # residual geometrically; the correction stays a per-pixel linear
     # combination — zero signal smoothing regardless of pass count.
-    if passes > 1
+    try
         info = nothing
-        for _ in 1:passes
-            info = apply_acnr_kalender!(
-                W,
-                I;
-                hp_sigma_px = hp_sigma_px,
-                window = window,
-                beta_max = beta_max,
-                passes = 1,
+        for _ in 1:max(passes, 1)
+            _acnr_highpass!(hW, tmp, W, taps, r)
+            _acnr_highpass!(hI, tmp, I, taps, r)
+            sWW, sII = sum(abs2, hW), sum(abs2, hI)
+            # Variance-limited regression bound (Kalender's original): |β| may not
+            # exceed the GLOBAL HF noise ratio — an unbounded local β̂ overshoots on
+            # noisy covariance estimates, over-subtracting until the residual pair
+            # is positively correlated (the VMI noise-vs-keV tail flips upward).
+            βmaxI = min(T(beta_max), sqrt(sII / max(sWW, T(1.0e-30))))
+            βmaxW = min(T(beta_max), sqrt(sWW / max(sII, T(1.0e-30))))
+            _acnr_regress!(W, I, hW, hI, window, βmaxI, βmaxW)
+            info = (
+                ρ_hp = dot(vec(hW), vec(hI)) / sqrt(max(sWW * sII, T(1.0e-30))),
+                σ_hW = sqrt(sWW / length(hW)),
+                σ_hI = sqrt(sII / length(hI)),
             )
         end
         return info
+    finally
+        release_backend!((hW, hI, tmp, taps); collect = false)
     end
+end
 
-    nx, ny, nz = size(W)
-    # high-pass via small separable Gaussian (CPU FFT fine — done once)
-    G(vol) = begin
-        out = similar(vol)
-        σ = Float64(hp_sigma_px)
-        r = max(2, ceil(Int, 3σ))
-        k = T.(exp.(-(collect(-r:r).^2) ./ (2σ^2)))
-        k ./= sum(k)
-        tmp = similar(vol)
-        # x
-        for z in 1:nz, j in 1:ny, i in 1:nx
-            acc = zero(T)
-            for t in -r:r
-                ii = clamp(i + t, 1, nx)
-                acc += k[t + r + 1] * vol[ii, j, z]
-            end
-            tmp[i, j, z] = acc
+# `h = x − G(x)` within each slice, `G` a separable Gaussian with its edges clamped.
+function _acnr_highpass!(h, tmp, x, taps, r)
+    nx, ny = size(x, 1), size(x, 2)
+    _foreachindex(tmp) do idx
+        i = (idx - 1) % nx + 1
+        row = idx - i
+        acc = zero(eltype(tmp))
+        for t in -r:r
+            acc += taps[t + r + 1] * x[row + clamp(i + t, 1, nx)]
         end
-        # y
-        for z in 1:nz, j in 1:ny, i in 1:nx
-            acc = zero(T)
-            for t in -r:r
-                jj = clamp(j + t, 1, ny)
-                acc += k[t + r + 1] * tmp[i, jj, z]
-            end
-            out[i, j, z] = acc
-        end
-        out
+        tmp[idx] = acc
     end
-
-    Wc = Array(W)
-    Ic = Array(I)
-    hW = Wc .- G(Wc)
-    hI = Ic .- G(Ic)
-
-    w = window
-    # Variance-limited regression bound (Kalender's original): |β| may not
-    # exceed the GLOBAL HF noise ratio — an unbounded local β̂ overshoots on
-    # noisy covariance estimates, over-subtracting until the residual pair
-    # is positively correlated (the VMI noise-vs-keV tail flips upward).
-    λ_I = sqrt(sum(abs2, hI) / max(sum(abs2, hW), T(1.0e-30)))
-    λ_W = sqrt(sum(abs2, hW) / max(sum(abs2, hI), T(1.0e-30)))
-    βmaxI = min(T(beta_max), λ_I)
-    βmaxW = min(T(beta_max), λ_W)
-    outW = copy(Wc)
-    outI = copy(Ic)
-    for z in 1:nz
-        for j in 1:ny, i in 1:nx
-            sWW = zero(T)
-            sII = zero(T)
-            sWI = zero(T)
-            n = 0
-            for dj in -w:w, di in -w:w
-                ii = i + di
-                jj = j + dj
-                (1 <= ii <= nx && 1 <= jj <= ny) || continue
-                a = hW[ii, jj, z]
-                b = hI[ii, jj, z]
-                sWW += a * a
-                sII += b * b
-                sWI += a * b
-                n += 1
-            end
-            # regression of hI on hW (for I) and hW on hI (for W), clamped ≤ 0
-            βI = clamp(sWI / max(sWW, T(1.0e-20)), -βmaxI, zero(T))
-            βW = clamp(sWI / max(sII, T(1.0e-20)), -βmaxW, zero(T))
-            outI[i, j, z] = Ic[i, j, z] - βI * hW[i, j, z]
-            outW[i, j, z] = Wc[i, j, z] - βW * hI[i, j, z]
+    _foreachindex(h) do idx
+        j = ((idx - 1) ÷ nx) % ny + 1
+        acc = zero(eltype(h))
+        for t in -r:r
+            acc += taps[t + r + 1] * tmp[idx + (clamp(j + t, 1, ny) - j) * nx]
         end
+        h[idx] = x[idx] - acc
     end
-    copyto!(W, outW)
-    copyto!(I, outI)
+    return h
+end
 
-    ρ = sum(hW .* hI) / sqrt(max(sum(hW.^2) * sum(hI.^2), T(1.0e-30)))
-    return (
-        ρ_hp = ρ,
-        σ_hW = sqrt(sum(hW.^2) / length(hW)),
-        σ_hI = sqrt(sum(hI.^2) / length(hI)),
-    )
+# Each pixel's correction from the regression of one high-pass channel on the other over its
+# `(2w + 1)²` window, the slope clamped to `[−βmax, 0]`. Only `hW` and `hI` are read from the
+# neighbours, so `W` and `I` are corrected in place.
+function _acnr_regress!(W, I, hW, hI, w, βmaxI::T, βmaxW::T) where {T}
+    nx, ny = size(W, 1), size(W, 2)
+    _foreachindex(W) do idx
+        i = (idx - 1) % nx + 1
+        j = ((idx - 1) ÷ nx) % ny + 1
+        sWW = zero(T)
+        sII = zero(T)
+        sWI = zero(T)
+        for jj in max(1, j - w):min(ny, j + w), ii in max(1, i - w):min(nx, i + w)
+            at = idx + (ii - i) + (jj - j) * nx
+            a = hW[at]
+            b = hI[at]
+            sWW += a * a
+            sII += b * b
+            sWI += a * b
+        end
+        # regression of hI on hW (for I) and of hW on hI (for W), clamped ≤ 0
+        βI = clamp(sWI / max(sWW, T(1.0e-20)), -βmaxI, zero(T))
+        βW = clamp(sWI / max(sII, T(1.0e-20)), -βmaxW, zero(T))
+        I[idx] -= βI * hW[idx]
+        W[idx] -= βW * hI[idx]
+    end
+    return W
 end
 
 export apply_acnr_kalender!

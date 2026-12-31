@@ -30,7 +30,7 @@ function erode_mask_2d(mask2d::AbstractMatrix{Bool}; erode_px::Real)
     fx = [min(i - 1, nx - (i - 1)) / nx for i in 1:nx]
     fy = [min(j - 1, ny - (j - 1)) / ny for j in 1:ny]
     kernel = [exp(-2π^2 * σ² * (fx[i]^2 + fy[j]^2)) for i in 1:nx, j in 1:ny]
-    blurred = real.(FFTW.ifft(FFTW.fft(Float64.(mask2d)) .* kernel))
+    blurred = real.(FFTL.ifft(FFTL.fft(Float64.(mask2d)) .* kernel))
     blurred .≥ 0.999
 end
 

@@ -66,6 +66,21 @@ end
     end
 end
 
+@testset "hypr_lr at an object's edge" begin
+    # a ray whose neighbours have quite different totals keeps nearly all the weight, and has no
+    # slope to fit: its split is its own
+    nc, nv = 24, 12
+    I0 = fill(1.0e5, 1, 1, 2)
+    step = [fill(Float32(i <= 12 ? 0.0 : h), 1, nv) for i in 1:nc, h in (2.0, 5.0)]
+    channels = [permutedims(cat(step[:, k]...; dims = 3), (3, 1, 2)) for k in 1:2]
+    for tilt in (0.0f0, 0.02f0, 0.2f0)
+        input = [c .+ tilt .* reshape(Float32.(1:nc), nc, 1, 1) for c in channels]
+        out = BS.hypr_lr(input, I0; view_stride = 2)
+        @test all(o -> all(isfinite, o), out)
+        @test maximum(abs, out[1] .- input[1]) < 0.02
+    end
+end
+
 @testset "local linear split follows a gradient" begin
     # the split varies linearly along the columns; a locally constant fit is biased at the
     # detector edge (an asymmetric window), the local linear one is not
