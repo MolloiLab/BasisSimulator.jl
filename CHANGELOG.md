@@ -24,11 +24,12 @@ onward they are written by hand, and releases are cut by hand — see
 
 ### Changed
 
-- **Reconstruction is about 3 times as fast on a GPU.** On an L40S, a NAEOTOM Alpha acquisition
-  (1376 × 17 × 1200 × 4 bins, 12 slices): the denoised VMI chain takes 4.4 s (was 24.7 s), HIR at four VMI
-  energies 7.1 s (was 21.2 s), one HIR image 1.2 s (was 1.9 s), and the process peaks at 6.4 GiB of
-  memory (was 8.9 GiB). FBP is unchanged. FBP and HIR images agree to 1.5e-6 cm⁻¹; VMIs agree to 0.01 HU on
-  average, with single pixels at the rim of the field of view up to 2.8 HU apart at 40 keV.
+- **Spectral and iterative reconstruction are about 3 to 5 times as fast on a GPU.** On an RTX PRO 6000, a
+  NAEOTOM Alpha acquisition (1376 × 17 × 1200 × 4 bins, 12 slices): the denoised VMI chain takes 3.5 s
+  (was 19.4 s) and HIR at four VMI energies 4.6 s (was 16.4 s); one HIR image takes 1.3 s (was 1.6 s). FBP is
+  unchanged. Peak host memory falls from 8.6 to 6.7 GiB. FBP and HIR images agree to 1.5e-6 cm⁻¹; VMIs agree
+  to 0.01 HU on average, with single pixels at the rim of the field of view up to 2.8 HU apart at 40 keV.
+- `NChannelControls().tile_views` is 64 (was 8): faster, with the same result.
 - FFTL.jl replaces FFTW.jl. It is written in Julia and transforms GPU arrays on every backend.
 
 ### Fixed

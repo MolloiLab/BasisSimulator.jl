@@ -40,7 +40,8 @@ Numerical controls of the K-channel estimator. The defaults are the published on
 - `parameter_tolerance = 5e-5` (relative), `fisher_condition_limit = 1e8`
 - `air_gate = 0` — rays whose every `|h_k|` is below this are set to zero without solving.
   Zero disables the gate; it is off in every published configuration.
-- `tile_views = 8` — views sent to the backend per kernel launch.
+- `tile_views = 64` — views sent to the backend per kernel launch: fewer take less device memory and
+  more time, with the same result.
 """
 Base.@kwdef struct NChannelControls
     iodine_bounds::Tuple{Float32, Float32} = (-0.1f0, 0.4f0)
@@ -53,7 +54,7 @@ Base.@kwdef struct NChannelControls
     parameter_tolerance::Float32 = 5.0f-5
     fisher_condition_limit::Float32 = 1.0f8
     air_gate::Float32 = 0.0f0
-    tile_views::Int = 8
+    tile_views::Int = 64
 end
 
 # ─────────────────────────────────────────────────────────────────────────────────────────────

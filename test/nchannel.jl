@@ -141,7 +141,7 @@ end
         BS.total_expected_counts(truth_A, fill(-2.0, 2, 1, 2), low.Φ, low.μρ_I, low.μρ_W),
     )
     controls = BS.NChannelControls(outer_iterations = 1, inner_iterations = 1)
-    @test controls.tile_views == 8 && controls.iodine_bounds == (-0.1f0, 0.4f0)
+    @test controls.tile_views == 64 && controls.iodine_bounds == (-0.1f0, 0.4f0)
 end
 
 @testset "channel preparation sums counts" begin
@@ -347,10 +347,12 @@ end
         for h in _toy_channels(basis, A, C)
     ]
 
-    # the package controls are the published ones
+    # the package controls are the published ones (the tile size only paces the device: the result
+    # is the same for any, as the tiling test above checks)
     published = NB04Oracle.nchannel_controls
     controls = BS.NChannelControls()
     for name in propertynames(published)
+        name === :tile_views && continue
         @test getproperty(controls, name) == getproperty(published, name)
     end
 
