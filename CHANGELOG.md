@@ -19,6 +19,8 @@ onward they are written by hand, and releases are cut by hand — see
 - **GPU kernels are compiled when the package is installed, not in every session.** With CUDA.jl,
   Metal.jl or AMDGPU.jl in the environment, that package's extension runs a miniature scan while it
   precompiles. The GPU packages stay optional: without one, nothing of it is installed, loaded or compiled.
+  On an L40S, a session's first NAEOTOM Alpha calibration, workspace and scan take 17 s (was 96 s). The
+  compilation takes a few minutes, once per version; `precompile_workload = false` turns it off.
 
 ### Changed
 
