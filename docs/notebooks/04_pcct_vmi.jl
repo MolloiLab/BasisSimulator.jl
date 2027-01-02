@@ -24,7 +24,8 @@ md"""
 becomes virtual monoenergetic images (VMIs) at 40, 70, 100 and 140 keV, checked rod by rod against
 theory.**
 
-The scanner is the Alpha model of the basis-spectral-denoising study: a CdTe detector that sorts
+The scanner is the Alpha model of our spectral-denoising study, a companion paper in preparation
+(“the study” below): a CdTe detector that sorts
 every photon into four energy windows (thresholds 20 / 35 / 55 / 70 keV), a 140 kVp, 0.5 s axial
 acquisition at the dose of the physical Gammex scan, every view integrated over the arc the gantry
 turns while it is read, and that study's denoiser, reconstruction windows and spectral pair.
@@ -854,9 +855,10 @@ sharing, electronic noise, the anti-scatter grid) is BasisMonteCarlo's Geant4 ta
 Each native dexel counts on its own, Poisson, sharing photons with its neighbours, and piles up at
 its own rate (27 ns dead time). Its native dexels' gains spread by 2 % and their thresholds by
 0.35 keV, a fixed pattern that would ring the image uncorrected. Scatter (the Geant4 library's
-kernels for the Alpha) is simulated inside `simulate!` and corrected there from the recorded counts
-alone; pile-up and then the flat field are corrected after it, each with a calibration from
-simulated air scans.
+kernels for the Alpha) is simulated inside `simulate!`, which then corrects the three in the order
+the counts need: pile-up, the flat field, and last the scatter, estimated from the corrected counts
+alone. Pile-up and the flat field each have a calibration from simulated scans of air and water
+(section 5).
 
 </details>
 """
@@ -928,7 +930,7 @@ protocol = alpha_protocol(174.0 * DOSE_SCALE);
 md"""
 ## 4. Physics, Draws and the Image Grid (`SimOptions`, `ReconOptions`)
 
-The physics switches of the basis-spectral-denoising Alpha model. Quantum noise, patient scatter
+The physics switches of the study's Alpha model. Quantum noise, patient scatter
 (the Alpha's Geant4 kernels, superposed on the phantom's own rays) and the focal-spot blur are on.
 The switches that model a scintillator (fill factor, optical crosstalk, the scintillator efficiency
 table, lag) are off: the CdTe detector's efficiency, fill and charge sharing are already in its
@@ -974,7 +976,7 @@ draw_options(; seed, use_noise) = BS.SimOptions(
 );
 
 # ╔═╡ 04b00000-0000-4000-8000-000000000003
-# basis-spectral-denoising's seeds: draw r of the Gammex has seed 1234 + 1000 (r − 1); its
+# The study's seeds: draw r of the Gammex has seed 1234 + 1000 (r − 1); its
 # calibration draw is draw 9
 DRAWS = (
     reference = (seed = 1234, use_noise = false),
@@ -1197,7 +1199,7 @@ md"""
 ## 7. The Chain's Settings (`SpectralHYPR`)
 
 **The denoiser** is generalized HYPR-LR in both domains, `BS.SpectralHYPR()`, the chain of
-basis-spectral-denoising:
+the study:
 
 - **projection domain** (`ProjectionHYPR`): within each detector row, each ray's split of its total
   count across the four bins is pooled over a 3 × 3 (column × view) window whose view neighbours are
@@ -1234,7 +1236,7 @@ md"""
 **The reconstruction windows.** `BS.PairFilter` filters the composite, whose window sets the
 resolution and noise texture at the minimum-noise energy, and the complement, whose window sets
 how that changes away from it. Each window is an apodized ramp, ``W(f) = \exp(-(f/f_c)^p)`` on the
-grid-Nyquist axis, sampled at 11 knots as a `CustomFilter`. basis-spectral-denoising fitted the
+grid-Nyquist axis, sampled at 11 knots as a `CustomFilter`. The study fitted the
 Alpha's pair once, to the physical Gammex scan's MTF at every energy and its NPS shape (VMI, Br36f,
 QIR 0, 0.4 mm, 350 mm): composite ``f_c = 0.5``, ``p = 2``; complement ``f_c = 0.45``, ``p = 6``.
 

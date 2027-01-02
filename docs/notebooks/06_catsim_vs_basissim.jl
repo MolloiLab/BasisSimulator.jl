@@ -795,7 +795,7 @@ md"""
 The physics is what both simulators model by default: polychromatic transport through the
 filters and bowtie, energy-dependent detector efficiency, fill factor and focal-spot blur.
 Noise, scatter and the heel effect are off in BasisSimulator (and lag on the scanner) because
-CatSim's defaults have them off. The reconstruction is 256 × 256 over 35 cm, 0.625 mm slices.
+CatSim's defaults have them off. The reconstruction is 256 × 256 over 35 cm, six slices of 0.67 mm.
 
 !!! note "Point views on both sides"
     The other notebooks integrate each view while the gantry turns
@@ -840,7 +840,7 @@ configuration:
 | | what the wrapper does |
 |---|---|
 | **Geometry** | BasisSimulator gives the dexel pitch at the isocenter; CatSim wants it at the detector face, so it is multiplied by `SDD/SID`. Every column is its own module with no gap (`detectorColsPerMod = 1`, `detectorColSkip = 0`); without that CatSim braids or squashes the sinogram. |
-| **Beam** | CatSim's 120 kVp tungsten spectrum for a 10° target (the protocol's anode angle), the scanner's flat filter plus the protocol's filters, the same `large.txt` bowtie, target angle and focal spot, and no graphite detector prefilter (BasisSimulator models none). |
+| **Beam** | CatSim's 120 kVp tungsten spectrum for a 10° target (the scanner's anode angle), the scanner's flat filter plus the protocol's filters, the same `large.txt` bowtie, target angle and focal spot, and no graphite detector prefilter (BasisSimulator models none). |
 | **Views** | One angular sample per view (`physics.viewSampleCount = 1`), BasisSimulator's `view_samples = 1`. |
 | **Preprocessing** | CatSim's own water BHC, `Prep_BHC_Accurate`: a degree-5 polynomial per dexel fitted to air scans through 1–50 cm of water, mapped to the same monoenergetic water μ that `calibrate_bhc_water` uses; HU conversion uses that μ too. |
 """
@@ -1551,15 +1551,18 @@ let
 end
 
 # ╔═╡ 0600000c-0000-4000-8000-000000000001
-md"""
-## 5. Runtime
+Markdown.parse(
+    """
+    ## 5. Runtime
 
-What each timing covers is drawn first: CatSim hands files between its stages, BasisSimulator
-keeps the sinogram in memory from the projector to the image. Then the wall-clock of each
-end-to-end pipeline, on a log scale so the GPU bar stays visible. The CPU bar is the
-like-for-like comparison with CatSim (both on the host); the GPU bar is what BasisSimulator is
-built for. This page was rendered on an NVIDIA RTX PRO 6000 (CUDA).
-"""
+    What each timing covers is drawn first: CatSim hands files between its stages, BasisSimulator
+    keeps the sinogram in memory from the projector to the image. Then the wall-clock of each
+    end-to-end pipeline, on a log scale so the GPU bar stays visible. The CPU bar is the
+    like-for-like comparison with CatSim (both on the host); the GPU bar is what BasisSimulator is
+    built for. This page was
+    rendered $(AT === Array ? "on the CPU" : "on an $(CUDA.name(CUDA.device()))").
+    """,
+)
 
 # ╔═╡ c90afced-10a6-46cc-bdb3-fcab013ee4a9
 let
@@ -1646,7 +1649,7 @@ let
     ax = Mke.Axis(
         fig[1, 1];
         title = "End-to-End Time: Forward Projection + BHC + FDK",
-        subtitle = "120 kVp · 200 mA · 500 Views · Noise-Free · Gammex 472 at 128² × 8 → 256² × 8",
+        subtitle = "120 kVp · 200 mA · 500 Views · Noise-Free · Gammex 472 at 128² × 8 → 256² × 6",
         ylabel = "Wall-Clock (s)",
         xticks = (1:3, [r[1] for r in rows]),
         yscale = log10,

@@ -24,8 +24,8 @@ md"""
 virtual monoenergetic images (VMIs) at 50, 70, 100 and 140 keV, checked rod by rod against
 theory.**
 
-The scanner, the acquisition and the chain are those of the basis-spectral-denoising paper: its
-GE model and physics switches, the two exposures of a rotation with their duty cycles, view
+The scanner, the acquisition and the chain are those of our spectral-denoising study, a companion
+paper in preparation (“the study” below): its GE model and physics switches, the two exposures of a rotation with their duty cycles, view
 integration, its fitted pair of FDK windows and a calibration draw that fixes the spectral pair.
 """
 
@@ -811,7 +811,7 @@ end
 md"""
 ## 4. Physics, Draws and the Image Grid (`SimOptions`, `ReconOptions`)
 
-The physics switches of the basis-spectral-denoising GE model: every effect of the
+The physics switches of the study's GE model: every effect of the
 energy-integrating path on except optical crosstalk, and the detector efficiency from the Monte
 Carlo table of the Lumex scintillator (the scanner's default, `detector_efficiency_mode = :mc_lut`).
 
@@ -852,7 +852,7 @@ end;
 begin
     # Draw 0 is the noise-free expectation; draw r ≥ 1 gives each exposure the seed
     # `seed + 1000 (r − 1)`, so the exposures stay independent within a draw and the draws of
-    # each other (basis-spectral-denoising's seeds for the Gammex).
+    # each other (the study's seeds for the Gammex).
     DRAWS = (reference = 0, measured = 1, calibration = 9)
     realization_seed(e, r) = e.seed + 1000 * (max(r, 1) - 1)
     "The options of draw `r` of exposure `e`: its seed, its noise, its arc."
@@ -1023,8 +1023,8 @@ controls; T-LBF (a photon-counting filter) is off; the view-direction antialias 
 **A pair of FDK windows.** A VMI is ``A(E)\,M + B(E)\,I_\perp``: ``M`` is the minimum-noise VMI
 (the composite, at ``E^\star``) and ``I_\perp`` its complement, whose noise is uncorrelated with
 ``M``'s. `BS.PairFilter` gives each its own window, and one pair serves every energy. Each window is
-an apodized ramp ``W(f) = \exp(-(f/f_c)^p)`` on the grid-Nyquist axis, the GE pair fitted by
-basis-spectral-denoising to the physical Gammex scan's MTF at every energy and NPS shape, on this
+an apodized ramp ``W(f) = \exp(-(f/f_c)^p)`` on the grid-Nyquist axis, the GE pair the study
+fitted to the physical Gammex scan's MTF at every energy and NPS shape, on this
 notebook's grid.
 
 !!! note "Why not one window per basis image?"
@@ -1047,7 +1047,7 @@ VMI_CHAIN = (
 );
 
 # ╔═╡ 03a10001-0000-4000-8000-000000000006
-# The GE pair of basis-spectral-denoising (`RECON.ge`): W(f) = exp(-(f / f_c)^p) at 11 knots.
+# The study's GE pair: W(f) = exp(-(f / f_c)^p) at 11 knots.
 GE_KERNELS = (composite = (fc = 0.55, p = 1.5), complement = (fc = 1.05, p = 1.0));
 
 # ╔═╡ 03c00001-0000-4000-8000-000000000008
@@ -1130,8 +1130,8 @@ md"""
 
 The pair the windows act on, ``(E^\star, \beta)``, and the energy of the composite that ACNR and
 the image-domain HYPR act on are properties of the scanner and protocol. They are measured once,
-on the calibration draw, and fixed for every other draw, as basis-spectral-denoising's
-`PAIR_BASIS` does:
+on the calibration draw, and fixed for every other draw, as in the
+study:
 
 1. the calibration draw is decomposed as measured, and after the projection-domain HYPR alone
    (`vmi_pipeline(; keep_sinograms = true)`, with `SpectralHYPR(image = nothing)` for the second);
