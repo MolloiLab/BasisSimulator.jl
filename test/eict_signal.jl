@@ -256,7 +256,8 @@ end
 @testset "the scintillator's switches on EICTScanner have their v0.16.0 effect" begin
     # v0.16.0 set them on SimOptions; v0.16.1 moved them onto the scanner. A noisy CPU scan per
     # switch, pinned to what v0.16.0 returned with the same switch on SimOptions (v0.16.1 measured
-    # bit-identical).
+    # bit-identical). The focal spot is off: its blur is another one since v0.16.11 (with v0.16.0's
+    # kernel put back, this scan returned v0.16.0's values to the last pin).
     base = BS.EICTScanner(
         BS.SOMATOM_FORCE;
         detector_rows = 2,
@@ -265,24 +266,24 @@ end
     )
     protocol = BS.CTProtocol(; kVp = 120.0, mAs = 200.0, views = 24)
     recon = BS.ReconOptions(; matrix_size = (64, 64, 1), fov_cm = 36.0, z_cm = 0.5)
-    opts = BS.SimOptions(; use_scatter = false, seed = 3)
+    opts = BS.SimOptions(; use_scatter = false, use_focal_spot = false, seed = 3)
     phantom = _eict_cylinder(; diameter_cm = 20.0, n = 96)
     v0160 = [
-        (NamedTuple(), 20156.499474268134, 3.9915876f0, 0.0015148066f0),
-        ((use_lag = false,), 20156.652922001464, 3.9915876f0, 0.0015065091f0),
-        ((use_optical_crosstalk = true,), 20154.322786129305, 3.991612f0, 0.0014678875f0),
-        ((use_fill_factor = false,), 20156.494888265355, 3.9917183f0, 0.0014770802f0),
+        (NamedTuple(), 20156.49819968632, 3.9915705f0, 0.0015317005f0),
+        ((use_lag = false,), 20156.65175070865, 3.9915705f0, 0.0015234029f0),
+        ((use_optical_crosstalk = true,), 20154.321585534068, 3.9915957f0, 0.001483348f0),
+        ((use_fill_factor = false,), 20156.493601777107, 3.9917006f0, 0.0014939733f0),
         (
             (use_detector_efficiency = false,),
-            20075.22057167095,
-            3.9753575f0,
-            0.0014953463f0,
+            20075.21947386399,
+            3.9753408f0,
+            0.0015117025f0,
         ),
         (
             (detector_efficiency_mode = :beer_lambert,),
-            20126.74811192186,
-            3.9856682f0,
-            0.001500659f0,
+            20126.74695181895,
+            3.9856508f0,
+            0.0015176721f0,
         ),
     ]
     for (switch, total, centre, edge) in v0160

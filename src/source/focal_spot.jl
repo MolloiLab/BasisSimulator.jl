@@ -304,6 +304,28 @@ function compute_focal_spot_blur_fwhm(
     return (blur_width_pixels, blur_length_pixels)
 end
 
+# The discrete Gaussian of `variance` (dexels²) on `-extent:extent`, its weights summing to 1. A
+# clinical focal spot's blur is under a dexel wide, where a Gaussian sampled at the dexels misses
+# almost all of its own width (3 % of the variance is left at a FWHM of 0.64 dexels). This kernel,
+# whose response at the angular frequency ω is exp(-t (1 - cos ω)), has the variance `t` itself at any width;
+# `t` is raised until the truncated kernel's variance is the one asked for.
+function _discrete_gaussian(variance::Real, extent::Int)
+    offsets = -extent:extent
+    weights(t) = let n = 256
+        w = [
+            sum(exp(-t * (1 - cospi(2j / n))) * cospi(2j * d / n) for j in 0:(n - 1)) / n
+            for d in offsets
+        ]
+        w ./ sum(w)
+    end
+    variance <= 0 && return Float64.(offsets .== 0)
+    t = Float64(variance)
+    for _ in 1:20
+        t *= variance / sum(weights(t) .* offsets.^2)
+    end
+    return weights(t)
+end
+
 # Maximum kernel size for spatial convolution (controls quality/performance tradeoff)
 const MAX_FOCAL_SPOT_KERNEL_SIZE = 15
 
@@ -331,19 +353,9 @@ function create_focal_spot_kernel_spatial(fs::FocalSpot, blur_fwhm::Tuple{Float6
     center = extent + 1
 
     if fs.shape == :gaussian
-        for dy in -extent:extent
-            for dx in -extent:extent
-                if sigma_x > 0 && sigma_y > 0
-                    kernel[center + dx, center + dy] = exp(
-                        -dx^2 / (2 * sigma_x^2) - dy^2 / (2 * sigma_y^2),
-                    )
-                elseif sigma_x > 0
-                    kernel[center + dx, center + dy] = exp(-dx^2 / (2 * sigma_x^2))
-                elseif sigma_y > 0
-                    kernel[center + dx, center + dy] = exp(-dy^2 / (2 * sigma_y^2))
-                end
-            end
-        end
+        columns = _discrete_gaussian(sigma_x^2, extent)
+        rows = _discrete_gaussian(sigma_y^2, extent)
+        kernel .= columns .* rows'
     elseif fs.shape == :uniform
         # Rectangular uniform distribution
         half_w = min(extent, ceil(Int, blur_fwhm[1] / 2))

@@ -435,6 +435,37 @@ end
     @test after < before / 4
 end
 
+@testset "an object that ends inside the beam" begin
+    # 16 mm of rows, and a cylinder 10 mm long: the rows past its ends see air
+    scanner(; kw...) = BS.EICTScanner(
+        _SCATTER_EICT;
+        detector_rows = 16,
+        detector_row_size = 1.0,
+        kw...,
+    )
+    long = _scatter_phantom(; a_cm = 30.0, nz = 16)
+    short = _scatter_phantom(; a_cm = 30.0, nz = 4)
+    whole = _eict_scatter_scan(scanner(), long)
+    part = _eict_scatter_scan(scanner(), short)
+    kept = _eict_scatter_scan(scanner(; scatter_correction = false), short)
+    free = _eict_scatter_scan(scanner(), short; use_scatter = false)
+
+    # only the rows that cross it scatter, each as a row of the long cylinder does
+    share = Array(part.ws.scatter.scratch.coverage)
+    centre = (size(share, 1) + 1) ÷ 2
+    @test all(==(1), Array(whole.ws.scatter.scratch.coverage))
+    @test share[centre, 1, 1] ≈ 10 / 16 atol = 1 / 16
+    @test sum(Array(part.ws.scatter.field)) / sum(Array(whole.ws.scatter.field)) ≈
+        10 / 16 atol = 0.08
+
+    # the correction finds those rows in the data: what it leaves is a small part of what was added
+    inside = 5:12
+    added = maximum(abs.(kept.sinogram[:, inside, :] .- free.sinogram[:, inside, :]))
+    left = maximum(abs.(part.sinogram[:, inside, :] .- free.sinogram[:, inside, :]))
+    @test added > 0.003
+    @test left < added / 4
+end
+
 @testset "any number of materials: copies of a material scatter as the material" begin
     # water and lung, each split across many labels of the same material: the walk carries one lane
     # per material (fewer materials than features) or one per feature (more), and either way the
