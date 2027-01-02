@@ -365,6 +365,10 @@ html {
     color: var(--pill-on-text);
     box-shadow: 0 6px 18px -8px rgba(42, 37, 32, 0.45);
   }
+
+  .bs-pill-on .bs-numeral {
+    color: inherit;
+  }
   .bs-pill-accent,
   .bs-pill-accent:hover {
     background: linear-gradient(180deg, #8b5cf6, #7c3aed);
