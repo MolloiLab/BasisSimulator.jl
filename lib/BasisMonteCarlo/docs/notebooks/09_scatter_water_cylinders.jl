@@ -289,7 +289,10 @@ end
 # ╔═╡ 8bb9f076-b85b-59ca-8451-b5f576b67b46
 # Geant4's attenuation (1/mm), 1–150 keV, in all and by Compton and Rayleigh scattering: for the
 # exact primary, and for forced detection's way out of the patient
-attenuation = MC.forced_attenuation([MC.DetectorMaterial(:Water), MC.DetectorMaterial(:PMMA)])
+attenuation = MC.forced_attenuation(
+    [MC.DetectorMaterial(:Water), MC.DetectorMaterial(:PMMA)];
+    physics,
+)
 
 
 # ╔═╡ 2dcf8255-0e2b-4cf7-849d-97a9eed8a6ad
