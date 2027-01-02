@@ -55,11 +55,18 @@ end
 
 # HIR subset projections use a row-tiled arc kernel.  It is algebraically
 # identical to DD and falls back to the generic path for flat/Siddon geometry.
-@inline _project_mono_hir!(proj::Symbol, output, volume, geom; kw...) = proj === :siddon ?
-    siddon_forward_project!(output, volume, geom; kw...) :
-    is_arc(geom) ?
-        _dd_forward_project_arc_rowtile4!(output, volume, geom; kw...) :
-        dd_forward_project!(output, volume, geom; kw...)
+@inline function _project_mono_hir!(
+    proj::Symbol,
+    output,
+    volume,
+    geom;
+    circular_support::Bool = false,
+    kw...,
+)
+    proj === :siddon && return siddon_forward_project!(output, volume, geom; kw...)
+    is_arc(geom) || return dd_forward_project!(output, volume, geom; kw...)
+    return _dd_forward_project_arc_rowtile4!(output, volume, geom; circular_support, kw...)
+end
 
 # Allocating monochromatic forward projection.
 @inline _project_mono(proj::Symbol, args...; kw...) = proj === :siddon ?

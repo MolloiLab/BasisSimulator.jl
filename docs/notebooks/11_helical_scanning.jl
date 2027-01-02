@@ -1303,7 +1303,7 @@ Markdown.parse(
       subsets are angular-interleaved, and the HIR FDK initialisation routes through WFBP.
     - Windmill artifacts round sharp ``z`` edges at high pitch are physics (longitudinal sampling),
       not a defect of the reconstruction.
-    - Wall clock (this page was rendered on an NVIDIA RTX PRO 6000, CUDA): helical
+    - Wall clock (this page was rendered $(AT === Array ? "on the CPU" : "on an $(CUDA.name(CUDA.device()))")): helical
       ($(helical_result.n_views) views, simulation + corrections + WFBP)
       $(round(helical_result.t; digits = 1)) s; volume axial (3 stations × $(protocol_axial.views) views)
       $(round(sns_result.t; digits = 1)) s. Both include first-call compilation.

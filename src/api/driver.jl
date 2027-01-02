@@ -766,15 +766,10 @@ PCCT-specific characterization see Leng et al., *IEEE TMI* 37(11), 2018.
 
 # Choosing `sigma_hu`
 
-Empirical, scanner-specific.  Notebooks 01/05/11 use **σ ≈ 28 HU**, which
-matches a soft-tissue ROI std measured on a clinical GE Apex Elite (120 kVp,
-standard-dose abdominal protocol) after FBP reconstruction at 5 mm slice
-thickness.  Re-measure for other scanners / kernels / slice thicknesses.
-
-Note that σ ≈ 28 HU is a *total* soft-tissue σ, not a residual-only floor, so
-using it here double-counts the quantum noise `simulate!` has already added.
-Notebook 02 instead leaves this helper off and lets `scanner.electronic_noise`
-carry the DAS term through the reconstruction.
+Empirical, and specific to a scanner, kernel and slice thickness: what is left of the σ measured in a
+uniform region of a clinical scan once the σ of the simulated one, which already has its quantum and
+electronic noise, is subtracted in quadrature. The measured σ itself would count that noise twice. No
+example notebook needs this helper.
 
 # Arguments
 - `vol::AbstractArray{T}`: reconstruction volume in HU (mutated in place).
@@ -1337,6 +1332,14 @@ function reconstruct!(
         ws_detector_u = ws.bp_detector_u,
         ws_detector_v = ws.bp_detector_v,
     )
+    _complete_cone!(
+        ws.volume,
+        sinogram,
+        ws.filtered,
+        geom;
+        ws_conv_scratch = ws.conv_scratch,
+        ws_filter_kernel = ws.filter_kernel,
+    )
 
     # Step 4: Mask outside FOV (clinical convention)
     apply_fov_mask!(ws.volume, geom)
@@ -1378,17 +1381,116 @@ function _hir_continue_z!(work::AbstractArray{T, 3}, output_z) where {T}
     return work
 end
 
-"Place a caller's initial volume (the requested grid) into its window of the work grid."
+"""
+    _hir_continue_covered!(work, coverage, output_z)
+
+Helical: the planes of `work` beyond `output_z` are data as far as the helix covers them
+(`coverage` 1), and the continuation of the last such plane after that.
+"""
+function _hir_continue_covered!(
+    work::AbstractArray{T, 3},
+    coverage::AbstractArray{T, 3},
+    output_z,
+) where {T}
+    nx, ny = Int32(size(work, 1)), Int32(size(work, 2))
+    zlo, zhi = Int32(first(output_z)), Int32(last(output_z))
+    full = T(0.999)
+    _foreachindex(work) do idx
+        idx0 = Int32(idx - 1)
+        i = (idx0 % nx) + Int32(1)
+        j = ((idx0 ÷ nx) % ny) + Int32(1)
+        kw = (idx0 ÷ (nx * ny)) + Int32(1)
+        step = kw > zhi ? Int32(1) : Int32(-1)
+        k = kw > zhi ? zhi : zlo
+        if kw > zhi || kw < zlo
+            # (written planes are uncovered, the plane read is covered or in the output)
+            while k != kw && coverage[i, j, k + step] >= full
+                k += step
+            end
+            k == kw || (work[idx] = work[i, j, k])
+        end
+    end
+    return work
+end
+
+# FBP of `sinogram` on the whole support of HIR's model: rebinned WFBP of a helical scan, FDK of a circular one.
+# `_hir_continue_z!` then fills what that leaves unsupported along z.
+function _hir_analytic_seed!(
+    ws,
+    model_volume::AbstractArray{T, 3},
+    sinogram,
+    model_geom,
+) where {T}
+    fill!(model_volume, zero(T))
+    if is_helical(model_geom)
+        _, Δt = _wfbp_rebin!(ws.filtered, sinogram, model_geom)
+        filter_sinogram!(
+            ws.filtered,
+            model_geom;
+            ws_conv_scratch = ws.conv_scratch,
+            ws_filter_kernel = ws.filter_kernel,
+            apply_cosine = false,
+            ray_spacing = Δt,
+        )
+        # `correction` is free until the iteration starts
+        _wfbp_backproject!(
+            model_volume,
+            ws.filtered,
+            model_geom,
+            T(Δt);
+            coverage = ws.correction,
+        )
+        return _hir_continue_covered!(model_volume, ws.correction, ws.output_z)
+    end
+    copyto!(ws.filtered, sinogram)
+    filter_sinogram!(
+        ws.filtered,
+        model_geom;
+        ws_conv_scratch = ws.conv_scratch,
+        ws_filter_kernel = ws.filter_kernel,
+    )
+    backproject!(
+        model_volume,
+        ws.filtered,
+        model_geom;
+        weighted = true,
+        ws_source_positions = ws.geom_source_positions,
+        ws_detector_centers = ws.geom_detector_centers,
+        ws_detector_u = ws.geom_detector_u,
+        ws_detector_v = ws.geom_detector_v,
+    )
+    return _complete_cone!(
+        model_volume,
+        sinogram,
+        ws.filtered,
+        model_geom;
+        planes = ws.output_z,
+        ws_conv_scratch = ws.conv_scratch,
+        ws_filter_kernel = ws.filter_kernel,
+    )
+end
+
+"""
+Place a caller's initial volume (the requested grid) into its window of the work grid, inside the
+requested reconstruction circle: in the corners beyond it an image holds the constant of
+`apply_fov_mask!`, not an estimate, and the work grid keeps its own FDK there.
+"""
 function _hir_seed_work!(
     work::AbstractArray{T, 3},
     init::AbstractArray{T, 3},
     output_x,
     output_y,
     output_z,
+    geom::CTGeometry,
 ) where {T}
     work === init && return work
     nx = Int32(size(init, 1))
     ny = Int32(size(init, 2))
+    # the circle exactly as `apply_fov_mask!` computes it
+    radius = T(min(geom.fov[1], geom.fov[2]) / 2)
+    radius_sq = radius * radius
+    dx = T(geom.fov[1] / nx)
+    dy = T(geom.fov[2] / ny)
     x0 = Int32(first(output_x))
     y0 = Int32(first(output_y))
     z0 = Int32(first(output_z))
@@ -1398,9 +1500,14 @@ function _hir_seed_work!(
         i = (idx0 % nx) + Int32(1)
         j = ((idx0 ÷ nx) % ny) + Int32(1)
         k = (idx0 ÷ (nx * ny)) + Int32(1)
-        work[x0 + i - Int32(1), y0 + j - Int32(1), z0 + k - Int32(1)] = init[idx]
+        x = (T(i) - T(0.5) - T(nx) / T(2)) * dx
+        y = (T(j) - T(0.5) - T(ny) / T(2)) * dy
+        if x * x + y * y <= radius_sq
+            work[x0 + i - Int32(1), y0 + j - Int32(1), z0 + k - Int32(1)] = init[idx]
+        end
     end
-    return _hir_continue_z!(work, output_z)
+    # (a helical scan's planes beyond the output hold its own data)
+    return is_helical(geom) ? work : _hir_continue_z!(work, output_z)
 end
 
 "The requested grid, read out of its window of the work grid."
@@ -1497,7 +1604,7 @@ workspace creation time — no runtime overrides on this hot path.
 
 # Keyword Arguments
 - `init_volume`: Optional warm-start volume on the requested grid (same shape as `ws.volume`).
-  It replaces the FDK seed inside the requested window only: the rest of HIR's support (the
+  It replaces the FDK seed inside the requested circle only: the rest of HIR's support (the
   patient outside the requested circle, the cone halo along z) is still seeded by FDK from the
   sinogram, so the model holds everything the detector saw. The caller's array is unchanged.
 - `air_reference`: Optional 2D array `[n_cols, n_rows]` of bowtie air
@@ -1556,45 +1663,12 @@ function reconstruct!(
 
     # ─── Step 1: FDK initialization (or warm-start from provided volume) ───
     if init_volume === nothing
-        if is_helical(model_geom)
-            # Helical FDK init → rebinned WFBP (see FDKReconWorkspace path)
-            _, Δt_h = _wfbp_rebin!(ws.filtered, sinogram, model_geom)
-            filter_sinogram!(
-                ws.filtered,
-                model_geom;
-                ws_conv_scratch = ws.conv_scratch,
-                ws_filter_kernel = ws.filter_kernel,
-                apply_cosine = false,
-                ray_spacing = Δt_h,
-            )
-            fill!(model_volume, zero(T))
-            _wfbp_backproject!(model_volume, ws.filtered, model_geom, T(Δt_h))
-        else
-            copyto!(ws.filtered, sinogram)
-            filter_sinogram!(
-                ws.filtered,
-                geom;
-                ws_conv_scratch = ws.conv_scratch,
-                ws_filter_kernel = ws.filter_kernel,
-            )
-            # Seed the whole in-plane support by FDK — the fan covers the scan circle, so the
-            # data support it — and the axial halo by continuation: FDK from the narrower
-            # acquisition would give the halo unsupported terminal estimates, so it starts as
-            # the boundary and the exact iterative operator updates only the detector-observable
-            # components there (V_inv is zero on its nullspace).
-            fill!(model_volume, zero(T))
-            backproject!(
-                model_volume,
-                ws.filtered,
-                model_geom;
-                weighted = true,
-                ws_source_positions = ws.geom_source_positions,
-                ws_detector_centers = ws.geom_detector_centers,
-                ws_detector_u = ws.geom_detector_u,
-                ws_detector_v = ws.geom_detector_v,
-            )
-            _hir_continue_z!(model_volume, ws.output_z)
-        end
+        # The fan covers the scan circle, so the data support the whole in-plane support. The axial halo
+        # of a circular scan starts as the boundary's continuation: FDK from the narrower acquisition
+        # would give it unsupported terminal estimates, and the exact iterative operator updates only the
+        # detector-observable components there (V_inv is zero on its nullspace).
+        _hir_analytic_seed!(ws, model_volume, sinogram, model_geom)
+        is_helical(model_geom) || _hir_continue_z!(model_volume, ws.output_z)
     else
         size(init_volume) == size(ws.volume) ||
             throw(DimensionMismatch(
@@ -1606,28 +1680,21 @@ function reconstruct!(
         # truncated model does — and a reused workspace would otherwise keep the previous
         # object in the ring. Seed the whole support by FDK, then place the caller's volume
         # in its window.
-        if size(model_volume) != size(ws.volume)
-            copyto!(ws.filtered, sinogram)
-            filter_sinogram!(
-                ws.filtered,
-                geom;
-                ws_conv_scratch = ws.conv_scratch,
-                ws_filter_kernel = ws.filter_kernel,
-            )
-            fill!(model_volume, zero(T))
-            backproject!(
-                model_volume,
-                ws.filtered,
-                model_geom;
-                weighted = true,
-                ws_source_positions = ws.geom_source_positions,
-                ws_detector_centers = ws.geom_detector_centers,
-                ws_detector_u = ws.geom_detector_u,
-                ws_detector_v = ws.geom_detector_v,
-            )
-        end
+        size(model_volume) == size(ws.volume) ||
+            _hir_analytic_seed!(ws, model_volume, sinogram, model_geom)
         copyto!(ws.volume, init_volume)
-        _hir_seed_work!(model_volume, ws.volume, ws.output_x, ws.output_y, ws.output_z)
+        _hir_seed_work!(
+            model_volume,
+            ws.volume,
+            ws.output_x,
+            ws.output_y,
+            ws.output_z,
+            geom,
+        )
+        # (`correction` still holds what the helix covers)
+        is_helical(model_geom) &&
+            size(model_volume) != size(ws.volume) &&
+            _hir_continue_covered!(model_volume, ws.correction, ws.output_z)
     end
 
     # ─── Step 2: OS-PWLS refinement with Huber regularization ───
@@ -1642,8 +1709,7 @@ function reconstruct!(
     backend = AK.get_backend(model_volume)
 
     nepochs = params.nepochs
-    n_subsets = params.n_subsets
-    subset_scale = T(n_subsets)
+    subset_scale = T(length(ws.subsets))
 
     # strength = 0 ⇒ no PWLS refinement at all: the FDK init IS the result.
     # Bail out before the weight kernels so a 0 % request costs a plain FBP.
@@ -1744,6 +1810,7 @@ function reconstruct!(
                 ax_view,
                 model_volume,
                 geom_s;
+                circular_support = true,
                 ws_source_positions = ws.subset_geom_source_positions[s],
                 ws_detector_centers = ws.subset_geom_detector_centers[s],
                 ws_detector_u = ws.subset_geom_detector_u[s],

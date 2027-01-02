@@ -229,196 +229,34 @@ SpectralHYPR(; projection = ProjectionHYPR(), image = ImageHYPR()) = SpectralHYP
     image,
 )
 
+# A Float32 copy of `x` on the backend: a host array goes there, any other already is there.
+function _to_backend_copy(to_backend, x::AbstractArray)
+    AK.get_backend(x) isa AK.CPU || return Float32.(x)
+    host = x isa Array{Float32} ? x : Float32.(x)
+    y = to_backend(host)
+    return y === x ? copy(x) : y # `to_backend` can be `identity`
+end
+
 # =============================================================================
 # Projection domain
 # =============================================================================
-
-function _air_slab(I0, k, n_col, n_row, dispersion)
-    air = size(I0, 1) == 1 && size(I0, 2) == 1 ?
-        fill(Float32(I0[1, 1, k]), n_col, n_row) :
-        Float32.(view(I0, :, :, k))
-    return reshape(air ./ Float32(dispersion[k]), n_col, n_row, 1)
-end
-
-"""
-    poisson_counts(channels, I0, dispersion) -> (N, T)
-
-Poisson-equivalent counts `N (n_col, n_row, n_view, K)` — `I0_k e^{-h_k} / D_k` — and their totals
-`T (n_col, n_row, n_view)`, in Float32.
-"""
-function poisson_counts(channels::AbstractVector, I0::AbstractArray{<:Real, 3}, dispersion)
-    length(channels) == size(I0, 3) == length(dispersion) ||
-        throw(DimensionMismatch(
-            "$(length(channels)) channels, $(size(I0, 3)) air channels, $(length(dispersion)) dispersions",
-        ))
-    n_col, n_row, n_view = size(first(channels))
-    K = length(channels)
-    N = Array{Float32, 4}(undef, n_col, n_row, n_view, K)
-    for k in 1:K
-        N[:, :, :, k] .= _air_slab(I0, k, n_col, n_row, dispersion) .*
-            exp.(-Float32.(channels[k]))
-    end
-    return N, dropdims(sum(N; dims = 4); dims = 4)
-end
-
-"""
-    kernel_sums(N, T, kernel; power = 1, moments = false, to_backend = identity) -> S
-
-The `kernel`-weighted sums, within each detector row, about each ray — every weight raised to
-`power` (`power = 2` gives the sums the effective count needs). With `moments = false`,
-`S (…, K + 1)` holds each channel's counts and, last, the totals. With `moments = true` — what the
-local linear fit needs — `S (…, 6 + 3K)` holds the totals times `1, Δc, Δv, Δc², ΔcΔv, Δv²` and
-then each channel's counts times `1, Δc, Δv`, with `Δc, Δv` the column and view offsets from the
-ray. Columns are clamped at the detector edges; views wrap around a full rotation.
-`view_stride = 2` takes the view neighbours two views apart, within one parity.
-"""
-function kernel_sums(
-    N::AbstractArray{Float32, 4},
-    T::AbstractArray{Float32, 3},
-    kernel::HYPRKernel{2};
-    power::Integer = 1,
-    moments::Bool = false,
-    view_stride::Integer = 1,
-    to_backend = identity,
-)
-    power in (1, 2) || throw(ArgumentError("power must be 1 or 2, got $(power)"))
-    nc, nr, nv, K = size(N)
-    a = kernel.window[1] ÷ 2
-    vs = Int(view_stride)
-    b = min(kernel.window[2] ÷ 2, (nv - 1) ÷ (2vs))
-    # views wrap around a full rotation; with a stride of 2 only an even number of views keeps
-    # each parity closed under the wrap, otherwise views are clamped at the ends
-    wrap = vs == 1 || iseven(nv)
-    wc = to_backend(Float32.(profile_weights(kernel.profile, 2a + 1)))
-    wv = to_backend(Float32.(profile_weights(kernel.profile, 2b + 1)))
-    Nd = to_backend(N)
-    Td = to_backend(T)
-    S = to_backend(zeros(Float32, nc, nr, nv, moments ? 6 + 3K : K + 1))
-    guided = kernel.guided
-    squared = power == 2
-    try
-        _foreachindex(S) do idx
-            i = (idx - 1) % nc + 1
-            r = ((idx - 1) ÷ nc) % nr + 1
-            j = ((idx - 1) ÷ (nc * nr)) % nv + 1
-            s = (idx - 1) ÷ (nc * nr * nv) + 1
-            Ti = Td[i, r, j]
-            acc = 0.0f0
-            for dj in -b:b
-                jv = j + vs * dj
-                (wrap || 1 <= jv <= nv) || continue
-                jj = mod(jv - 1, nv) + 1
-                for ii in max(1, i - a):min(nc, i + a)
-                    Tj = Td[ii, r, jj]
-                    w = wc[ii - i + a + 1] * wv[dj + b + 1]
-                    if guided
-                        d = Ti - Tj
-                        w *= exp(-d * d / (2.0f0 * max(Ti + Tj, 1.0f0)))
-                    end
-                    squared && (w *= w)
-                    if !moments
-                        acc += w * (s <= K ? Nd[ii, r, jj, s] : Tj)
-                    else
-                        x = Float32(ii - i)
-                        y = Float32(vs * dj)
-                        if s <= 6
-                            m = s == 1 ?
-                                1.0f0 :
-                                s == 2 ?
-                                    x :
-                                    s == 3 ? y : s == 4 ? x * x : s == 5 ? x * y : y * y
-                            acc += w * Tj * m
-                        else
-                            q = (s - 7) % 3
-                            acc += w *
-                                Nd[ii, r, jj, (s - 7) ÷ 3 + 1] *
-                                (q == 0 ? 1.0f0 : q == 1 ? x : y)
-                        end
-                    end
-                end
-            end
-            S[idx] = acc
-        end
-        return Array(S)
-    finally
-        release_backend!((S, Nd, Td, wc, wv); collect = false)
-    end
-end
-
-"""
-    pooled_split(N, T, kernel; view_stride = 1, to_backend = identity) -> p (n_col, n_row, n_view, K)
-
-Every ray's pooled split under `kernel`: the kernel-weighted pooled ratio (locally constant —
-HYPR-LR), or the intercept of the weighted least-squares fit of the neighbours' splits `y_jk / T_j`
-on `(1, Δc, Δv)` with weights `w_ij T_j` (locally linear, which removes the bias an asymmetric
-window would otherwise put into the pooled ratio). Fractions are floored at 1e-6 and renormalised to sum to one.
-"""
-function pooled_split(
-    N::AbstractArray{Float32, 4},
-    T::AbstractArray{Float32, 3},
-    kernel::HYPRKernel{2};
-    view_stride::Integer = 1,
-    to_backend = identity,
-)
-    nc, nr, nv, K = size(N)
-    n = nc * nr * nv
-    S = kernel_sums(
-        N,
-        T,
-        kernel;
-        moments = kernel.linear,
-        view_stride = view_stride,
-        to_backend = to_backend,
-    )
-    p = Array{Float32, 4}(undef, nc, nr, nv, K)
-    Threads.@threads for idx in 1:n
-        if kernel.linear
-            m00 = Float64(S[idx])
-            m10 = Float64(S[idx + n])
-            m01 = Float64(S[idx + 2n])
-            m20 = Float64(S[idx + 3n])
-            m11 = Float64(S[idx + 4n])
-            m02 = Float64(S[idx + 5n])
-            # Cramer's rule on the 3 × 3 moment system; its intercept is the pooled split
-            c00 = m20 * m02 - m11^2
-            F = m00 * c00 - m10 * (m10 * m02 - m11 * m01) + m01 * (m10 * m11 - m20 * m01)
-            ok = abs(F) > 1.0e-9 * abs(m00 * m20 * m02) && m00 > 0
-            tot = 0.0
-            for k in 1:K
-                base = (6 + 3(k - 1)) * n
-                b0 = Float64(S[idx + base])
-                b1 = Float64(S[idx + base + n])
-                b2 = Float64(S[idx + base + 2n])
-                v = ok ?
-                    (b0 * c00 - m10 * (b1 * m02 - m11 * b2) + m01 * (b1 * m11 - m20 * b2)) /
-                        F :
-                    b0 / max(m00, 1.0e-30)
-                v = max(v, 1.0e-6)
-                p[idx + (k - 1) * n] = Float32(v)
-                tot += v
-            end
-            for k in 1:K
-                p[idx + (k - 1) * n] = Float32(p[idx + (k - 1) * n] / tot)
-            end
-        else
-            den = Float64(S[idx + K * n])
-            for k in 1:K
-                num = Float64(S[idx + (k - 1) * n])
-                p[idx + (k - 1) * n] = Float32(max(num, 1.0e-6 * den) / max(den, 1.0e-30))
-            end
-        end
-    end
-    return p
-end
 
 """
     hypr_lr(channels, I0; kernel = HYPRKernel((3, 3)), dispersion = ones(K), view_stride = 1,
             to_backend = identity) -> Vector{Array{Float32,3}}
 
 Count-domain generalized HYPR-LR within each detector row: each ray keeps its own total count,
-and its split across the `K` channels is the `kernel`'s pooled split of its neighbourhood
-([`pooled_split`](@ref)), `ŷ_ik = T_i p̂_ik`. Returns the `K` denoised log-transmission sinograms.
-Rows are never mixed.
+and its split across the `K` channels is the `kernel`'s pooled split of its neighbourhood,
+`ŷ_ik = T_i p̂_ik`. Returns the `K` denoised log-transmission sinograms. Rows are never mixed, so
+they go to the backend a few at a time.
+
+The counts are Poisson-equivalent, `N_k = I0_k e^{-h_k} / D_k`, with totals `T`. The pooled split is
+the kernel-weighted pooled ratio when the kernel is locally constant (HYPR-LR), or the intercept of
+the weighted least-squares fit of the neighbours' splits `N_jk / T_j` on `(1, Δc, Δv)` with weights
+`w_ij T_j` when it is locally linear, which removes the bias an asymmetric window would otherwise put
+into the pooled ratio. Fractions are floored at 1e-6 and sum to one. Columns are clamped at the
+detector edges; views wrap around a full rotation, and `view_stride = 2` takes the view neighbours two
+views apart, within one parity.
 
 - `channels`: `K` corrected log-transmission sinograms `(n_col, n_row, n_view)`.
 - `I0`: `(nc, nr, K)` air counts; `nc`, `nr` may be 1 when every ray shares one value.
@@ -433,14 +271,166 @@ function hypr_lr(
     view_stride::Integer = 1,
     to_backend = identity,
 )
-    N, T = poisson_counts(channels, I0, dispersion)
-    p = pooled_split(N, T, kernel; view_stride = view_stride, to_backend = to_backend)
-    fl = 1.0f-6 # a count that the log can take, far below any count a detector reports
-    n_col, n_row = size(T, 1), size(T, 2)
-    return map(eachindex(channels)) do k
-        air = _air_slab(I0, k, n_col, n_row, dispersion)
-        Float32.(-log.(max.(view(p, :, :, :, k) .* T, fl) ./ air))
+    K = length(channels)
+    I0 = _host(I0)
+    K == size(I0, 3) == length(dispersion) ||
+        throw(DimensionMismatch(
+            "$(K) channels, $(size(I0, 3)) air channels, $(length(dispersion)) dispersions",
+        ))
+    nc, nr, nv = size(first(channels))
+    a = kernel.window[1] ÷ 2
+    b = min(kernel.window[2] ÷ 2, (nv - 1) ÷ (2 * Int(view_stride)))
+    wc = to_backend(Float32.(profile_weights(kernel.profile, 2a + 1)))
+    wv = to_backend(Float32.(profile_weights(kernel.profile, 2b + 1)))
+    out = [Array{Float32, 3}(undef, nc, nr, nv) for _ in 1:K]
+    rows_per_tile = clamp(_HYPR_TILE_RAYS ÷ (nc * nv), 1, nr)
+    try
+        for rows in tile_ranges(nr, rows_per_tile)
+            air = Array{Float32}(undef, nc, length(rows), 1, K)
+            for k in 1:K
+                air[:, :, 1, k] .= view(I0, :, size(I0, 2) == 1 ? (1:1) : rows, k) ./
+                    Float32(dispersion[k])
+            end
+            aird = to_backend(air)
+            whole = length(rows) == nr
+            n = nc * length(rows) * nv
+            h = similar(aird, nc, length(rows), nv, K)
+            for k in 1:K
+                c = channels[k]
+                source = whole && c isa Array{Float32} ?
+                    c :
+                    Float32.(Array(view(c, :, rows, :)))
+                copyto!(h, (k - 1) * n + 1, source, 1, n)
+            end
+            N = @. aird * exp(-h)
+            T = dropdims(sum(N; dims = 4); dims = 4)
+            try
+                _pooled_split_log!(
+                    h,
+                    N,
+                    T,
+                    aird,
+                    wc,
+                    wv,
+                    a,
+                    b,
+                    Int(view_stride),
+                    kernel.guided,
+                    Val(kernel.linear),
+                    Val(K),
+                )
+                for k in 1:K
+                    target = whole ? out[k] : Array{Float32}(undef, nc, length(rows), nv)
+                    copyto!(target, 1, h, (k - 1) * n + 1, n)
+                    whole || (out[k][:, rows, :] .= target)
+                end
+            finally
+                release_backend!((aird, h, N, T); collect = false)
+            end
+        end
+    finally
+        release_backend!((wc, wv); collect = false)
     end
+    return out
+end
+
+# Rays per tile of `hypr_lr`: a tile holds `2K + 1` values for each of them.
+const _HYPR_TILE_RAYS = 2^25
+
+# Every ray's `-log(T p̂_k / air_k)` into `h`: one walk of the window accumulates the moments of the
+# totals and of every channel, then the 3 × 3 system (locally linear) or the ratio gives the split.
+function _pooled_split_log!(
+    h,
+    N,
+    T,
+    air,
+    wc,
+    wv,
+    a,
+    b,
+    vs,
+    guided,
+    ::Val{linear},
+    ::Val{K},
+) where {linear, K}
+    nc, nr, nv = size(T)
+    n = nc * nr * nv
+    # views wrap around a full rotation; with a stride of 2 only an even number of views keeps
+    # each parity closed under the wrap, otherwise views are clamped at the ends
+    wrap = vs == 1 || iseven(nv)
+    _foreachindex(T) do idx
+        i = (idx - 1) % nc + 1
+        r = ((idx - 1) ÷ nc) % nr + 1
+        j = (idx - 1) ÷ (nc * nr) + 1
+        Ti = T[idx]
+        z = 0.0f0
+        m00 = m10 = m01 = m20 = m11 = m02 = z
+        b0 = ntuple(_ -> z, Val(K))
+        b1 = b0
+        b2 = b0
+        for dj in -b:b
+            jv = j + vs * dj
+            (wrap || 1 <= jv <= nv) || continue
+            jj = mod(jv - 1, nv) + 1
+            y = Float32(vs * dj)
+            for ii in max(1, i - a):min(nc, i + a)
+                at = ii + (r - 1) * nc + (jj - 1) * nc * nr
+                Tj = T[at]
+                w = wc[ii - i + a + 1] * wv[dj + b + 1]
+                if guided
+                    d = Ti - Tj
+                    w *= exp(-d * d / (2.0f0 * max(Ti + Tj, 1.0f0)))
+                end
+                x = Float32(ii - i)
+                wT = w * Tj
+                m00 += wT
+                weight = w # assigned once, so the closure does not box it
+                q = ntuple(k -> weight * N[at + (k - 1) * n], Val(K))
+                b0 = map(+, b0, q)
+                if linear
+                    m10 += wT * x
+                    m01 += wT * y
+                    m20 += wT * x * x
+                    m11 += wT * x * y
+                    m02 += wT * y * y
+                    b1 = map((s, v) -> s + v * x, b1, q)
+                    b2 = map((s, v) -> s + v * y, b2, q)
+                end
+            end
+        end
+        s = 1.0f0 / max(m00, 1.0f-30)
+        p = map(v -> v * s, b0)
+        if linear
+            # Cramer's rule on the 3 × 3 moment system over its first moment; its intercept is
+            # the pooled split
+            x1, y1, xx, xy, yy = m10 * s, m01 * s, m20 * s, m11 * s, m02 * s
+            c00 = xx * yy - xy * xy
+            c10 = x1 * yy - xy * y1
+            c01 = x1 * xy - xx * y1
+            F = c00 - x1 * c10 + y1 * c01
+            # where nearly all the weight is on the ray itself (an edge of the object) there is no
+            # slope to fit, and the products below would leave Float32's range
+            if m00 > 0 && xx * yy > 1.0f-20 && abs(F) > 1.0f-6 * xx * yy
+                g = 1.0f0 / F
+                p = map(p, b1, b2) do v0, v1, v2
+                    (
+                        v0 * c00 -
+                            x1 * (v1 * s * yy - xy * v2 * s) +
+                            y1 * (v1 * s * xy - xx * v2 * s)
+                    ) *
+                        g
+                end
+            end
+        end
+        p = map(v -> max(v, 1.0f-6), p)
+        t = Ti / sum(p)
+        for k in 1:K
+            # a count that the log can take, far below any count a detector reports
+            count = max(p[k] * t, 1.0f-6)
+            h[idx + (k - 1) * n] = -log(count / air[i + (r - 1) * nc + (k - 1) * nc * nr])
+        end
+    end
+    return h
 end
 
 """
@@ -465,23 +455,54 @@ function estimate_dispersion(
     n_col, n_row, n_view = size(first(channels))
     n_view >= 3 ||
         throw(ArgumentError("the dispersion needs at least 3 views, got $(n_view)"))
-    constant = size(I0, 1) == 1 && size(I0, 2) == 1
+    air = _host(I0)
+    col(i) = size(air, 1) == 1 ? 1 : i
+    row(r) = size(air, 2) == 1 ? 1 : r
     return map(eachindex(channels)) do k
-        D = Float64[]
-        for r in 1:n_row, i in 1:n_col
-            h = Float64.(view(channels[k], i, r, :))
-            mean(h) < max_attenuation || continue
-            N = Float64(constant ? I0[1, 1, k] : I0[i, r, k]) .* exp.(-h)
-            m = mean(N)
-            v = sum(abs2, diff(N)) / (2 * (n_view - 1))
-            m > 0 && v > 0 && push!(D, v / m)
+        channel = _host(channels[k])
+        # one value per detector row and column, NaN where the ray meets the object
+        ratio = fill(NaN, n_col, n_row)
+        Threads.@threads for r in 1:n_row
+            _air_dispersion!(
+                view(ratio, :, r),
+                view(channel, :, r, :),
+                max_attenuation,
+            ) do i
+                Float64(air[col(i), row(r), k])
+            end
         end
+        D = filter(!isnan, vec(ratio))
         if isempty(D)
             @warn "estimate_dispersion: channel $(k) has no air ray (no ray below $(max_attenuation) attenuation); using 1.0"
             return 1.0
         end
         median(D)
     end
+end
+
+# `x` itself when it is in the host's memory, else a copy there.
+_host(x::AbstractArray) = AK.get_backend(x) isa AK.CPU ? x : Array(x)
+
+# The variance-to-mean ratio of the counts of every air ray of one detector row `h (n_col, n_view)`,
+# walked view by view, as it lies in memory.
+function _air_dispersion!(air, ratio, h, max_attenuation)
+    n_col, n_view = size(h)
+    attenuation, total, square, last = (zeros(n_col) for _ in 1:4)
+    for j in 1:n_view, i in 1:n_col
+        a = Float64(h[i, j])
+        t = exp(-a)
+        attenuation[i] += a
+        total[i] += t
+        j > 1 && (square[i] += (t - last[i])^2)
+        last[i] = t
+    end
+    for i in 1:n_col
+        attenuation[i] / n_view < max_attenuation || continue
+        m = total[i] / n_view
+        v = square[i] / (2 * (n_view - 1))
+        m > 0 && v > 0 && (ratio[i] = air(i) * v / m)
+    end
+    return ratio
 end
 
 # =============================================================================
@@ -512,44 +533,114 @@ function guided_pool(
         throw(ArgumentError(
             "image-domain windows are (x, y, 1): pooling adjacent slices makes a thicker slice, got $(kernel.window)",
         ))
-    nx, ny, nz = size(X)
-    a, b = kernel.window[1] ÷ 2, kernel.window[2] ÷ 2
-    wx = to_backend(Float32.(profile_weights(kernel.profile, 2a + 1)))
-    wy = to_backend(Float32.(profile_weights(kernel.profile, 2b + 1)))
-    Xd = to_backend(Float32.(X))
-    Gd = to_backend(Float32.(G))
-    σd = to_backend(Float32.(σ))
-    out = to_backend(zeros(Float32, nx, ny, nz))
-    guided = kernel.guided
+    Xd, Gd, σd = map(x -> _to_backend_copy(to_backend, x), (X, G, σ))
+    out = nothing
     try
-        _foreachindex(out) do idx
-            i = (idx - 1) % nx + 1
-            j = ((idx - 1) ÷ nx) % ny + 1
-            z = (idx - 1) ÷ (nx * ny) + 1
-            Gi = Gd[i, j, z]
-            si = σd[i, j, z]
-            s = 0.0f0
-            sw = 0.0f0
-            for jj in max(1, j - b):min(ny, j + b), ii in max(1, i - a):min(nx, i + a)
-                w = wx[ii - i + a + 1] * wy[jj - j + b + 1]
-                if guided
-                    d = Gi - Gd[ii, jj, z]
-                    sj = σd[ii, jj, z]
-                    w *= exp(-d * d / (2.0f0 * max(si * si + sj * sj, 1.0f-30)))
-                end
-                s += w * Xd[ii, jj, z]
-                sw += w
-            end
-            out[idx] = sw > 0 ? s / sw : Xd[idx]
-        end
-        return Array(out)
+        out = _guided_pool(Xd, Gd, σd, kernel)
+        return out isa Array ? out : Array(out)
     finally
-        release_backend!((Xd, Gd, σd, out, wx, wy); collect = false)
+        release_backend!((Xd, Gd, σd, out); collect = false)
     end
 end
 
+# `guided_pool` of arrays that are already on the backend.
+function _guided_pool(X, G, σ, kernel::HYPRKernel{3})
+    nx, ny = size(X, 1), size(X, 2)
+    a, b = kernel.window[1] ÷ 2, kernel.window[2] ÷ 2
+    wx = copyto!(similar(X, 2a + 1), Float32.(profile_weights(kernel.profile, 2a + 1)))
+    wy = copyto!(similar(X, 2b + 1), Float32.(profile_weights(kernel.profile, 2b + 1)))
+    out = similar(X)
+    guided = kernel.guided
+    _foreachindex(out) do idx
+        i = (idx - 1) % nx + 1
+        j = ((idx - 1) ÷ nx) % ny + 1
+        Gi = G[idx]
+        vi = σ[idx]^2
+        s = 0.0f0
+        sw = 0.0f0
+        for jj in max(1, j - b):min(ny, j + b), ii in max(1, i - a):min(nx, i + a)
+            at = idx + (ii - i) + (jj - j) * nx
+            w = wx[ii - i + a + 1] * wy[jj - j + b + 1]
+            if guided
+                d = Gi - G[at]
+                w *= exp(-d * d / (2.0f0 * max(vi + σ[at]^2, 1.0f-30)))
+            end
+            s += w * X[at]
+            sw += w
+        end
+        out[idx] = sw > 0 ? s / sw : X[idx]
+    end
+    release_backend!((wx, wy); collect = false)
+    return out
+end
+
+# The estimated risk of every candidate width (`image_hypr`), summed over the slices' reconstruction
+# circles: `Σ (S P₁ − P₂)² − (S δ)²`, `S` the uniform guided pool over the width. The windows are
+# nested, so one walk outwards from the voxel, ring by ring, gives every candidate's pool.
+function _pool_risks(P1, P2, δ, G, σ, halves::NTuple{C, Int}) where {C}
+    nx, ny, nz = size(P1)
+    n = nx * ny
+    slices = clamp(
+        2^25 ÷ (n * C),
+        1,
+        nz,
+    ) # per tile, which holds one value per voxel and candidate
+    e = similar(P1, nx, ny, slices, C)
+    risks = zeros(Float64, C)
+    for zs in tile_ranges(nz, slices)
+        z0 = first(zs) - 1
+        stride = n * slices
+        _foreachindex(view(P1, :, :, zs)) do idx
+            i = (idx - 1) % nx + 1
+            j = ((idx - 1) ÷ nx) % ny + 1
+            here = idx + z0 * n
+            inside = hypot(i - (nx + 1) / 2.0f0, j - (ny + 1) / 2.0f0) < 0.45f0 * nx
+            Gi = G[here]
+            vi = σ[here]^2
+            s1 = 0.0f0
+            sδ = 0.0f0
+            sw = 0.0f0
+            done = -1 # the half-width already walked
+            for c in 1:C
+                h = halves[c]
+                if inside
+                    for dj in -h:h
+                        1 <= j + dj <= ny || continue
+                        di = -h
+                        while di <= h
+                            # the square already walked is stepped over
+                            if abs(dj) <= done && di == -done
+                                di = done + 1
+                                continue
+                            end
+                            if 1 <= i + di <= nx
+                                at = here + di + dj * nx
+                                d = Gi - G[at]
+                                w = exp(-d * d / (2.0f0 * max(vi + σ[at]^2, 1.0f-30)))
+                                s1 += w * P1[at]
+                                sδ += w * δ[at]
+                                sw += w
+                            end
+                            di += 1
+                        end
+                    end
+                    done = h
+                end
+                e[idx + (c - 1) * stride] = inside ?
+                    (s1 / sw - P2[here])^2 - (sδ / sw)^2 :
+                    0.0f0
+            end
+        end
+        for c in 1:C
+            risks[c] += sum(view(e, :, :, 1:length(zs), c))
+        end
+    end
+    release_backend!(e; collect = false)
+    return risks
+end
+
 """
-    local_noise(d, width) -> Array{Float64,3}
+    local_noise(d, width) -> the noise map, on `d`'s backend
 
 The local noise of an image from its half-view difference `d` (half the odd-view minus the
 even-view reconstruction, whose noise is the full reconstruction's): the root mean square of `d`
@@ -560,20 +651,26 @@ structure to the weights, and leave them unpooled.
 """
 function local_noise(d::AbstractArray{<:Real, 3}, width::Integer)
     isodd(width) || throw(ArgumentError("width must be odd, got $(width)"))
-    nx, ny, nz = size(d)
-    h = width ÷ 2
-    out = Array{Float64}(undef, nx, ny, nz)
-    for z in 1:nz
-        c = zeros(nx + 1, ny + 1)
-        for j in 1:ny, i in 1:nx
-            c[i + 1, j + 1] = Float64(d[i, j, z])^2 + c[i, j + 1] + c[i + 1, j] - c[i, j]
+    nx, ny = size(d, 1), size(d, 2)
+    h = Int(width) ÷ 2
+    rows, out = similar(d, float(eltype(d))), similar(d, float(eltype(d)))
+    _foreachindex(rows) do idx
+        i = (idx - 1) % nx + 1
+        s = zero(eltype(rows))
+        for ii in max(1, i - h):min(nx, i + h)
+            s += d[idx + ii - i]^2
         end
-        for j in 1:ny, i in 1:nx
-            i0, i1, j0, j1 = max(1, i - h), min(nx, i + h), max(1, j - h), min(ny, j + h)
-            s = c[i1 + 1, j1 + 1] - c[i0, j1 + 1] - c[i1 + 1, j0] + c[i0, j0]
-            out[i, j, z] = sqrt(max(s, 0.0) / ((i1 - i0 + 1) * (j1 - j0 + 1)))
-        end
+        rows[idx] = s / (min(nx, i + h) - max(1, i - h) + 1)
     end
+    _foreachindex(out) do idx
+        j = ((idx - 1) ÷ nx) % ny + 1
+        s = zero(eltype(out))
+        for jj in max(1, j - h):min(ny, j + h)
+            s += rows[idx + (jj - j) * nx]
+        end
+        out[idx] = sqrt(s / (min(ny, j + h) - max(1, j - h) + 1))
+    end
+    release_backend!(rows; collect = false)
     return out
 end
 
@@ -670,6 +767,25 @@ function spectral_pair(
     sino_iodine::AbstractArray{<:Real, 3},
     geom::CTGeometry,
     matrix_size;
+    kwargs...,
+)
+    pair = _spectral_pair(sino_water, sino_iodine, geom, matrix_size; kwargs...)
+    host(p) = (water = Array(p.water), iodine = Array(p.iodine))
+    try
+        return merge(pair, host(pair), (halves = map(host, pair.halves),))
+    finally
+        release_backend!(_pair_images(pair); collect = false)
+    end
+end
+
+_pair_images(pair) = (pair.water, pair.iodine, pair.halves)
+
+# `spectral_pair` with its images left on the backend, as the image-domain steps take them.
+function _spectral_pair(
+    sino_water,
+    sino_iodine,
+    geom,
+    matrix_size;
     filter = SoftFilter(),
     basis = nothing,
     composite_energy = nothing,
@@ -687,72 +803,85 @@ function spectral_pair(
         throw(ArgumentError(
             "the half-view noise estimate needs at least 4 views, got $(nv)",
         ))
-    rec(sino, g, w) = reconstruct_basis_slice(
-        sino,
+    # FDK of the sinogram `c·water + a·iodine` of the views `h`
+    rec(a, c, h, g, window) = _fdk_image(
+        _combined_sinogram(a, sino_iodine, c, sino_water, h, to_backend),
         g,
-        matrix_size;
-        to_backend = to_backend,
-        filter = w,
-        n_rows = n_rows,
-        antialias = antialias,
+        matrix_size,
+        window,
+        n_rows,
+        antialias,
     )
     wM, wP = _composite_filter(filter), _complement_filter(filter)
     halves_idx = (1:2:nv, 2:2:nv)
     geoms = map(h -> view_subset(geom, collect(h)), halves_idx)
-    sw_h = [sino_water[:, :, h] for h in halves_idx]
-    si_h = [sino_iodine[:, :, h] for h in halves_idx]
-    # both basis images of each half with the composite's window: the noise covariance at E*
-    Wh = [rec(sw_h[h], geoms[h], wM) for h in 1:2]
-    Ih = [rec(si_h[h], geoms[h], wM) for h in 1:2]
-    nx, ny, nz = size(Wh[1])
-    inside = repeat(_reconstruction_circle(nx, ny), 1, 1, nz)
-    dI = vec(((Ih[1] .- Ih[2]) ./ 2)[inside])
-    dW = vec(((Wh[1] .- Wh[2]) ./ 2)[inside])
-    Σ = [var(dI) cov(dI, dW); cov(dI, dW) var(dW)]
+    inside = _reconstruction_circle(matrix_size[1], matrix_size[2])
+    # the noise covariance of a pair from half its halves' difference, inside the circle
+    function covariance(h1, h2)
+        dI, dW = map((:iodine, :water)) do m
+            x, y = h1[m], h2[m]
+            d = @. (x - y) / 2
+            host = Array(d)
+            release_backend!(d; collect = false)
+            reduce(vcat, [Float64.(s[inside]) for s in eachslice(host; dims = 3)])
+        end
+        return [var(dI) cov(dI, dW); cov(dI, dW) var(dW)]
+    end
     μI(E) = compute_mass_μ_at_energy(XA.Elements.Iodine, Float64(E))
     μW(E) = compute_mass_μ_at_energy(XA.Materials.water, Float64(E))
+    minimum_noise(Σ) = Float64(energies[argmin([
+        let g = [μI(E), μW(E)] ./ μW(E)
+            g' * Σ * g
+        end
+        for E in energies
+    ])])
+
+    # Both basis images of each half with the composite's window: the result itself with one
+    # window, and what the pair of a `PairFilter` is measured from when `basis` does not fix it.
+    two_windows = filter isa PairFilter
+    plain = two_windows && basis !== nothing ?
+        nothing :
+        [
+            (water = rec(0, 1, h, g, wM), iodine = rec(1, 0, h, g, wM))
+            for (h, g) in zip(halves_idx, geoms)
+        ]
     Estar, β = if basis === nothing
-        E = energies[argmin([
-            let g = [μI(E), μW(E)] ./ μW(E)
-                g' * Σ * g
-            end
-            for E in energies
-        ])]
+        Σ = covariance(plain...)
+        E = minimum_noise(Σ)
         fE = [μI(E), μW(E)]
-        (Float64(E), (Σ * fE)[1] / (fE' * Σ * fE))
+        (E, (Σ * fE)[1] / (fE' * Σ * fE))
     else
         (Float64(basis.Estar), Float64(basis.β))
     end
     f = [μI(Estar), μW(Estar)]
-    function pair(sw, si, g, Wc, Ic)
-        if filter isa PairFilter
-            pM = f[1] .* si .+ f[2] .* sw
-            M = Wc === nothing ? rec(pM, g, wM) : f[1] .* Ic .+ f[2] .* Wc
-            P = rec(si .- β .* pM, g, wP)
-            iodine = P .+ β .* M
-            return (
-                water = Float32.((M .- f[1] .* iodine) ./ f[2]),
-                iodine = Float32.(iodine),
-            )
-        end
-        return Wc === nothing ?
-            (water = rec(sw, g, wM), iodine = rec(si, g, wM)) :
-            (water = Float32.(Wc), iodine = Float32.(Ic))
+    function pair(h, g)
+        two_windows || return (water = rec(0, 1, h, g, wM), iodine = rec(1, 0, h, g, wM))
+        M = rec(f[1], f[2], h, g, wM)
+        P = rec(1 - β * f[1], -β * f[2], h, g, wP)
+        f1, f2, b = Float32(f[1]), Float32(f[2]), Float32(β)
+        @. P = P + b * M
+        @. M = (M - f1 * P) / f2
+        return (water = M, iodine = P)
     end
-    full = pair(sino_water, sino_iodine, geom, nothing, nothing)
-    halves = [pair(sw_h[h], si_h[h], geoms[h], Wh[h], Ih[h]) for h in 1:2]
+    halves = two_windows ? [pair(h, g) for (h, g) in zip(halves_idx, geoms)] : plain
+    two_windows && plain !== nothing && release_backend!(plain; collect = false)
+    # A circular FDK is linear in the views: without the angular filter, which acts on all of them
+    # together, the full reconstruction is the views' weighted mean of the halves. A helical one and
+    # the end slices of a whole beam are not: they interpolate between neighbouring views.
+    antialiased() = antialias &&
+        !all(
+            ==(1.0),
+            angular_antialias_response(; n_views = nv, matrix_nx = matrix_size[1]),
+        )
+    full = if is_helical(geom) || _leaves_cone(geom, matrix_size[3]) || antialiased()
+        pair(1:nv, geom)
+    else
+        a1, a2 = Float32.(length.(halves_idx) ./ nv)
+        map((x, y) -> (@. a1 * x + a2 * y), halves...)
+    end
     # the composite of the pair as reconstructed: its own minimum-noise energy, from its halves
-    dI = vec(((halves[1].iodine .- halves[2].iodine) ./ 2)[inside])
-    dW = vec(((halves[1].water .- halves[2].water) ./ 2)[inside])
-    Σp = [var(dI) cov(dI, dW); cov(dI, dW) var(dW)]
-    Ep = composite_energy !== nothing ?
-        Float64(composite_energy) :
-        Float64(energies[argmin([
-            let g = [μI(E), μW(E)] ./ μW(E)
-                g' * Σp * g
-            end
-            for E in energies
-        ])])
+    Σp = covariance(halves...)
+    Ep = composite_energy !== nothing ? Float64(composite_energy) : minimum_noise(Σp)
     fp = [μI(Ep), μW(Ep)]
     return (
         water = full.water,
@@ -764,6 +893,19 @@ function spectral_pair(
         Σ = Σp,
         basis = (Estar = Estar, β = β),
     )
+end
+
+# `a·x + b·y` of the views `h` of two sinograms, on the backend.
+function _combined_sinogram(a, x, b, y, h, to_backend)
+    everything = h isa Colon || h == axes(x, 3)
+    at(s) = _to_backend_copy(to_backend, everything ? s : Float32.(view(s, :, :, h)))
+    iszero(b) && isone(a) && return at(x)
+    iszero(a) && isone(b) && return at(y)
+    out, other = at(x), at(y)
+    af, bf = Float32(a), Float32(b)
+    @. out = af * out + bf * other
+    release_backend!(other; collect = false)
+    return out
 end
 
 """
@@ -785,21 +927,21 @@ function acnr_complement!(
     passes::Integer = 4,
     beta_max::Real = 20.0,
 )
-    f, β = pair.f, pair.β
+    f, β = Float32.(pair.f), Float32(pair.β)
     for p in (pair, pair.halves...)
-        M = f[1] .* p.iodine .+ f[2] .* p.water
-        W, I = copy(p.water), copy(p.iodine)
+        M = @. f[1] * p.iodine + f[2] * p.water
         apply_acnr_kalender!(
-            W,
-            I;
+            p.water,
+            p.iodine;
             hp_sigma_px = hp_sigma_px,
             window = window,
             passes = passes,
             beta_max = beta_max,
         )
-        P = I .- β .* (f[1] .* I .+ f[2] .* W)
-        p.iodine .= Float32.(P .+ β .* M)
-        p.water .= Float32.((M .- f[1] .* p.iodine) ./ f[2])
+        # the corrected pair's complement, with the composite put back
+        @. p.iodine = p.iodine - β * (f[1] * p.iodine + f[2] * p.water) + β * M
+        @. p.water = (M - f[1] * p.iodine) / f[2]
+        release_backend!(M; collect = false)
     end
     return pair
 end
@@ -831,36 +973,56 @@ Returns `(water, iodine, Estar, β, window, risks, σM)`, `window` the complemen
 each candidate's estimated risk relative to the smallest's.
 """
 function image_hypr(pair::NamedTuple; image::ImageHYPR = ImageHYPR(), to_backend = identity)
-    f, β = pair.f, pair.β
-    Mof(p) = f[1] .* Float64.(p.iodine) .+ f[2] .* Float64.(p.water)
-    M = Mof(pair)
-    dM = (Mof(pair.halves[1]) .- Mof(pair.halves[2])) ./ 2
-    nx, ny, nz = size(M)
-    inside = repeat(_reconstruction_circle(nx, ny), 1, 1, nz)
-    σM = local_noise(dM, image.noise_window)
-    P = Float64.(pair.iodine) .- β .* M
-    Ph = [Float64.(h.iodine) .- β .* Mof(h) for h in pair.halves]
-    δ = (Ph[1] .- Ph[2]) ./ 2
-    kernel_of(w) = HYPRKernel((w, w, 1); linear = false)
-    r = map(image.candidates) do w
-        k = kernel_of(w)
-        e = guided_pool(Ph[1], M, σM, k; to_backend = to_backend) .- Ph[2]
-        q = guided_pool(δ, M, σM, k; to_backend = to_backend)
-        sum(abs2, e[inside]) - sum(abs2, q[inside])
-    end
-    window = image.candidates[argmin(r)]
-    Pp = Float64.(guided_pool(P, M, σM, kernel_of(window); to_backend = to_backend))
-    iodine = Float32.(Pp .+ β .* M)
-    water = Float32.((M .- f[1] .* iodine) ./ f[2])
-    return (
-        water = water,
-        iodine = iodine,
-        Estar = pair.Estar,
-        β = β,
-        window = window,
-        risks = collect(zip(image.candidates, r ./ first(r))),
-        σM = σM,
+    f, β = Float32.(pair.f), Float32(pair.β)
+    device(p) = (
+        _to_backend_copy(to_backend, p.iodine),
+        _to_backend_copy(to_backend, p.water),
     )
+    # the composite and the complement of a pair, its arrays reused
+    function split!((a, c))
+        @. c = f[1] * a + f[2] * c
+        @. a = a - β * c
+        return (M = c, P = a)
+    end
+    full, h1, h2 = map(split! ∘ device, (pair, pair.halves...))
+    try
+        # half the halves' difference: the noise of the full reconstruction
+        dM = @. h1.M = (h1.M - h2.M) / 2
+        σM = local_noise(dM, image.noise_window)
+        δ = @. h2.M = (h1.P - h2.P) / 2
+        order = sortperm(collect(image.candidates)) # the walk goes outwards
+        r = similar(order, Float64)
+        r[order] = _pool_risks(
+            h1.P,
+            h2.P,
+            δ,
+            full.M,
+            σM,
+            Tuple(image.candidates[c] ÷ 2 for c in order)
+        )
+        window = image.candidates[argmin(r)]
+        pooled = _guided_pool(
+            full.P,
+            full.M,
+            σM,
+            HYPRKernel((window, window, 1); linear = false),
+        )
+        @. pooled = pooled + β * full.M
+        @. full.M = (full.M - f[1] * pooled) / f[2]
+        result = (
+            water = Array(full.M),
+            iodine = Array(pooled),
+            Estar = pair.Estar,
+            β = pair.β,
+            window = window,
+            risks = collect(zip(image.candidates, r ./ first(r))),
+            σM = Array(σM),
+        )
+        release_backend!((σM, pooled); collect = false)
+        return result
+    finally
+        release_backend!((full, h1, h2); collect = false)
+    end
 end
 export HYPRProfile, BoxProfile, TriangleProfile, CustomProfile, HYPRKernel
 export ProjectionHYPR, ImageHYPR, SpectralHYPR, PairFilter

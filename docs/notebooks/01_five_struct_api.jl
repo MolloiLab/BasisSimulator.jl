@@ -85,7 +85,7 @@ md"""
 A `Phantom` holds three things: a **labeled mask** (a 3-D array of unsigned integers, one region
 label per voxel), a **material per label** (an `XrayAttenuation.Material`, which gives the
 simulator μ(E) at every energy of the spectrum) and the **voxel size** `(dx, dy, dz)` in cm. It is
-centered on the isocenter unless you pass an origin.
+centered on the isocenter.
 
 `create_gammex_472` builds the Gammex Model 472 multi-energy phantom: a 33 cm solid-water body
 with seven calcium rods (50–600 mg/mL) on an inner ring and seven iodine rods (2–20 mg/mL) on an
@@ -161,11 +161,11 @@ full detector; add `pitch` and `n_rotations` for a helical scan (notebook 11).
 md"""
 ## 4. The Physics (`SimOptions`)
 
-`SimOptions` chooses the effects of the forward model. Every effect is on by default except
-optical crosstalk: fill factor, energy-dependent detector efficiency, patient scatter, focal-spot
-blur, quantum and electronic noise, detector lag and the anode heel effect. The polychromatic
-spectrum, the bowtie and beam hardening are always part of the model. Turn an effect off to
-measure its contribution. `projector = :dd_fast` (the default) is the anti-aliased
+`SimOptions` chooses the effects of the forward model: patient scatter, focal-spot blur, quantum and
+electronic noise and the anode heel effect, all on by default. The effects of the detector itself
+(fill factor, energy-dependent efficiency, optical crosstalk, lag) belong to the scanner. The
+polychromatic spectrum, the bowtie and beam hardening are always part of the model. Turn an effect
+off to measure its contribution. `projector = :dd_fast` (the default) is the anti-aliased
 distance-driven projector that walks the volume once for the whole spectrum; `:siddon`, the
 point-sampled ray tracer, is kept for comparison.
 

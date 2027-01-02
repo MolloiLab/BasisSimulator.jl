@@ -1,4 +1,4 @@
-# notebook_index.jl — the notebooks of the Examples gallery: their groups, their order and their titles.
+# notebook_index.jl — the notebooks of the Examples gallery: their parts, groups, order and titles.
 #
 # The gallery (docs/src/routes/examples/index.jl) and every notebook's page
 # (docs/src/components/NotebookPage.jl) both read this file, so a notebook has one title, and
@@ -42,22 +42,53 @@ const NOTEBOOK_GROUPS = [
         ["11_helical_scanning", "10_titanium_implant", "06_catsim_vs_basissim"],
     ),
     (
-        "detector-physics",
-        "Detector Physics",
-        "Geant4 Monte Carlo of the detectors and the scatter behind BasisSimulator's tables, each piece checked against documentation and the literature.",
+        "monte-carlo-basics",
+        "First Principles",
+        "Geant4 on the simplest detectors: one slab followed photon by photon, then a published benchmark.",
+        ["mc-01_cdte_slab_efficiency", "mc-02_benchmark_hajdok_swank"],
+    ),
+    (
+        "detector-models",
+        "Six Detectors",
+        "One notebook per scanner: its dexels, grid and beam built from the documents, and the response table BasisSimulator reads.",
         [
-            "mc-01_cdte_slab_efficiency",
-            "mc-02_benchmark_hajdok_swank",
             "mc-03_alpha_detector",
             "mc-04_siemens_force",
             "mc-05_siemens_flash",
             "mc-06_ge_revolution_apex",
             "mc-07_philips_brilliance_ict",
             "mc-08_canon_aquilion_one",
+        ],
+    ),
+    (
+        "patient-scatter",
+        "Patient Scatter",
+        "From a water cylinder to the kernel library BasisSimulator ships, tested on thoraxes it was not made from.",
+        [
             "mc-09_scatter_water_cylinders",
             "mc-10_scatter_library",
             "mc-11_scatter_validation",
         ],
+    ),
+]
+
+"""
+The gallery's two parts, one per package: `(id, package, title, description, groups)`, with the ids of their groups.
+"""
+const NOTEBOOK_PARTS = [
+    (
+        "scans",
+        "BasisSimulator.jl",
+        ("Scans, ", "start to finish."),
+        "Phantom, scan, reconstruction and spectral images on models of clinical scanners.",
+        ["getting-started", "phantoms", "spectral", "scanners", "acquisition"],
+    ),
+    (
+        "monte-carlo",
+        "BasisMonteCarlo.jl",
+        ("Detectors and scatter, ", "photon by photon."),
+        "Geant4 models of the same six scanners. They make the detector tables and the scatter kernels that the scans above read.",
+        ["monte-carlo-basics", "detector-models", "patient-scatter"],
     ),
 ]
 
@@ -96,6 +127,36 @@ notebook_title(slug) = get(
     slug,
     replace(slug, r"^(mc-)?\d+_" => "", "_" => " "),
 )
+
+"""The short names a notebook's page lists its series by."""
+const NOTEBOOK_SHORT = Dict(
+    "01_five_struct_api" => "Five-Struct API",
+    "02_xcat_custom_materials" => "XCAT Materials",
+    "05_xcat_grid_to_recon" => "XCAT Grids",
+    "03_dual_kvp_switching_vmi" => "Dual-kVp",
+    "04_pcct_vmi" => "Photon Counting",
+    "07_qrm_thorax_pure_material_vmi" => "QRM Dual-kVp",
+    "08_qrm_thorax_pure_material_pcct" => "QRM Photon Counting",
+    "09_siemens_force_ufc_dual_source_vmi" => "SOMATOM Force",
+    "12_siemens_flash_ufc" => "Definition Flash",
+    "11_helical_scanning" => "Helical",
+    "10_titanium_implant" => "Titanium",
+    "06_catsim_vs_basissim" => "CatSim",
+    "mc-01_cdte_slab_efficiency" => "CdTe Slab",
+    "mc-02_benchmark_hajdok_swank" => "Swank Benchmark",
+    "mc-03_alpha_detector" => "NAEOTOM Alpha",
+    "mc-04_siemens_force" => "SOMATOM Force",
+    "mc-05_siemens_flash" => "Definition Flash",
+    "mc-06_ge_revolution_apex" => "Revolution Apex",
+    "mc-07_philips_brilliance_ict" => "Brilliance iCT",
+    "mc-08_canon_aquilion_one" => "Aquilion ONE",
+    "mc-09_scatter_water_cylinders" => "Water Cylinders",
+    "mc-10_scatter_library" => "Kernel Library",
+    "mc-11_scatter_validation" => "Validation",
+)
+
+"""A notebook's short name, or its title."""
+notebook_short(slug) = get(NOTEBOOK_SHORT, slug, notebook_title(slug))
 
 """A notebook's number: `01`, or `MC 04` for a BasisMonteCarlo notebook."""
 notebook_number(slug) = startswith(slug, "mc-") ?

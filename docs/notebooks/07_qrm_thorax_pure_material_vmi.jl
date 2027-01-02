@@ -13,7 +13,8 @@ phantom with four pure-material rods, through the package's VMI chain, every rod
 a noise-free scan and against theory at 50, 70, 100 and 140 keV.**
 
 The rods (water, lipid, collagen and 5 mg/mL iodine) sit in the phantom's cardiac insert. The
-scanner, acquisition and chain are those of the basis-spectral-denoising paper, as in notebook 03,
+scanner, acquisition and chain are those of our spectral-denoising study, a companion paper in
+preparation (“the study” below), as in notebook 03,
 which runs the same chain on the smaller Gammex 472; notebook 08 scans this phantom with a
 photon-counting CT.
 """
@@ -1023,7 +1024,7 @@ collimation and 4.5 mm of added aluminium.
 
 The simulator's tube output per mA is generic, not GE's, so both currents are scaled by one
 factor, `DOSE_SCALE`, that makes the simulated CTDIvol (32 cm body phantom, summed over the
-exposures) the 10.07 mGy of the physical GE scan basis-spectral-denoising modeled.
+exposures) the 10.07 mGy of the physical GE scan the study modeled.
 """
 
 # ╔═╡ 07030002-0000-4000-8000-000000000010
@@ -1096,7 +1097,7 @@ end
 md"""
 ## 3. Physics, Grid and Simulation (`SimOptions`, `ReconOptions`, `simulate!`)
 
-The physics switches of the basis-spectral-denoising GE model: every effect of the
+The physics switches of the study's GE model: every effect of the
 energy-integrating path on except optical crosstalk, and the detector efficiency from the Monte
 Carlo table of the Lumex scintillator (the scanner's `detector_efficiency_mode = :mc_lut`, its
 default).
@@ -1324,7 +1325,7 @@ filter) is off; the view-direction antialias is on; ACNR is on (`vmi_pipeline`'s
 (the composite) and ``I_\perp`` its complement, whose noise is uncorrelated with ``M``'s.
 `BS.PairFilter` gives each its own window; one pair serves every energy. A window per basis image
 instead would stop the anti-correlated noise of the water and iodine images cancelling wherever
-the two windows differ. The windows are the GE pair basis-spectral-denoising fitted to the
+the two windows differ. The windows are the GE pair the study fitted to the
 physical Gammex scan, ``W(f) = \exp(-(f/f_c)^p)``.
 
 <details><summary><strong>Why the windows are rescaled to this grid</strong></summary>
@@ -1333,8 +1334,7 @@ A window is defined on the frequency axis of the grid it is applied on, `[0, gri
 the detector's Nyquist. The pair was fitted on the GE's clinical grid, 512² over 35 cm; this
 grid, 512² over 32 cm, has finer pixels and carries higher frequencies, so the windows are the
 same functions of physical frequency rescaled onto its axis, ``\exp(-(f\,r/f_c)^p)`` with ``r``
-the ratio of the two grids' bandlimits, as basis-spectral-denoising's `RECON_BY` does for its
-XCAT grid.
+the ratio of the two grids' bandlimits.
 </details>
 """
 
@@ -1381,7 +1381,7 @@ VMI_CHAIN = (
 );
 
 # ╔═╡ 07030006-0000-4000-8000-000000000014
-# The GE pair of basis-spectral-denoising (`RECON.ge`): W(f) = exp(-(f / f_c)^p) at 11 knots.
+# The study's GE pair: W(f) = exp(-(f / f_c)^p) at 11 knots.
 GE_KERNELS = (composite = (fc = 0.55, p = 1.5), complement = (fc = 1.05, p = 1.0));
 
 # ╔═╡ 07030006-0000-4000-8000-000000000015
@@ -1417,8 +1417,8 @@ md"""
 
 The pair the windows act on, ``(E^\star, \beta)``, and the energy of the composite that ACNR and
 the image-domain HYPR act on are properties of the scanner and protocol, measured once on the
-calibration draw and fixed for every other draw, as basis-spectral-denoising's `PAIR_BASIS`
-does: the calibration draw is decomposed as measured and after the projection-domain HYPR alone;
+calibration draw and fixed for every other draw, as in the study:
+the calibration draw is decomposed as measured and after the projection-domain HYPR alone;
 `BS.spectral_pair` of the first with a standard soft-tissue window gives ``E^\star`` and
 ``\beta`` (`pair_basis`); `BS.spectral_pair` of the second on that basis gives the minimum-noise
 energy after the projection-domain HYPR (`composite_energy`). Near its minimum the VMI noise

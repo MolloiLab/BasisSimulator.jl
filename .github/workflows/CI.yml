@@ -74,9 +74,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The oldest supported Julia, by name: the bundled `cdte_response_v4.jls` is in 1.12's
-        # serialization format, so 1.11 errors in every MC-response test. `Project.toml` declares
-        # 1.12 and later; the suite also passes on 1.13, which General's AutoMerge installs on.
+        # The oldest supported Julia, by name: the bundled `naeotom_alpha_cdte_native_v1.jls` is in
+        # 1.12's serialization format, which 1.11 cannot read. And 1.13, which General's AutoMerge
+        # installs on, once.
         version:
           - '1.12'
         os:
@@ -93,6 +93,9 @@ jobs:
           - os: macos-latest
             arch: arm64
             version: '1.12'
+          - os: ubuntu-latest
+            arch: x64
+            version: '1.13'
 
     steps:
       - uses: actions/checkout@v4

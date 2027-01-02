@@ -57,7 +57,6 @@ Note: Uses Int32 for dimensions to ensure GPU compatibility.
     dγ::T,
 ) where {T}
     acc = zero(T)
-    w_acc = zero(T)
 
     # Loop over all angles
     for angle in Int32(1):n_angles
@@ -129,16 +128,12 @@ Note: Uses Int32 for dimensions to ensure GPU compatibility.
             (u + col_center, v + row_center)
         end
 
-        # FDK distance weight is pure geometry (no detector dependence) — track
-        # the full-scan weight sum so partial-coverage voxels renormalize
-        # consistently (see return).
-        dist_sq_g = arc_det ? (sv_x^2 + sv_y^2) : (sv_x^2 + sv_y^2 + sv_z^2)
-        weight_g = SAD_sq / dist_sq_g
+        # FDK's distance weight: from the source to the voxel in the plane of the circle, along
+        # the ray for the equiangular fan, along the central ray for the planar one
+        weight_g = SAD_sq / (arc_det ? sv_x^2 + sv_y^2 : sv_dot_sd^2 / sd_len_sq)
 
-        # Never fabricate axial support by repeating a terminal detector row.
-        # Axial workspaces acquire explicit cone-guard rows for the requested
-        # reconstruction cylinder; custom insufficient geometries remain
-        # visibly incomplete instead of receiving extrapolated data.
+        # A terminal detector row is never repeated beyond the detector. Voxels that some views
+        # miss for it are reconstructed by `_complete_cone!`.
         if col_f >= T(0.5) &&
                 col_f <= T(n_cols) + T(0.5) &&
                 row_f >= T(0.5) &&
@@ -166,11 +161,10 @@ Note: Uses Int32 for dimensions to ensure GPU compatibility.
                 w_col * w_row * sinogram[col_hi, row_hi, angle]
 
             acc += val * weight_g
-            w_acc += weight_g
         end
     end
 
-    return w_acc > zero(T) ? acc * pi_over_angles : zero(T)
+    return acc * pi_over_angles
 end
 
 """
@@ -381,7 +375,7 @@ while the aperture taper W_Q handles the helical z-redundancy smoothly.
             (one(T) - w_col) * w_row * sinogram[col_lo, row_hi, angle] +
             w_col * w_row * sinogram[col_hi, row_hi, angle]
 
-        dist_sq = arc_det ? (sv_x^2 + sv_y^2) : (sv_x^2 + sv_y^2 + sv_z^2)
+        dist_sq = arc_det ? (sv_x^2 + sv_y^2) : (sv_dot_sd^2 / sd_len_sq)
         w_fdk = SAD_sq / dist_sq
 
         acc += (Wq / norm) * w_fdk * val

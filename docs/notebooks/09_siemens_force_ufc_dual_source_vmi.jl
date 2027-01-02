@@ -13,7 +13,7 @@ Sn140 kVp on tube B, read two ways: as the routine mixed image and as virtual mo
 images (VMIs).**
 
 The Force's UFC scintillator enters through BasisMonteCarlo's Geant4 table, and the VMI chain is
-the one of the basis-spectral-denoising study: one projection per tube shared by every noise draw,
+the one of our spectral-denoising study, a companion paper in preparation (“the study” below): one projection per tube shared by every noise draw,
 a noise-free reference, `SpectralHYPR`, and the spectral pair fixed from a calibration draw.
 """
 
@@ -887,9 +887,9 @@ As notebook 03 models rapid kVp switching as two scans, the Force's two tubes ar
 - **The 95° offset**: both scans cover a full rotation on the same angle grid, which is what the
   clinical rebinning produces when it aligns B onto A; a constant angular offset does nothing to a
   full-rotation axial scan.
-- **Tube B's 0.88 mm z-offset**: modeled by shifting the phantom origin −0.88 mm in z for tube B
-  (section 6). For the z-invariant Gammex this is exactly nothing, but z-varying phantoms (XCAT,
-  QRM) inherit the real misalignment.
+- **Detector B's 0.88 mm z-offset** (Wang et al. 2021): not modeled, and for the z-invariant Gammex
+  it would change nothing. A phantom that varies along z needs it as a shift of its labels for
+  tube B: the projectors center every volume at the isocenter, whatever its `origin`.
 - **Collimation**: the Force reads 128 × 0.6 mm in dual-energy mode; this notebook uses 4.8 mm
   (8 × 0.6 mm), the thin-collimation equivalent that fits the 1 cm Gammex, as notebook 03 uses 5 mm.
 </details>
@@ -1128,7 +1128,7 @@ end
 md"""
 ## 5. Physics Switches and Noise Draws (`SimOptions`)
 
-`force_opts` are the physics switches the basis-spectral-denoising study settled on for its
+`force_opts` are the physics switches the study settled on for its
 dual-source scanner, applied to the Force:
 
 - **Detector response**: the scanner reads the UFC Geant4 table; every energy is weighted by its
@@ -1164,7 +1164,7 @@ end;
 
 # ╔═╡ 09000006-0000-4000-8000-000000000012
 begin
-    # The two exposures: tube A sees the phantom, tube B the phantom through its −0.88 mm z-offset.
+    # The two exposures, one per tube.
     # Draw 0 is the noise-free expectation; draw r ≥ 1 gives each tube the seed `seed + 1000 (r − 1)`,
     # so the tubes stay independent within a draw, and draws of each other.
     EXPOSURES = [
@@ -1217,20 +1217,8 @@ the others pass it back (`projection`) and draw only their noise, exactly as if 
 
 The first draw also keeps each tube's one-channel spectral basis, `spectral_basis(ws, protocol)`:
 every ray's detected spectrum (source × filtration × bowtie × the UFC's ``m_1``), the model the
-projector applied, scaled to the ray's noise-equivalent quanta in air. Tube B sees the phantom
-through the real −0.88 mm z-offset of detector B (Wang et al. 2021).
+projector applied, scaled to the ray's noise-equivalent quanta in air.
 """
-
-# ╔═╡ 09000007-0000-4000-8000-000000000005
-# Tube B's view of the phantom: the origin shifted by the real −0.88 mm detector z-offset (nothing
-# changes for the z-invariant Gammex)
-phantom_b = BS.Phantom(
-    phantom.mask,
-    phantom.materials,
-    phantom.voxel_size,
-    (phantom.origin[1], phantom.origin[2], phantom.origin[3] - 0.088),
-    phantom.extent,
-);
 
 # ╔═╡ 09000007-0000-4000-8000-000000000020
 """
@@ -1244,7 +1232,6 @@ channels, the spectral basis (shared by every draw), the geometry and the wall t
 """
 function acquire(draws)
     parts = map(EXPOSURES) do e
-        ph = e.tube === :b ? phantom_b : phantom
         projection = nothing
         channels = Dict{Int, Array{Float32, 3}}()
         seconds = Dict{Int, Float64}()
@@ -1252,11 +1239,11 @@ function acquire(draws)
         for r in draws
             opts = opts_for(e, r)
             t = time()
-            ws = BS.create_workspace(scanner, e.protocol, opts, recon_opts, ph)
+            ws = BS.create_workspace(scanner, e.protocol, opts, recon_opts, phantom)
             try
                 result = BS.simulate!(
                     ws,
-                    ph,
+                    phantom,
                     e.protocol,
                     opts;
                     report_dose = false,
@@ -1646,7 +1633,7 @@ denoising, and the noise-free reference are then reconstructed alike.
 
 !!! warning "One window, not a fitted pair: the Force has none"
     The other dual-energy notebooks reconstruct the composite and its complement with a
-    `PairFilter` of two windows fitted, in basis-spectral-denoising, to the MTF and NPS of a
+    `PairFilter` of two windows fitted, in the study, to the MTF and NPS of a
     physical Gammex scan on that scanner. No physical Force scan was fitted, so no Force pair
     exists, and the GE and Flash pairs do not transfer: a fitted pair absorbs everything that
     shapes one scanner's resolution and noise texture (its dexel pitch, 0.561 mm on the Force
@@ -1655,7 +1642,7 @@ denoising, and the noise-free reference are then reconstructed alike.
 """
 
 # ╔═╡ 0900000b-0000-4000-8000-000000000005
-# basis-spectral-denoising's HYPR_CHAIN: ProjectionHYPR(3 × 3 Box, view_stride = 2) and ImageHYPR()
+# The study's denoiser: ProjectionHYPR(3 × 3 Box, view_stride = 2) and ImageHYPR()
 HYPR_CHAIN = BS.SpectralHYPR();
 
 # ╔═╡ 0900000b-0000-4000-8000-000000000006
@@ -1674,7 +1661,7 @@ FORCE_FILTER = BS.SoftFilter();
 de_vmi_energies = [50.0, 70.0, 100.0, 140.0];
 
 # ╔═╡ 0900000b-0000-4000-8000-000000000008
-# `pair_basis` and `composite_energy` (basis-spectral-denoising's `PAIR_BASIS`), from the calibration draw
+# `pair_basis` and `composite_energy`, from the calibration draw
 calibration = let a = de_acq[DE_DRAWS.calibration]
     decompose(denoiser) = BS.vmi_pipeline(;
         channels = a.channels,
@@ -2482,7 +2469,6 @@ end
 # ╠═09000006-0000-4000-8000-000000000012
 # ╠═09000006-0000-4000-8000-000000000020
 # ╟─09000007-0000-4000-8000-000000000001
-# ╠═09000007-0000-4000-8000-000000000005
 # ╠═09000007-0000-4000-8000-000000000020
 # ╠═09000007-0000-4000-8000-000000000030
 # ╟─09000007-0000-4000-8000-000000000035

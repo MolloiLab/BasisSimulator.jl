@@ -1,6 +1,7 @@
-# Landing page — what BasisSimulator.jl is in one screen, two showcase figures, and the four steps of a
-# scan, each linking into the Getting Started guide. Figures are the ones the example notebooks write to
-# docs/assets/. The version chip is read from Project.toml, so it never goes stale.
+# Landing page — what BasisSimulator.jl is in one screen, two showcase figures, the four steps of a
+# scan, each linking into the Getting Started guide, and the Monte Carlo notebooks underneath.
+# Figures are the ones the example notebooks write to docs/assets/. The version chip is read from
+# Project.toml, so it never goes stale.
 
 let BASE = get(ENV, "BASISSIM_BASE", ""),
     PROJECT = read(joinpath(@__DIR__, "..", "..", "..", "Project.toml"), String),
@@ -54,6 +55,32 @@ let BASE = get(ENV, "BASISSIM_BASE", ""),
             anchor = "spectral",
             alt = "Photon-counting virtual monoenergetic images",
             text = "Photon-counting, dual-kVp and dual-source data become water and iodine maps and virtual monoenergetic images.",
+        ),
+    ],
+    MONTE_CARLO = [
+        (
+            title = "First Principles",
+            anchor = "monte-carlo-basics",
+            image = "mc-01_cdte_slab_efficiency.webp",
+            plate = "bs-plate-white",
+            count = 2,
+            text = "One slab of crystal, followed photon by photon, then a published benchmark.",
+        ),
+        (
+            title = "Six Detectors",
+            anchor = "detector-models",
+            image = "mc-03_alpha_detector.webp",
+            plate = "bs-plate-night",
+            count = 6,
+            text = "Alpha, Force, Flash, Revolution Apex, Brilliance iCT and Aquilion ONE, each from its documents.",
+        ),
+        (
+            title = "Patient Scatter",
+            anchor = "patient-scatter",
+            image = "mc-10_scatter_library.webp",
+            plate = "bs-plate-white",
+            count = 3,
+            text = "From a water cylinder to the kernel library every scan uses, tested on thoraxes.",
         ),
     ]
     () -> begin
@@ -200,6 +227,55 @@ let BASE = get(ENV, "BASISSIM_BASE", ""),
                         :class => "bs-pill",
                         "Read the Guide →",
                     ),
+                ),
+            ),
+            # ─── The Monte Carlo underneath ─────────────────────────────────────
+            Div(
+                :class => "mt-24 sm:mt-28",
+                Div(
+                    :class => "max-w-2xl mb-10 space-y-4",
+                    P(:class => "bs-eyebrow", "BasisMonteCarlo.jl · Geant4"),
+                    H2(
+                        :class => "bs-display text-5xl sm:text-6xl",
+                        "Under every scan, ",
+                        Span(:class => "bs-flourish", "real photons."),
+                    ),
+                    P(
+                        :class => "bs-body text-[1.1875rem]",
+                        "The detector tables and the scatter kernels a scan reads come from Geant4 models of six scanners. ",
+                        "Eleven notebooks build them, photon by photon, and check each step.",
+                    ),
+                ),
+                Div(
+                    :class => "grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6",
+                    [
+                        A(
+                            :href => "$(BASE)/examples/#$(m.anchor)",
+                            :class => "bs-tile",
+                            Div(
+                                :class => "bs-plate $(m.plate)",
+                                Img(
+                                    :src => "$(BASE)/assets/$(m.image)",
+                                    :alt => m.title,
+                                    :loading => "lazy",
+                                    :class => "w-full aspect-[16/10] object-contain p-2",
+                                ),
+                            ),
+                            Div(
+                                :class => "px-6 pt-5 pb-6 space-y-2",
+                                H3(
+                                    :class => "bs-tile-title bs-title text-[1.625rem]",
+                                    m.title,
+                                ),
+                                P(:class => "bs-body text-[1.0625rem]", m.text),
+                                Div(
+                                    :class => "bs-tile-more pt-1",
+                                    "$(m.count) Notebooks →",
+                                ),
+                            ),
+                        )
+                        for m in MONTE_CARLO
+                    ]...,
                 ),
             ),
             # ─── Citation ───────────────────────────────────────────────────────

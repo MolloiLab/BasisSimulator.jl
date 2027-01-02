@@ -1,6 +1,6 @@
 # Examples gallery — one card per Pluto notebook in docs/notebooks/, grouped by topic, and one per
-# BasisMonteCarlo.jl notebook in lib/BasisMonteCarlo/docs/notebooks/ (slug `mc-<stem>`, under
-# "Detector Physics"). Each card links to /examples/<slug>/, registered programmatically in
+# BasisMonteCarlo.jl notebook in lib/BasisMonteCarlo/docs/notebooks/ (slug `mc-<stem>`), the
+# page's second part. Each card links to /examples/<slug>/, registered programmatically in
 # docs/app.jl and served by NotebookPage(slug). A notebook without an entry in NOTEBOOK_META still
 # gets a card (under "More"), so a new notebook never 404s; give it an entry and a group for a real
 # description. A BasisMonteCarlo notebook not rendered yet (no export) gets an unlinked card, and its
@@ -84,7 +84,7 @@ let BASE = get(ENV, "BASISSIM_BASE", ""),
             tags = ["Dual-source", "UFC", "Sn filter", "VMI"],
         ),
         "12_siemens_flash_ufc" => (
-            summary = "The second-generation dual-source Flash with its own, thinner UFC crystal table. Regular " *
+            summary = "The second-generation dual-source Flash with its own Geant4 table of the UFC crystal. Regular " *
                 "dual-power scanning at 120 kV (water accuracy and the √2 noise gain of two tubes) and " *
                 "the clinical 80/Sn140 kV pair to a mixed image and BS.vmi_pipeline VMIs, closed by a " *
                 "21-check verification gate.",
@@ -162,7 +162,7 @@ let BASE = get(ENV, "BASISSIM_BASE", ""),
             tags = ["EID", "Geant4", "Gemstone"],
         ),
         "mc-07_philips_brilliance_ict" => (
-            summary = "A scanner BasisSimulator does not have yet: the NanoPanel detector in Geant4 from what " *
+            summary = "The detector behind BRILLIANCE_ICT: the NanoPanel in Geant4 from what " *
                 "is documented and stated assumptions, the beam fitted to measured half-value layers, " *
                 "and an efficiency table for the iCT 256 and the iCT SP.",
             thumbnail = "mc-07_philips_brilliance_ict.webp",
@@ -170,7 +170,7 @@ let BASE = get(ENV, "BASISSIM_BASE", ""),
             tags = ["EID", "Geant4", "Philips", "HVL fit"],
         ),
         "mc-08_canon_aquilion_one" => (
-            summary = "A scanner BasisSimulator does not have yet: the PUREViSION detector in Geant4, the beam " *
+            summary = "The detector behind AQUILION_ONE: the PUREViSION in Geant4, the beam " *
                 "fitted to measured half-value layers and checked on Canon's silver filter, and an " *
                 "efficiency table for each edition.",
             thumbnail = "mc-08_canon_aquilion_one.webp",
@@ -318,50 +318,49 @@ let BASE = get(ENV, "BASISSIM_BASE", ""),
         ]
         isempty(extra) || push!(groups, ("more", "More", "", extra))
         groups = filter(g -> !isempty(g[4]), groups)
+        # the two parts of the page, one per package; notebooks in no group join the first
+        parts = [
+            (
+                id,
+                package,
+                title,
+                text,
+                filter(g -> g[1] in ids || (k == 1 && g[1] == "more"), groups),
+            )
+            for (k, (id, package, title, text, ids)) in enumerate(NOTEBOOK_PARTS)
+        ]
+        parts = filter(p -> !isempty(p[5]), parts)
+        count_of(gs) = sum(length(g[4]) for g in gs; init = 0)
 
         Div(
-            :class => "space-y-16 sm:space-y-20",
+            :class => "space-y-20 sm:space-y-28",
             Div(
-                :class => "space-y-7",
+                :class => "space-y-8",
                 PageHeader(
                     "$(length(present)) Pluto notebooks",
                     ("Examples, ", Span(:class => "bs-flourish", "worked in full.")),
-                    "Complete studies, each run end to end (on a GPU; the detector-physics notebooks on CPU workers): ",
-                    "the code, the prose and every figure, rendered in place. Each page links to the notebook's source, ",
-                    "which opens in Pluto.",
+                    "Complete studies, each run end to end: the code, the prose and every figure, rendered in place. ",
+                    "Each page links to the notebook's source, which opens in Pluto.",
                 ),
-                # One row of section links per package: BasisSimulator.jl's notebooks, then BasisMonteCarlo.jl's
+                # The two parts
                 Div(
-                    :class => "space-y-3 pt-2",
+                    :class => "grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6",
                     [
-                        Div(
-                            :class => "flex flex-wrap items-center gap-2",
+                        A(
+                            :href => "#$(id)",
+                            :class => "bs-tile px-6 sm:px-7 py-6 gap-2",
                             Span(
-                                :class =>
-                                    "bs-eyebrow text-[0.6875rem] w-full sm:w-44 shrink-0",
-                                package,
+                                :class => "bs-eyebrow text-[0.6875rem]",
+                                "$(package) · $(count_of(gs)) notebooks",
                             ),
-                            [
-                                A(
-                                    :href => "#$(id)",
-                                    :class => "bs-pill bs-pill-sm",
-                                    t,
-                                    Span(:class => "bs-numeral", string(length(slugs))),
-                                )
-                                for (id, t, _, slugs) in rows
-                            ]...,
+                            Span(
+                                :class => "bs-tile-title bs-title text-[1.625rem]",
+                                join(title),
+                            ),
+                            P(:class => "bs-body text-[1.0625rem] flex-1", text),
+                            Span(:class => "bs-tile-more pt-1", "See Them ↓"),
                         )
-                        for (package, rows) in (
-                            (
-                                "BasisSimulator.jl",
-                                [g for g in groups if !all(startswith("mc-"), g[4])],
-                            ),
-                            (
-                                "BasisMonteCarlo.jl",
-                                [g for g in groups if all(startswith("mc-"), g[4])],
-                            ),
-                        )
-                        if !isempty(rows)
+                        for (id, package, title, text, gs) in parts
                     ]...,
                 ),
             ),
@@ -376,18 +375,44 @@ let BASE = get(ENV, "BASISSIM_BASE", ""),
                     ),
                 )
             else
-                Div(
-                    :class => "space-y-20 sm:space-y-24",
+                Fragment()
+            end,
+            [
+                Section(
+                    :id => id,
+                    :class => "space-y-14 sm:space-y-16 scroll-mt-28",
+                    Div(
+                        :class => "space-y-5",
+                        P(:class => "bs-eyebrow", package),
+                        H2(
+                            :class => "bs-display text-5xl sm:text-6xl",
+                            title[1],
+                            Span(:class => "bs-flourish", title[2]),
+                        ),
+                        P(:class => "bs-body text-[1.1875rem] max-w-3xl", text),
+                        Div(
+                            :class => "flex flex-wrap items-center gap-2 pt-1",
+                            [
+                                A(
+                                    :href => "#$(g[1])",
+                                    :class => "bs-pill bs-pill-sm",
+                                    g[2],
+                                    Span(:class => "bs-numeral", string(length(g[4]))),
+                                )
+                                for g in gs
+                            ]...,
+                        ),
+                    ),
                     [
                         Section(
-                            :id => id,
-                            :class => "space-y-8 scroll-mt-28",
+                            :id => group_id,
+                            :class => "space-y-7 scroll-mt-28",
                             Div(
-                                :class => "max-w-3xl space-y-3",
-                                H2(:class => "bs-display text-4xl sm:text-5xl", t),
+                                :class => "max-w-3xl space-y-2",
+                                H3(:class => "bs-display text-3xl sm:text-4xl", t),
                                 isempty(d) ?
                                     Fragment() :
-                                    P(:class => "bs-body text-[1.1875rem]", d),
+                                    P(:class => "bs-body text-[1.125rem]", d),
                             ),
                             Div(
                                 :class => "grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6",
@@ -397,10 +422,11 @@ let BASE = get(ENV, "BASISSIM_BASE", ""),
                                 ]...,
                             ),
                         )
-                        for (id, t, d, slugs) in groups
+                        for (group_id, t, d, slugs) in gs
                     ]...,
                 )
-            end,
+                for (id, package, title, text, gs) in parts
+            ]...,
         )
     end
 end

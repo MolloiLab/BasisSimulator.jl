@@ -198,8 +198,9 @@ const SOMATOM_FORCE = EICTScanner(;
 The SOMATOM Force's tube/detector B: [`SOMATOM_FORCE`](@ref) with detector B's 640 channels and its
 35.5 cm field of view (Force white paper; Wang et al. 2021; Flohr & Schmidt, DE-DSCT chapter).
 Tube B sits 95° from tube A in the gantry, and detector B 0.88 mm from A along z (Wang et al.
-2021): neither is a scanner parameter, since each tube's scan is its own full acquisition; the
-z offset is applied to tube B's phantom, as notebook 09 does.
+2021): neither is a scanner parameter, since each tube's scan is its own full acquisition. The
+projectors center every volume at the isocenter whatever its `origin`, so a phantom that varies along
+z takes the z offset as a shift of its labels for tube B.
 
 A dual-energy scan is two acquisitions, one per chain: `SOMATOM_FORCE` at the low kV and
 `SOMATOM_FORCE_B` at the high, tin-filtered kV, e.g.

@@ -1,7 +1,8 @@
 module BasisSimulatorCUDAExt
 
 import BasisSimulator as BS
-using CUDA: CUDABackend
+using CUDA: CUDA, CUDABackend, CuArray
+using PrecompileTools: @compile_workload
 
 # Every call in a kernel is inlined. Left to its heuristics the compiler keeps some as functions, and
 # CUDA_Compiler_jll 0.6.6 then compiled the projector's walk of 4 lanes wrongly on a Blackwell card
@@ -11,5 +12,10 @@ BS._kernel_backend(b::CUDABackend) = CUDABackend(;
     always_inline = true,
     fastmath = b.fastmath,
 )
+
+# Without a GPU here (a cluster's login node) the kernels are compiled when first used.
+if BS._precompiles() && CUDA.functional()
+    @compile_workload BS._precompile_gpu(CuArray, CUDA.synchronize)
+end
 
 end

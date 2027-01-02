@@ -66,6 +66,21 @@ end
     end
 end
 
+@testset "hypr_lr at an object's edge" begin
+    # a ray whose neighbours have quite different totals keeps nearly all the weight, and has no
+    # slope to fit: its split is its own
+    nc, nv = 24, 12
+    I0 = fill(1.0e5, 1, 1, 2)
+    step = [fill(Float32(i <= 12 ? 0.0 : h), 1, nv) for i in 1:nc, h in (2.0, 5.0)]
+    channels = [permutedims(cat(step[:, k]...; dims = 3), (3, 1, 2)) for k in 1:2]
+    for tilt in (0.0f0, 0.02f0, 0.2f0)
+        input = [c .+ tilt .* reshape(Float32.(1:nc), nc, 1, 1) for c in channels]
+        out = BS.hypr_lr(input, I0; view_stride = 2)
+        @test all(o -> all(isfinite, o), out)
+        @test maximum(abs, out[1] .- input[1]) < 0.02
+    end
+end
+
 @testset "local linear split follows a gradient" begin
     # the split varies linearly along the columns; a locally constant fit is biased at the
     # detector edge (an asymmetric window), the local linear one is not
@@ -103,6 +118,11 @@ end
     est = BS.estimate_dispersion(channels, I0)
     @test est[1] ≈ 1.0 rtol = 0.08
     @test est[2] ≈ 3.0 rtol = 0.08
+    # one air count per row, per column or for all; sinograms and air counts on the GPU
+    @test BS.estimate_dispersion(channels, I0[1:1, :, :]) == est
+    @test BS.estimate_dispersion(channels, I0[:, 1:1, :]) == est
+    @test BS.estimate_dispersion(channels, I0[1:1, 1:1, :]) == est
+    @test BS.estimate_dispersion(to_gpu.(channels), to_gpu(Float32.(I0))) ≈ est
 end
 
 @testset "estimate_dispersion: air rays with residual attenuation, and rays grazing the object" begin
@@ -338,4 +358,31 @@ end
         fbp_filter = BS.PairFilter(BS.SoftFilter(), BS.SoftFilter()),
         recon_method = :hir,
     )
+end
+
+@testset "spectral_pair of a helical scan reconstructs all its views together" begin
+    # helical FDK interpolates between neighbouring views, so it is not the mean of the halves
+    scanner = BS.EICTScanner(
+        source_to_isocenter = 540.0,
+        source_to_detector = 1080.0,
+        detector_rows = 16,
+        detector_cols = 96,
+        detector_row_size = 1.0,
+        detector_col_size = 1.5,
+        detector_shape = :arc,
+    )
+    geom = BS.CTGeometry(scanner; n_angles = 240, fov_cm = 12.0, z_cm = 1.0, pitch = 1.0)
+    rng = Random.MersenneTwister(2)
+    water, iodine = (randn(rng, Float32, 96, geom.n_rows, geom.n_angles) for _ in 1:2)
+    size3 = (48, 48, 3)
+    pair = BS.spectral_pair(
+        water,
+        iodine,
+        geom,
+        size3;
+        filter = BS.SoftFilter(),
+        antialias = false,
+    )
+    @test pair.water ≈
+        BS.fdk_reconstruct(water, geom, size3; filter = BS.SoftFilter()) rtol = 1.0e-5
 end

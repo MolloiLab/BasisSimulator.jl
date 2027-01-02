@@ -24,7 +24,7 @@ Every simulation walks the same pipeline:
 ```text
 Phantom             ─┐
 EICT/PCCTScanner    ─┤
-CTProtocol          ─┼─▶ create_*_workspace → simulate! → reconstruct! → to_hounsfield → recon (HU)
+CTProtocol          ─┼─▶ create_workspace → simulate! → reconstruct! → to_hounsfield → recon (HU)
 SimOptions          ─┤
 ReconOptions        ─┘
 ```
@@ -130,8 +130,10 @@ the sinogram SVD / SF-JSD denoisers and the median-z filter.
         id = "corrections",
         title = "Corrections & calibration",
         intro = """
-Beam-hardening correction (water and two-material, in the sinogram or the image domain), radial
-cupping correction, PCCT pile-up correction, and the calibration helpers.
+Water beam-hardening correction of the sinogram (`calibrate_bhc_water`, `apply_bhc_water`) is what a scan
+needs; `measure_radial_cupping` checks the result. Functions marked deprecated stay for old scripts. The
+corrections of a photon counter's pile-up and of a detector's gain pattern are made by `simulate!`
+from a `calibrate` run, both under Forward projection.
 """,
     ),
     (

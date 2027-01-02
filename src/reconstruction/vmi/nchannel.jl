@@ -34,12 +34,14 @@ Numerical controls of the K-channel estimator. The defaults are the published on
   values are admitted: clipping at zero would bias the mean of a noisy zero upward.
 - `water_bounds = (-2, 50)` g/cm². The ceiling must exceed the longest water-equivalent path
   through the object; 50 leaves about 1.5× margin for a 33 cm body.
-- `outer_iterations = 16`, `inner_iterations = 12`, `bisection_iterations = 28`
+- `outer_iterations = 16`, `inner_iterations = 12`; `bisection_iterations = 28`, the most steps of the
+  bracketed search for the initial water value
 - `max_iodine_step = 0.05`, `max_water_step = 5` (per Newton step, g/cm²)
 - `parameter_tolerance = 5e-5` (relative), `fisher_condition_limit = 1e8`
 - `air_gate = 0` — rays whose every `|h_k|` is below this are set to zero without solving.
   Zero disables the gate; it is off in every published configuration.
-- `tile_views = 8` — views sent to the backend per kernel launch.
+- `tile_views = 64` — views sent to the backend per kernel launch: fewer take less device memory and
+  more time, with the same result.
 """
 Base.@kwdef struct NChannelControls
     iodine_bounds::Tuple{Float32, Float32} = (-0.1f0, 0.4f0)
@@ -52,7 +54,7 @@ Base.@kwdef struct NChannelControls
     parameter_tolerance::Float32 = 5.0f-5
     fisher_condition_limit::Float32 = 1.0f8
     air_gate::Float32 = 0.0f0
-    tile_views::Int = 8
+    tile_views::Int = 64
 end
 
 # ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -306,9 +308,8 @@ end
 # Channel preparation — always in counts
 # ─────────────────────────────────────────────────────────────────────────────────────────────
 
-_channel_I0(I0, k, nc, nr) = size(I0, 1) == 1 && size(I0, 2) == 1 ?
-    fill(Float64(I0[1, 1, k]), nc, nr) :
-    Float64.(I0[:, :, k])
+# Channel k's air counts on every ray; an axis of `I0` with one entry is the same along that axis.
+_channel_I0(I0, k, nc, nr) = Float64.(I0[:, :, k]) .* ones(nc, nr)
 
 """
     reduce_detector_rows(; channels, basis, rows = :, floor_counts = 1e-12)
@@ -333,31 +334,28 @@ function reduce_detector_rows(; channels, basis, rows = (:), floor_counts::Real 
 
     Φ = Float32.(basis.Φ)
     I0 = Float32.(basis.I0)
-    ray_resolved = size(Φ, 1) > 1 || size(Φ, 2) > 1
+    # the selected rows' sum; an axis with one entry holds every row's value
+    sum_rows(A) = size(A, 2) == 1 ?
+        Float64.(A) .* length(selected) :
+        sum(Float64.(selectdim(A, 2, selected)); dims = 2)
 
     new_channels = map(1:K) do k
-        I0_k = size(I0, 1) == 1 && size(I0, 2) == 1 ?
-            fill(I0[1, 1, k], nc, length(selected)) :
-            Float32.(I0[:, selected, k])
+        I0_k = _channel_I0(I0, k, nc, size(first(channels), 2))[:, selected]
         counts = dropdims(
             sum(
-                Float64.(reshape(I0_k, nc, length(selected), 1)) .*
+                reshape(I0_k, nc, length(selected), 1) .*
                     exp.(-Float64.(view(channels[k], :, selected, :)));
                 dims = 2,
             );
             dims = 2,
         )
-        air = dropdims(sum(Float64.(I0_k); dims = 2); dims = 2)
+        air = dropdims(sum(I0_k; dims = 2); dims = 2)
         h = Float32.(-log.(max.(counts, floor_counts) ./ reshape(air, nc, 1)))
         reshape(h, nc, 1, size(h, 2))
     end
 
-    summed_Φ = ray_resolved ?
-        sum(Float64.(view(Φ, :, selected, :, :)); dims = 2) :
-        Float64.(Φ) .* length(selected)
-    summed_I0 = ray_resolved ?
-        sum(Float64.(view(I0, :, selected, :)); dims = 2) :
-        Float64.(I0) .* length(selected)
+    summed_Φ = sum_rows(Φ)
+    summed_I0 = sum_rows(I0)
 
     new_basis = spectral_basis(
         energies = basis.E,
@@ -562,46 +560,33 @@ function nchannel_profile_tile!(
             clamp((nII * rhs_W - nIW * rhs_I) / det0, C_lo, C_hi) :
             clamp(20.0f0, C_lo, C_hi)
 
-        # The aggregate count equation is monotone in water, so a bisection on it stabilises the
-        # fast solver's initial water value at its current iodine value.
-        y_total = 0.0f0
-        for k in 1:K
-            y_total += max(I0[cI, rI, k] * exp(-hs[k][idx]), 1.0f-6)
-        end
-        croot_lo, croot_hi = C_lo, C_hi
-        total_lo, total_hi = 0.0f0, 0.0f0
-        attainable_max, attainable_min = 0.0f0, 0.0f0
-        # Energies the channel does not respond to are skipped, here and below. It is the same
-        # sum, but a spectrum grid reaches down to a few keV where Φ is exactly zero and
-        # exp(+μ·|C_lo|) overflows Float32: 0 · Inf = NaN would poison the bracketing test and
-        # the feasibility flag for every ray (the published notebook recomputes that flag on the
-        # host in Float64 for this reason).
-        for k in 1:K, e in 1:nE
-            ϕ = Φ[cΦ, rΦ, e, k]
-            ϕ > 0.0f0 || continue
-            total_lo += ϕ * exp(-μρ_I[e] * A - μρ_W[e] * croot_lo)
-            total_hi += ϕ * exp(-μρ_I[e] * A - μρ_W[e] * croot_hi)
-            attainable_max += ϕ * exp(-μρ_I[e] * A_lo - μρ_W[e] * C_lo)
-            attainable_min += ϕ * exp(-μρ_I[e] * A_hi - μρ_W[e] * C_hi)
-        end
+        y = ntuple(k -> max(I0[cI, rI, k] * exp(-hs[k][idx]), 1.0f-6), Val(K))
+        y_total = sum(y)
+        sums(a, c) = _channel_sums(Φ, μρ_I, μρ_W, cΦ, rΦ, nE, a, c, Val(K))
+        total(a, c) = _total_counts(Φ, μρ_I, μρ_W, cΦ, rΦ, nE, a, c, Val(K))
+
+        # The aggregate count equation is monotone in water, so its root at the current iodine value
+        # gives the fast solver a stable initial water value: Newton steps on the log of the total,
+        # nearly linear in water, kept inside the bracket (a step that leaves it bisects it).
+        total_lo, _ = total(A, C_lo)
+        total_hi, _ = total(A, C_hi)
+        attainable_max, _ = total(A_lo, C_lo)
+        attainable_min, _ = total(A_hi, C_hi)
         aggregate_bracketed = total_lo ≥ y_total && total_hi ≤ y_total
         aggregate_feasible = attainable_max ≥ y_total && attainable_min ≤ y_total
         if aggregate_bracketed
+            lo, hi = C_lo, C_hi
+            root = C
             for _ in 1:n_bisect
-                mid = (croot_lo + croot_hi) / 2.0f0
-                total_mid = 0.0f0
-                for k in 1:K, e in 1:nE
-                    ϕ = Φ[cΦ, rΦ, e, k]
-                    ϕ > 0.0f0 || continue
-                    total_mid += ϕ * exp(-μρ_I[e] * A - μρ_W[e] * mid)
-                end
-                if total_mid > y_total
-                    croot_lo = mid
-                else
-                    croot_hi = mid
-                end
+                value, slope = total(A, root)
+                value > y_total ? (lo = root) : (hi = root)
+                next = root - value * log(value / y_total) / slope
+                next = lo < next < hi ? next : (lo + hi) / 2.0f0
+                step = abs(next - root)
+                root = next
+                step <= parameter_tolerance * (1.0f0 + abs(root)) && break
             end
-            C = (croot_lo + croot_hi) / 2.0f0
+            C = root
         end
 
         converged = false
@@ -609,50 +594,26 @@ function nchannel_profile_tile!(
         used_inner = 0
         for outer_iter in 1:n_outer
             used_outer = outer_iter
-            # Inner scalar solve: C*(A) = argmin_C L(A, C).
             for _ in 1:n_inner
                 used_inner += 1
-                gC, FCC = 0.0f0, 0.0f0
-                for k in 1:K
-                    λ, dC = 0.0f0, 0.0f0
-                    @inbounds for e in 1:nE
-                        ϕ = Φ[cΦ, rΦ, e, k]
-                        ϕ > 0.0f0 || continue
-                        z = ϕ * exp(-μρ_I[e] * A - μρ_W[e] * C)
-                        λ += z
-                        dC -= μρ_W[e] * z
-                    end
-                    λ = max(λ, 1.0f-6)
-                    y = max(I0[cI, rI, k] * exp(-hs[k][idx]), 1.0f-6)
-                    gC += (1.0f0 - y / λ) * dC
-                    FCC += dC * dC / λ
-                end
-                raw_C_step = gC / max(FCC, 1.0f-12)
-                C_new = clamp(C - clamp(raw_C_step, -C_step, C_step), C_lo, C_hi)
-                C_done = abs(C_new - C) <= parameter_tolerance * (1.0f0 + abs(C))
-                C = C_new
-                C_done && break
+                C, done = _water_step(
+                    sums(A, C),
+                    y,
+                    C,
+                    C_step,
+                    C_lo,
+                    C_hi,
+                    parameter_tolerance,
+                )
+                done && break
             end
 
             # Envelope gradient and Fisher Schur-complement profile curvature.
-            gA, FAA, FAC, FCC = 0.0f0, 0.0f0, 0.0f0, 0.0f0
-            for k in 1:K
-                λ, dA, dC = 0.0f0, 0.0f0, 0.0f0
-                @inbounds for e in 1:nE
-                    ϕ = Φ[cΦ, rΦ, e, k]
-                    ϕ > 0.0f0 || continue
-                    z = ϕ * exp(-μρ_I[e] * A - μρ_W[e] * C)
-                    λ += z
-                    dA -= μρ_I[e] * z
-                    dC -= μρ_W[e] * z
-                end
-                λ = max(λ, 1.0f-6)
-                y = max(I0[cI, rI, k] * exp(-hs[k][idx]), 1.0f-6)
-                gA += (1.0f0 - y / λ) * dA
-                FAA += dA * dA / λ
-                FAC += dA * dC / λ
-                FCC += dC * dC / λ
-            end
+            λ, dA, dC = sums(A, C)
+            gA = _channel_sum((yk, λk, dk) -> (1.0f0 - yk / λk) * dk, y, λ, dA)
+            FAA = _channel_sum((λk, dk) -> dk * dk / λk, λ, dA)
+            FAC = _channel_sum((λk, dk, ek) -> dk * ek / λk, λ, dA, dC)
+            FCC = _channel_sum((λk, dk) -> dk * dk / λk, λ, dC)
             Hprof = max(FAA - FAC * FAC / max(FCC, 1.0f-12), 1.0f-12)
             A_new = clamp(A - clamp(gA / Hprof, -A_step, A_step), A_lo, A_hi)
             converged = abs(A_new - A) <= parameter_tolerance * (1.0f0 + abs(A))
@@ -664,52 +625,27 @@ function nchannel_profile_tile!(
         c_converged = false
         for _ in 1:n_inner
             used_inner += 1
-            gC, FCC = 0.0f0, 0.0f0
-            for k in 1:K
-                λ, dC = 0.0f0, 0.0f0
-                @inbounds for e in 1:nE
-                    ϕ = Φ[cΦ, rΦ, e, k]
-                    ϕ > 0.0f0 || continue
-                    z = ϕ * exp(-μρ_I[e] * A - μρ_W[e] * C)
-                    λ += z
-                    dC -= μρ_W[e] * z
-                end
-                λ = max(λ, 1.0f-6)
-                y = max(I0[cI, rI, k] * exp(-hs[k][idx]), 1.0f-6)
-                gC += (1.0f0 - y / λ) * dC
-                FCC += dC * dC / λ
-            end
-            C_new = clamp(C - clamp(gC / max(FCC, 1.0f-12), -C_step, C_step), C_lo, C_hi)
-            C_done = abs(C_new - C) <= parameter_tolerance * (1.0f0 + abs(C))
-            C = C_new
-            if C_done
-                c_converged = true
-                break
-            end
+            C, c_converged = _water_step(
+                sums(A, C),
+                y,
+                C,
+                C_step,
+                C_lo,
+                C_hi,
+                parameter_tolerance,
+            )
+            c_converged && break
         end
         converged &= c_converged
 
         # The final score and Fisher conditioning are recorded; they are never silently turned
         # into image regularisation.
-        gA, gC, FAA, FAC, FCC = 0.0f0, 0.0f0, 0.0f0, 0.0f0, 0.0f0
-        for k in 1:K
-            λ, dA, dC = 0.0f0, 0.0f0, 0.0f0
-            @inbounds for e in 1:nE
-                ϕ = Φ[cΦ, rΦ, e, k]
-                ϕ > 0.0f0 || continue
-                z = ϕ * exp(-μρ_I[e] * A - μρ_W[e] * C)
-                λ += z
-                dA -= μρ_I[e] * z
-                dC -= μρ_W[e] * z
-            end
-            λ = max(λ, 1.0f-6)
-            y = max(I0[cI, rI, k] * exp(-hs[k][idx]), 1.0f-6)
-            gA += (1.0f0 - y / λ) * dA
-            gC += (1.0f0 - y / λ) * dC
-            FAA += dA * dA / λ
-            FAC += dA * dC / λ
-            FCC += dC * dC / λ
-        end
+        λ, dA, dC = sums(A, C)
+        gA = _channel_sum((yk, λk, dk) -> (1.0f0 - yk / λk) * dk, y, λ, dA)
+        gC = _channel_sum((yk, λk, dk) -> (1.0f0 - yk / λk) * dk, y, λ, dC)
+        FAA = _channel_sum((λk, dk) -> dk * dk / λk, λ, dA)
+        FAC = _channel_sum((λk, dk, ek) -> dk * ek / λk, λ, dA, dC)
+        FCC = _channel_sum((λk, dk) -> dk * dk / λk, λ, dC)
         score = sqrt(gA * gA + gC * gC) / sqrt(max(FAA + FCC, 1.0f-12))
         score_norm[idx] = score
         fisher_det = max(FAA * FCC - FAC * FAC, 0.0f0)
@@ -743,6 +679,51 @@ function nchannel_profile_tile!(
         sino_I[idx], sino_W[idx] = A, C
     end
     return nothing
+end
+
+@inline _channel_sum(f, xs...) = sum(map(f, xs...))
+
+# Every channel's expected counts `λ_k` through `a` of iodine and `c` of water, and their derivatives
+# with respect to each: one walk of the spectrum, whose transmission the channels share. Energies a
+# channel does not respond to are skipped: a spectrum grid reaches down to a few keV where Φ is exactly
+# zero and exp(+μ·|C_lo|) overflows Float32, and 0 · Inf = NaN would poison the sum.
+@inline function _channel_sums(Φ, μρ_I, μρ_W, col, row, nE, a, c, ::Val{K}) where {K}
+    λ = ntuple(_ -> 0.0f0, Val(K))
+    dA, dC = λ, λ
+    for e in 1:nE
+        t = exp(-μρ_I[e] * a - μρ_W[e] * c)
+        z = ntuple(Val(K)) do k
+            ϕ = Φ[col, row, e, k]
+            ϕ > 0.0f0 ? ϕ * t : 0.0f0
+        end
+        λ = map(+, λ, z)
+        dA = map((s, v) -> s - μρ_I[e] * v, dA, z)
+        dC = map((s, v) -> s - μρ_W[e] * v, dC, z)
+    end
+    return map(v -> max(v, 1.0f-6), λ), dA, dC
+end
+
+# One Newton step, clamped, of the inner scalar solve C*(A) = argmin_C L(A, C) from `c`, where
+# `_channel_sums` gave `λ` and `dC`: the new water value and whether the step was within `tolerance`.
+@inline function _water_step((λ, _, dC), y, c, max_step, lo, hi, tolerance)
+    gradient = _channel_sum((yk, λk, dk) -> (1.0f0 - yk / λk) * dk, y, λ, dC)
+    curvature = _channel_sum((λk, dk) -> dk * dk / λk, λ, dC)
+    step = clamp(gradient / max(curvature, 1.0f-12), -max_step, max_step)
+    new = clamp(c - step, lo, hi)
+    return new, abs(new - c) <= tolerance * (1.0f0 + abs(c))
+end
+
+# The channels' total expected counts, and their derivative with respect to water.
+@inline function _total_counts(Φ, μρ_I, μρ_W, col, row, nE, a, c, ::Val{K}) where {K}
+    total, slope = 0.0f0, 0.0f0
+    for e in 1:nE
+        ϕ = sum(ntuple(k -> Φ[col, row, e, k], Val(K)))
+        ϕ > 0.0f0 || continue
+        z = ϕ * exp(-μρ_I[e] * a - μρ_W[e] * c)
+        total += z
+        slope -= μρ_W[e] * z
+    end
+    return total, slope
 end
 
 # Collapse the per-ray quality maps into the few numbers that describe a decomposition. A
@@ -810,12 +791,19 @@ function decompose_nchannel(;
     outer = Array{UInt8}(undef, shape)
     inner = Array{UInt8}(undef, shape)
 
+    # the energies from the first to the last that any channel responds to
+    responds(e) = any(>(0), view(basis.Φ, :, :, e, :))
+    grid = axes(basis.Φ, 3)
+    used = something(findfirst(responds, grid), 1):something(
+            findlast(responds, grid),
+            last(grid),
+        )
     constants = map(
         to_backend,
         (
-            basis.Φ,
-            basis.μρ_I,
-            basis.μρ_W,
+            basis.Φ[:, :, used, :],
+            basis.μρ_I[used],
+            basis.μρ_W[used],
             basis.I0,
             basis.μI_eff,
             basis.μW_eff,
@@ -825,63 +813,35 @@ function decompose_nchannel(;
         ),
     )
 
+    # one set of tile buffers on the backend, filled and read straight from the full arrays
+    tile = (shape[1], shape[2], min(Int(tile_views), shape[3]))
+    hs = ntuple(_ -> similar(constants[1], Float32, tile), K)
+    maps = (sino_I, sino_W, fisher_AA, fisher_AC, fisher_CC, flags, score, outer, inner)
+    buffers = map(m -> similar(constants[1], eltype(m), tile), maps)
+    rays_per_view = shape[1] * shape[2]
     elapsed = try
-        @elapsed for vrange in tile_ranges(shape[3], tile_views)
-            hs = ntuple(k -> to_backend(Float32.(channels[k][:, :, vrange])), K)
-            I_dev, W_dev = similar(hs[1]), similar(hs[1])
-            flag_dev = similar(hs[1], UInt8)
-            score_dev = similar(hs[1], Float32)
-            AA_dev = similar(hs[1], Float32)
-            AC_dev = similar(hs[1], Float32)
-            CC_dev = similar(hs[1], Float32)
-            outer_dev = similar(hs[1], UInt8)
-            inner_dev = similar(hs[1], UInt8)
-            try
-                nchannel_profile_tile!(
-                    I_dev,
-                    W_dev,
-                    AA_dev,
-                    AC_dev,
-                    CC_dev,
-                    flag_dev,
-                    score_dev,
-                    outer_dev,
-                    inner_dev,
-                    hs,
-                    constants...,
-                    controls,
-                )
-                sino_I[:, :, vrange] .= Array(I_dev)
-                sino_W[:, :, vrange] .= Array(W_dev)
-                flags[:, :, vrange] .= Array(flag_dev)
-                score[:, :, vrange] .= Array(score_dev)
-                fisher_AA[:, :, vrange] .= Array(AA_dev)
-                fisher_AC[:, :, vrange] .= Array(AC_dev)
-                fisher_CC[:, :, vrange] .= Array(CC_dev)
-                outer[:, :, vrange] .= Array(outer_dev)
-                inner[:, :, vrange] .= Array(inner_dev)
-            finally
-                # collect = false: the buffers are returned deterministically, and a full GC
-                # per tile costs more than the tile does.
-                release_backend!(
-                    (
-                        hs...,
-                        I_dev,
-                        W_dev,
-                        flag_dev,
-                        score_dev,
-                        AA_dev,
-                        AC_dev,
-                        CC_dev,
-                        outer_dev,
-                        inner_dev,
-                    );
-                    collect = false,
-                )
+        @elapsed for views in tile_ranges(shape[3], tile_views)
+            first_ray = (first(views) - 1) * rays_per_view + 1
+            n = length(views) * rays_per_view
+            for k in 1:K
+                h = channels[k]
+                source = h isa Array{Float32} ? h : Float32.(Array(view(h, :, :, views)))
+                copyto!(hs[k], 1, source, source === h ? first_ray : 1, n)
+            end
+            whole = length(views) == tile[3]
+            part(x) = whole ? x : view(x, :, :, 1:length(views))
+            nchannel_profile_tile!(
+                map(part, buffers)...,
+                map(part, hs),
+                constants...,
+                controls,
+            )
+            for (m, b) in zip(maps, buffers)
+                copyto!(m, first_ray, b, 1, n)
             end
         end
     finally
-        release_backend!(constants; collect = false)
+        release_backend!((constants, hs, buffers); collect = false)
     end
 
     base = (
@@ -1078,31 +1038,23 @@ function reconstruct_basis_slice(
         throw(DimensionMismatch(
             "the sinogram has $(size(sino, 2)) rows; the geometry has $(n_rows) — pass every row, or one",
         ))
-    n_views = size(sino, 3)
-    working = Float32.(sino)
-    if antialias
-        response = angular_antialias_response(n_views = n_views, matrix_nx = matrix_size[1])
-        if !all(==(1.0), response)
-            spectrum = FFTW.fft(Float64.(sino), 3)
-            working = Float32.(
-                real.(FFTW.ifft(spectrum .* reshape(response, 1, 1, n_views), 3)),
-            )
-        end
-    end
-
     if method === :fbp
-        repeated = size(working, 2) == n_rows ? working : repeat(working, 1, n_rows, 1)
-        sino_dev = to_backend(repeated)
-        ws = create_fdk_recon_workspace(sino_dev, geom, matrix_size; filter = filter)
+        image = _fdk_image(
+            to_backend(Float32.(sino)),
+            geom,
+            matrix_size,
+            filter,
+            n_rows,
+            antialias,
+        )
         try
-            return Float32.(Array(reconstruct!(ws, sino_dev, geom)))
+            return Array(image)
         finally
-            release_backend!(ws)
-            release_backend!(sino_dev)
+            release_backend!(image; collect = false)
         end
     end
 
-    single_row = size(working, 2) == 1 && geom.n_rows != 1
+    single_row = size(sino, 2) == 1 && geom.n_rows != 1
     single_row &&
         matrix_size[3] != 1 &&
         throw(ArgumentError(
@@ -1110,12 +1062,13 @@ function reconstruct_basis_slice(
         ))
     recon_geom = single_row ? _single_row_geometry(geom) : geom
     hir_weights isa AbstractArray &&
-        size(hir_weights) != size(working) &&
+        size(hir_weights) != size(sino) &&
         throw(DimensionMismatch(
-            "hir_weights has size $(size(hir_weights)); the sinogram is $(size(working))",
+            "hir_weights has size $(size(hir_weights)); the sinogram is $(size(sino))",
         ))
     s = Float32(scale)
-    sino_dev = to_backend(working .* s)
+    sino_dev = to_backend(Float32.(sino) .* s)
+    antialias && _antialias_views!(sino_dev, matrix_size[1])
     weights_dev = hir_weights isa AbstractArray ?
         to_backend(Float32.(hir_weights)) :
         hir_weights
@@ -1131,10 +1084,43 @@ function reconstruct_basis_slice(
         image = reconstruct!(ws, sino_dev, recon_geom; weights = weights_dev)
         return Float32.(Array(image)) ./ s
     finally
-        release_backend!(ws)
-        release_backend!(sino_dev)
-        weights_dev isa AbstractArray && release_backend!(weights_dev)
+        release_backend!((ws, sino_dev, weights_dev); collect = false)
     end
+end
+
+# FDK of one sinogram on the backend, which is consumed; the image stays there.
+function _fdk_image(sino, geom, matrix_size, filter, n_rows, antialias)
+    antialias && _antialias_views!(sino, matrix_size[1])
+    if size(sino, 2) != n_rows
+        repeated = repeat(sino, 1, n_rows, 1)
+        release_backend!(sino; collect = false)
+        sino = repeated
+    end
+    ws = create_fdk_recon_workspace(sino, geom, matrix_size; filter = filter)
+    try
+        return copy(reconstruct!(ws, sino, geom))
+    finally
+        release_backend!((ws, sino); collect = false)
+    end
+end
+
+# The angular response of `angular_antialias_response`, applied in place on `sino`'s backend: a circular
+# convolution over the views, as one matrix product. (A GPU FFT is faster once compiled, but compiling it
+# takes longer than a session's worth of these products.)
+function _antialias_views!(sino, matrix_nx)
+    nv = size(sino, 3)
+    response = angular_antialias_response(; n_views = nv, matrix_nx)
+    all(==(1.0), response) && return sino
+    taps = Float32.(real.(FFTL.ifft(complex.(response))))
+    circulant = copyto!(
+        similar(sino, Float32, nv, nv),
+        [taps[mod(i - j, nv) + 1] for i in 1:nv, j in 1:nv],
+    )
+    filtered = similar(sino)
+    mul!(reshape(filtered, :, nv), reshape(sino, :, nv), circulant)
+    copyto!(sino, filtered)
+    release_backend!((filtered, circulant); collect = false)
+    return sino
 end
 
 # One detector row at the isocentre plane: the same trajectory, fan and pitch, a field of view
@@ -1173,6 +1159,118 @@ function _basis_weights(fisher, scale_iodine::Real, scale_water::Real)
     w_W = @. ifelse(det > 0, det / max(AA, eps()) / scale_water^2, 0.0)
     normalise(w) = (m = maximum(w); m > 0 ? Float32.(w ./ m) : ones(Float32, size(w)))
     return normalise(w_I), normalise(w_W)
+end
+
+"""
+    vmi_hir(out, geom; energies, matrix_size, strength = 60, filter = SoftFilter(),
+            projector = :dd_fast, antialias = true, to_backend = identity) -> Array{Float32, 4}
+
+Hybrid iterative reconstruction of virtual monoenergetic images: HIR at `strength` on top of one run
+`out` of [`vmi_pipeline`](@ref) (with `keep_sinograms = true` and `keep_diagnostics = true`) of an
+acquisition with geometry `geom`, at every energy of `energies`. Returns `(nx, ny, nz, n_energies)` in
+HU, `-1024` outside the reconstruction circle.
+
+At energy `E` the chain's basis pair gives the attenuation image `μ_E = μρ_W(E) W + μρ_I(E) I`, the image
+its VMI is synthesized from. That image seeds HIR of the chain's monoenergetic sinogram at `E`, the same
+combination of its decomposed sinograms, inside the reconstruction circle; the support beyond it starts
+from FDK of that sinogram with `filter`. Each ray is weighted by the inverse variance of the combination,
+from the decomposition's Fisher information, normalised to 1 at the best-determined ray. One workspace
+serves every energy: its weights depend on the geometry alone. The sinograms of a chain run with
+`reduce_rows = true` have one row, and reconstruct one slice.
+"""
+function vmi_hir(
+    out,
+    geom;
+    energies,
+    matrix_size,
+    strength::Integer = 60,
+    filter = SoftFilter(),
+    projector::Symbol = :dd_fast,
+    antialias::Bool = true,
+    to_backend = identity,
+)
+    haskey(out, :sinograms) && haskey(out, :diagnostics) ||
+        throw(ArgumentError(
+            "vmi_hir needs the chain's sinograms and Fisher information; run vmi_pipeline with " *
+                "keep_sinograms = true and keep_diagnostics = true",
+        ))
+    size(out.images.water) == Tuple(matrix_size) ||
+        throw(DimensionMismatch(
+            "the chain's images are $(size(out.images.water)); matrix_size is $(matrix_size)",
+        ))
+    if size(out.sinograms.water, 2) == 1 && geom.n_rows != 1
+        matrix_size[3] == 1 ||
+            throw(ArgumentError(
+                "a single-row sinogram reconstructs one slice; matrix_size has $(matrix_size[3])",
+            ))
+        geom = _single_row_geometry(geom)
+    end
+    vmis = Array{Float32}(undef, matrix_size..., length(energies))
+    water, iodine = map(x -> to_backend(Float32.(x)), (out.images.water, out.images.iodine))
+    ws = nothing
+    try
+        for (e, E) in enumerate(energies)
+            μ_W = compute_mass_μ_at_energy(XA.Materials.water, Float64(E))
+            μ_I = compute_mass_μ_at_energy(XA.Elements.Iodine, Float64(E))
+            w, i = Float32(μ_W), Float32(μ_I)
+            sino = _combined_sinogram(
+                μ_I,
+                out.sinograms.iodine,
+                μ_W,
+                out.sinograms.water,
+                (:),
+                to_backend,
+            )
+            antialias && _antialias_views!(sino, matrix_size[1])
+            weights = _vmi_weights(out.diagnostics.fisher, i, w, to_backend)
+            ws === nothing &&
+                (
+                    ws = create_hir_recon_workspace(
+                        sino,
+                        geom,
+                        Tuple(matrix_size);
+                        filter,
+                        strength,
+                        projector,
+                    )
+                )
+            seed = @. w * water + i * iodine
+            μ = reconstruct!(ws, sino, geom; weights, init_volume = seed)
+            @. seed = 1000.0f0 * (μ / w - 1.0f0)
+            apply_fov_mask!(seed, geom; sentinel_μ = -1024.0f0)
+            copyto!(view(vmis, :, :, :, e), Array(seed))
+            release_backend!((sino, weights, seed); collect = false)
+        end
+        return vmis
+    finally
+        release_backend!((ws, water, iodine); collect = false)
+    end
+end
+
+# `1 / (μᵀ F⁻¹ μ)`, written so that rounding cannot raise it above `CC / μ_W²`, its largest value: one
+# nearly singular ray would otherwise set the scale of all the others.
+@inline function _inverse_variance(AA, AC, CC, μ_I, μ_W)
+    p = AC * AC
+    det = fma(AA, CC, -p) - fma(AC, AC, -p) # with what the product `p` rounded off
+    det > 0.0f0 && CC > 0.0f0 || return 0.0f0
+    r = μ_I * CC - μ_W * AC
+    q = fma(r, r, μ_W^2 * det)
+    return q > 0.0f0 ? CC * (det / q) : 0.0f0 # (a ray without photons underflows)
+end
+
+# Per-ray weights of the monoenergetic sinogram `μ_I·iodine + μ_W·water`: its inverse variance from
+# Σ = F⁻¹ with iodine first (var(I) = CC/det, var(W) = AA/det, cov = −AC/det), normalised to 1. A ray the
+# estimator could not determine (F singular) gets none.
+function _vmi_weights(fisher, μ_I::Float32, μ_W::Float32, to_backend)
+    AA, AC, CC = map(
+        x -> _to_backend_copy(to_backend, x),
+        (fisher.AA, fisher.AC, fisher.CC),
+    )
+    AA .= _inverse_variance.(AA, AC, CC, μ_I, μ_W)
+    top = maximum(AA)
+    top > 0 ? (AA ./= top) : fill!(AA, 1.0f0)
+    release_backend!((AC, CC); collect = false)
+    return AA
 end
 
 """
@@ -1414,7 +1512,7 @@ function vmi_pipeline(;
     pair_settings = nothing
     acnr_settings = nothing
     water_image, iodine_image = if spectral
-        pair = spectral_pair(
+        pair = _spectral_pair(
             sino_water,
             sino_iodine,
             geom,
@@ -1431,8 +1529,8 @@ function vmi_pipeline(;
             acnr_complement!(pair; acnr_kwargs...)
             acnr_settings = (acnr_kwargs..., on = :complement)
         end
-        if image_instance === nothing
-            pair.water, pair.iodine
+        images = if image_instance === nothing
+            Array(pair.water), Array(pair.iodine)
         else
             pooled = image_hypr(pair; image = image_instance, to_backend = to_backend)
             image_settings = (
@@ -1443,6 +1541,8 @@ function vmi_pipeline(;
             )
             pooled.water, pooled.iodine
         end
+        release_backend!(_pair_images(pair); collect = false)
+        images
     else
         W = reconstruct(sino_water, weights_water, scale_water)
         I = reconstruct(sino_iodine, weights_iodine, scale_iodine)
@@ -1506,4 +1606,5 @@ export nchannel_profile_tile!, decompose_nchannel, cong_material_basis, decompos
 export angular_antialias_response,
     reconstruct_basis_slice,
     synthesize_vmi_stack,
+    vmi_hir,
     vmi_pipeline

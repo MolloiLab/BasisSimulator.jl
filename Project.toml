@@ -1,6 +1,6 @@
 name = "BasisSimulator"
 uuid = "8f904dfe-b85e-4ff6-b463-dae2292396b9"
-version = "0.16.9"
+version = "0.16.10"
 authors = ["Dale Black <djblack@uci.edu>"]
 
 [deps]
@@ -8,9 +8,10 @@ AcceleratedKernels = "6a4ca0a5-0e36-4168-a932-d9be78d558f1"
 Artifacts = "56f22d72-fd6d-98f1-02f0-08ddc0907c33"
 DelimitedFiles = "8bb1440f-4735-579b-a4ab-409b98df4dab"
 Downloads = "f43a241f-c20a-4ad4-852c-f6b1247861c6"
-FFTW = "7a1cc6ca-52ef-59f5-83cd-3a7055c09341"
+FFTL = "b53ef638-a7f0-46a4-97a9-16ee08a896af"
 JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+PrecompileTools = "aea7be01-6a6a-4083-8856-8a6e6704d82a"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 SHA = "ea8e919c-243c-51af-8825-aaa63cd721ce"
 Serialization = "9e88b42a-f829-5b0c-bbe9-9e923198166b"
@@ -21,20 +22,27 @@ XrayAttenuation = "7811750c-a499-436e-8b04-55fc0593dd37"
 p7zip_jll = "3f19e933-33d8-53b3-aaab-bd5110c3b7a0"
 
 [weakdeps]
+AMDGPU = "21141c5a-9bdb-4563-92ae-f87d6854732e"
 CUDA = "052768ef-5323-5732-b1bb-66c8b64840ba"
+Metal = "dde4c033-4e86-420c-a63e-0dd931031962"
 
 [extensions]
+BasisSimulatorAMDGPUExt = "AMDGPU"
 BasisSimulatorCUDAExt = "CUDA"
+BasisSimulatorMetalExt = "Metal"
 
 [compat]
+AMDGPU = "2.9"
 AcceleratedKernels = "0.5"
 Artifacts = "1"
 CUDA = "6.5"
 DelimitedFiles = "1"
 Downloads = "1"
-FFTW = "1"
+FFTL = "0.3.6"
 JSON = "0.21, 1"
 LinearAlgebra = "1"
+Metal = "1.12"
+PrecompileTools = "1.2"
 Random = "1"
 SHA = "0.7, 1"
 Serialization = "1"

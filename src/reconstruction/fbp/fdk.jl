@@ -369,6 +369,15 @@ function fdk_reconstruct(
 
     # Step 2: Backproject
     volume = backproject(filtered, geom, volume_size)
+    _complete_cone!(
+        volume,
+        sinogram,
+        filtered,
+        geom;
+        filter,
+        cutoff,
+        bandlimit = grid_bandlimit(geom, volume_size),
+    )
 
     # Step 3: Mask outside FOV (clinical convention)
     mask_fov && apply_fov_mask!(volume, geom)

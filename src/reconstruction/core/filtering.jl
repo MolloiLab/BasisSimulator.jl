@@ -257,7 +257,7 @@ function apply_frequency_window!(
     for i in 1:n
         shifted[mod(i - center, n) + 1] = Complex{T}(kernel[i])
     end
-    freq = fft(shifted)
+    freq = FFTL.fft(shifted)
     nyquist = n / 2
     for k in 0:(n - 1)
         f_idx = k <= n ÷ 2 ? k : n - k
@@ -266,7 +266,7 @@ function apply_frequency_window!(
             frequency_window(filter, f_norm / bandlimit) :
             zero(T)
     end
-    spatial = ifft(freq)
+    spatial = FFTL.ifft(freq)
     for i in 1:n
         kernel[i] = T(real(spatial[mod(i - center, n) + 1]))
     end

@@ -173,7 +173,7 @@ A monoenergetic beam whose photons reach the entrance face (z = 0) uniformly ove
 (x) by `height_mm` (y) rectangle centred on (`x_mm`, `y_mm`): one dexel uniformly
 illuminated, for example. Tilts as for [`PencilBeam`](@ref). Each photon's landing point is
 drawn from a generator seeded with the run's seed, so the same seed and energy give the same
-photons.
+photons on one Julia version.
 """
 Base.@kwdef struct AreaBeam
     width_mm::Float64

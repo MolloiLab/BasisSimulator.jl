@@ -13,7 +13,8 @@ by the Siemens NAEOTOM Alpha at 140 kVp with four energy bins, turned into virtu
 monoenergetic images (VMIs) by `BS.vmi_pipeline`, every rod checked against theory.**
 
 This is notebook 07's phantom, reconstruction grid, VMI energies and ROIs on a photon-counting
-scanner, run through the chain of the basis-spectral-denoising study: its denoiser,
+scanner, run through the chain of our spectral-denoising study, a companion paper in
+preparation (“the study” below): its denoiser,
 reconstruction windows and spectral pair. Each rod is compared with the HU its material has in
 theory and with the same chain applied to a noise-free scan.
 """
@@ -1064,7 +1065,7 @@ md"""
 A `PCCTScanner` selects the photon-counting path (per-bin sinograms, the Monte Carlo detector
 response, the Geant4 scatter kernels, pile-up); the detector-model settings live on the scanner,
 and `SimOptions` carries the physics common to both detector families. These are the switches of
-the basis-spectral-denoising Alpha model: noise, scatter and the focal-spot blur on; the
+the study's Alpha model: noise, scatter and the focal-spot blur on; the
 scintillator effects (fill factor, optical crosstalk, the scintillator efficiency table, lag)
 off, since the CdTe detector's efficiency, fill and charge sharing are in its Monte Carlo
 response; the heel effect off.
@@ -1108,7 +1109,7 @@ draw_options(; seed, use_noise) = BS.SimOptions(
 );
 
 # ╔═╡ 08030003-0000-4000-8000-000000000011
-# basis-spectral-denoising's seeds: draw r has seed 1234 + 1000 (r − 1); the calibration draw is draw 9
+# The study's seeds: draw r has seed 1234 + 1000 (r − 1); the calibration draw is draw 9
 DRAWS = (
     reference = (seed = 1234, use_noise = false),
     calibration = (seed = 1234 + 1000 * (9 - 1), use_noise = true),
@@ -1295,7 +1296,7 @@ md"""
 ## 6. The VMI Chain (`vmi_pipeline`)
 
 The denoiser is generalized HYPR-LR in both domains, `BS.SpectralHYPR()`, the chain of
-basis-spectral-denoising:
+the study:
 
 - **Projection domain:** within each detector row, each ray's split of its total count across
   the four bins is pooled over a 3 × 3 (column × view) window whose view neighbours are two views
@@ -1334,7 +1335,7 @@ md"""
 `BS.PairFilter` gives the composite and its complement each their own FDK window (the water and
 iodine images, whose noise is anti-correlated, must be filtered alike, or their noise stops
 cancelling in the quiet VMIs). Each window is ``W(f) = \exp(-(f/f_c)^p)`` on the grid-Nyquist
-axis, sampled at 11 knots as a `CustomFilter`. basis-spectral-denoising fitted the Alpha's pair
+axis, sampled at 11 knots as a `CustomFilter`. The study fitted the Alpha's pair
 to the physical Gammex scan's MTF and NPS shape on 512² over 35 cm: composite ``f_c = 0.5``,
 ``p = 2``; complement ``f_c = 0.45``, ``p = 6``. This grid is 512² over 32 cm, whose finer pixels
 represent higher frequencies, so each window is kept the same function of physical frequency by

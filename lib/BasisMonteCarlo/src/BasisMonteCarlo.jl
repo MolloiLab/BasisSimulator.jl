@@ -56,6 +56,7 @@ include("shape_library.jl")
 include("library_format.jl")
 include("checks.jl")
 include("basissimulator_v0_15_1.jl")
+include("animation.jl")
 
 export DetectorMaterial,
     DETECTOR_MATERIALS,
@@ -112,6 +113,7 @@ export DexelReadout,
     DepositLog,
     response_table
 export PhysicsSettings
+export Movie, slab_movie, dexel_movie, fan_movie, kernel_movie, photon_story
 export simulate_monoenergetic, record_tracks, MonoenergeticRun, TrackRecord, TrackStep
 export interaction_probability,
     quantum_efficiency,

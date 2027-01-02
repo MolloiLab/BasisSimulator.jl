@@ -7,9 +7,9 @@ export dd_backproject!
 const _DD_BP_Z_TILE = Int32(4)
 
 # What the walk needs of every detector column at every view, `columns[k, col, angle]`: its footprint on
-# the iso-plane (k = 1, 2), the ray's transaxial offset there (3) and its magnification to the
-# iso-plane (4), `_dd_col_setup`'s. A voxel meets the same columns as its neighbours, so they are
-# worked out once.
+# the iso-plane (k = 1, 2), its magnification to the iso-plane (3), and what `_dd_row_setup` makes of
+# it in every row: the coefficient of a row at the height `z` over the source is `√(z² + c₄)·c₅`. A voxel
+# meets the same columns as its neighbours, so they are worked out once.
 function _dd_column_table(
     volume::AbstractArray{T, 3},
     nc,
@@ -17,53 +17,56 @@ function _dd_column_table(
     sp,
     dc,
     du,
+    dv,
     mag,
     ps,
+    prm,
     cc,
     dγ,
+    vsx,
+    vsy,
 ) where {T}
-    columns = similar(volume, T, 4, Int(nc), Int(na))
-    let columns = columns,
-        sp = sp,
-        dc = dc,
-        du = du,
-        nc = nc,
-        mag = mag,
-        ps = ps,
-        cc = cc,
-        dγ = dγ
-        _foreachindex(view(columns, 1, :, :)) do idx
-            q = Int32(idx - 1)
-            col = q % nc + Int32(1)
-            angle = q ÷ nc + Int32(1)
-            o = one(T)
-            # the voxel grid's entries of `_dd_col_setup` are not used here
-            setup = _dd_col_setup(
-                col,
-                sp[1, angle],
-                sp[2, angle],
-                sp[3, angle],
-                dc[1, angle],
-                dc[2, angle],
-                du[1, angle],
-                du[2, angle],
-                mag,
-                ps,
-                cc,
-                Int32(1),
-                Int32(1),
-                o,
-                o,
-                o,
-                o,
-                true,
-                dγ,
-            )
-            columns[1, col, angle] = setup[5]
-            columns[2, col, angle] = setup[6]
-            columns[3, col, angle] = setup[8]
-            columns[4, col, angle] = setup[9]
-        end
+    columns = similar(volume, T, 5, Int(nc), Int(na))
+    _foreachindex(view(columns, 1, :, :)) do idx
+        q = Int32(idx - 1)
+        col = q % nc + Int32(1)
+        angle = q ÷ nc + Int32(1)
+        o = one(T)
+        # the grid's extent does not enter what is kept here
+        setup = _dd_col_setup(
+            col,
+            sp[1, angle],
+            sp[2, angle],
+            sp[3, angle],
+            dc[1, angle],
+            dc[2, angle],
+            du[1, angle],
+            du[2, angle],
+            mag,
+            ps,
+            cc,
+            Int32(1),
+            Int32(1),
+            o,
+            o,
+            vsx,
+            vsy,
+            true,
+            dγ,
+        )
+        s_long, width, deltaT, scale, v_long = setup[3],
+            setup[7],
+            setup[8],
+            setup[9],
+            setup[14]
+        height = abs(scale * prm * dv[3, angle])
+        columns[1, col, angle] = setup[5]
+        columns[2, col, angle] = setup[6]
+        columns[3, col, angle] = scale
+        columns[4, col, angle] = fma(deltaT, deltaT, s_long * s_long)
+        columns[5, col, angle] = width > T(1.0e-12) && height > T(1.0e-12) ?
+            v_long / (abs(s_long) * width * height) :
+            zero(T)
     end
     return columns
 end
@@ -88,8 +91,6 @@ end
     pixel_row_mag::T,
     col_center::T,
     row_center::T,
-    arc_det::Bool,
-    dγ::T,
 ) where {T}
     svx = x - sx
     svy = y - sy
@@ -97,18 +98,6 @@ end
     sdx = dcx - sx
     sdy = dcy - sy
     sdz = dcz - sz
-    if arc_det
-        sd_xy = sqrt(sdx * sdx + sdy * sdy)
-        sv_xy = sqrt(svx * svx + svy * svy)
-        if sd_xy <= T(1.0e-12) || sv_xy <= T(1.0e-12)
-            return (T(Inf), T(Inf))
-        end
-        along = (svx * sdx + svy * sdy) / sd_xy
-        across = svx * ux + svy * uy
-        γ = atan(across, along)
-        row = svz * (sd_xy / sv_xy) / pixel_row_mag + row_center
-        return (γ / dγ + col_center, row)
-    end
 
     denom = svx * sdx + svy * sdy + svz * sdz
     abs(denom) <= T(1.0e-12) && return (T(Inf), T(Inf))
@@ -122,10 +111,9 @@ end
     )
 end
 
-# Arc-detector HIR hot path.  Four active z voxels share all transverse
+# Every arc detector's transpose, the hot path of HIR.  Four active z voxels share all transverse
 # voxel/view geometry and one walk over the detector rows they cover, while
-# retaining an independent accumulator whose update order is
-# angle -> column -> row, exactly as in the scalar reference kernel.
+# retaining an independent accumulator.
 # The fixed tile avoids dynamic local arrays (and their GPU address-space
 # lowering) on both Metal and CUDA; the final tile is simply predicated.
 function _dd_backproject_arc_tile4!(
@@ -165,7 +153,22 @@ function _dd_backproject_arc_tile4!(
     rc = (T(nr) + one(T)) / T(2)
     dγ = T(geom.pixel_size / geom.SAD)
     radius_sq = T(min(bounds[1], bounds[2]) / 2)^2
-    columns = _dd_column_table(volume, nc, na, sp, dc, du, mag, ps, cc, dγ)
+    columns = _dd_column_table(
+        volume,
+        nc,
+        na,
+        sp,
+        dc,
+        du,
+        dv,
+        mag,
+        ps,
+        prm,
+        cc,
+        dγ,
+        vsx,
+        vsy,
+    )
     # Only the shape is used for iteration.  `ntiles <= active_nz <= nz`.
     tile_domain = view(volume, :, :, Int(z_first):(Int(z_first) + Int(ntiles) - 1))
 
@@ -188,8 +191,6 @@ function _dd_backproject_arc_tile4!(
         vsx = vsx,
         vsy = vsy,
         vsz = vsz,
-        mag = mag,
-        prs = prs,
         prm = prm,
         cc = cc,
         rc = rc,
@@ -239,14 +240,32 @@ function _dd_backproject_arc_tile4!(
 
                 vertical = abs(sy) >= abs(sx)
                 s_long = vertical ? sy : sx
+                lp = vertical ? yc : xc
+
+                # The rows that see the tile's lowest and highest faces, for a voxel at its centre. Across
+                # the voxel and the columns that see it, a face's distance from the source's plane, in
+                # rows, changes by at most the share `spread`; a tile farther beyond the detector than
+                # that and a row takes nothing from this view.
+                sdx = dcx - sx
+                sdy = dcy - sy
+                sd_xy = sqrt(sdx * sdx + sdy * sdy)
+                rho = sqrt((xc - sx) * (xc - sx) + (yc - sy) * (yc - sy))
+                zoom = sd_xy / (rho * vz * prm)
+                offset = (sz - dcz) / (vz * prm)
+                low = (vmz + T(iz1 - Int32(1)) * vsz - sz) * zoom
+                high = (vmz + T(min(iz4, z_last)) * vsz - sz) * zoom
+                spread = (vsx + vsy + rho * dγ) / abs(s_long - lp)
+                margin = one(T) + spread * max(abs(low), abs(high))
+                if max(low, high) + offset + rc < half - margin ||
+                        min(low, high) + offset + rc > T(nr) + half + margin
+                    angle += Int32(1)
+                    continue
+                end
+
                 s_tran = vertical ? sx : sy
-                il = vertical ? iy : ix
                 it = vertical ? ix : iy
-                v_long = vertical ? vsy : vsx
-                vmin_long = vertical ? vmy : vmx
                 v_t = vertical ? vsx : vsy
                 vmin_t = vertical ? vmx : vmy
-                lp = fma(T(il) - half, v_long, vmin_long)
                 mf = s_long / (s_long - lp)
                 t0 = _dd_edge(s_tran, vmin_t, T(it - Int32(1)), v_t, mf)
                 t1 = _dd_edge(s_tran, vmin_t, T(it), v_t, mf)
@@ -257,9 +276,6 @@ function _dd_backproject_arc_tile4!(
                 # seen at the fan angle atan(across, along), which turns by at most dt / |s_long|. (The
                 # 0.05 of a column or row is for rounding: a column or row that does not meet the
                 # voxel adds nothing.)
-                sdx = dcx - sx
-                sdy = dcy - sy
-                sd_xy = sqrt(sdx * sdx + sdy * sdy)
                 t_mid = half * (tvlo + tvhi)
                 svx = vertical ? t_mid - sx : -sx
                 svy = vertical ? -sy : t_mid - sy
@@ -277,16 +293,23 @@ function _dd_backproject_arc_tile4!(
                 z_end = use4 ? z4 : use3 ? z3 : use2 ? z2 : z1
 
                 while col <= c1
-                    dXlo = columns[1, col, angle]
-                    dXhi = columns[2, col, angle]
-                    ox = _dd_overlap(dXlo, dXhi, tvlo, tvhi)
-                    detXstep = dXhi - dXlo
-                    if detXstep > T(1.0e-12) && ox > zero(T)
-                        deltaT = columns[3, col, angle]
-                        scale_col = columns[4, col, angle]
-                        # the detector rows that meet the lanes, inverse of `_dd_row_setup`
-                        ra = ((z0 - sz) / scale_col + sz - dcz) / (vz * prm) + rc
-                        rb = ((z_end - sz) / scale_col + sz - dcz) / (vz * prm) + rc
+                    ox = _dd_overlap(
+                        columns[1, col, angle],
+                        columns[2, col, angle],
+                        tvlo,
+                        tvhi,
+                    )
+                    if ox > zero(T)
+                        scale_col = columns[3, col, angle]
+                        c4 = columns[4, col, angle]
+                        coefficient = columns[5, col, angle] * ox
+                        # the rows' edges on the iso-plane: `base + (row ± 1/2 − rc)·step`
+                        step = scale_col * prm * vz
+                        above = scale_col * (dcz - sz) # … over the source
+                        base = above + sz
+                        inv_step = one(T) / step
+                        ra = (z0 - base) * inv_step + rc
+                        rb = (z_end - base) * inv_step + rc
                         row = max(
                             Int32(1),
                             unsafe_trunc(Int32, ceil(min(ra, rb) - half - T(0.05))),
@@ -296,37 +319,19 @@ function _dd_backproject_arc_tile4!(
                             unsafe_trunc(Int32, floor(max(ra, rb) + half + T(0.05))),
                         )
                         while row <= r1
-                            valid_z, dZlo, dZhi, norm = _dd_row_setup(
-                                row,
-                                sz,
-                                dcz,
-                                vz,
-                                mag,
-                                prs,
-                                rc,
-                                scale_col,
-                                s_long,
-                                deltaT,
-                                v_long,
-                                detXstep,
-                            )
-                            if valid_z
-                                signal = sino[col, row, angle] * ox
-                                oz = _dd_overlap(dZlo, dZhi, z0, z1)
-                                oz > zero(T) && (acc1 = fma(signal * oz, norm, acc1))
-                                oz = _dd_overlap(dZlo, dZhi, z1, z2)
-                                use2 &&
-                                    oz > zero(T) &&
-                                    (acc2 = fma(signal * oz, norm, acc2))
-                                oz = _dd_overlap(dZlo, dZhi, z2, z3)
-                                use3 &&
-                                    oz > zero(T) &&
-                                    (acc3 = fma(signal * oz, norm, acc3))
-                                oz = _dd_overlap(dZlo, dZhi, z3, z4)
-                                use4 &&
-                                    oz > zero(T) &&
-                                    (acc4 = fma(signal * oz, norm, acc4))
-                            end
+                            ea = fma(T(row) - half - rc, step, base)
+                            eb = fma(T(row) + half - rc, step, base)
+                            lo = min(ea, eb)
+                            hi = max(ea, eb)
+                            height = fma(T(row) - rc, step, above)
+                            signal = sino[col, row, angle] *
+                                coefficient *
+                                sqrt(fma(height, height, c4))
+                            # (a lane past `z_last` is not stored)
+                            acc1 = fma(signal, _dd_overlap(lo, hi, z0, z1), acc1)
+                            acc2 = fma(signal, _dd_overlap(lo, hi, z1, z2), acc2)
+                            acc3 = fma(signal, _dd_overlap(lo, hi, z2, z3), acc3)
+                            acc4 = fma(signal, _dd_overlap(lo, hi, z3, z4), acc4)
                             row += Int32(1)
                         end
                     end
@@ -348,7 +353,7 @@ end
 
 Apply the exact algebraic transpose of [`dd_forward_project!`](@ref). Each
 voxel gathers the detector cells overlapped by its projected footprint and
-reuses `_dd_cell_setup` plus the identical `ox * oz * norm` coefficient from
+reuses the forward operator's column and row setup plus the identical `ox * oz * norm` coefficient from
 the forward operator. The gather formulation is deterministic and needs no
 floating-point atomics on GPU backends.
 """
@@ -394,8 +399,6 @@ function dd_backproject!(
     prm = prs * mag
     cc = column_center(T, geom)
     rc = (T(nr) + one(T)) / T(2)
-    arc_det = is_arc(geom)
-    dγ = T(geom.pixel_size / geom.SAD)
     z_first = active_z === nothing ? Int32(1) : Int32(first(active_z))
     z_last = active_z === nothing ? nz : Int32(last(active_z))
     active_volume = view(volume, :, :, Int(z_first):Int(z_last))
@@ -406,13 +409,13 @@ function dd_backproject!(
     du = _dd_geom_array(ws_detector_u, volume, geom.detector_u, T)
     dv = _dd_geom_array(ws_detector_v, volume, geom.detector_v, T)
 
-    if arc_det && active_z !== nothing
+    if is_arc(geom)
         return _dd_backproject_arc_tile4!(
             volume,
             sinogram,
             geom,
             bounds,
-            active_z,
+            Int(z_first):Int(z_last),
             circular_support,
             sp,
             dc,
@@ -444,8 +447,6 @@ function dd_backproject!(
         prm = prm,
         cc = cc,
         rc = rc,
-        arc_det = arc_det,
-        dγ = dγ,
         z_first = z_first,
         circular_support = circular_support,
         radius_sq = radius_sq
@@ -480,10 +481,7 @@ function dd_backproject!(
                 vz = dv[3, angle]
 
                 # Voxel/view geometry is independent of the candidate detector
-                # cell.  Hoist it out of the hot col×row loop; `_dd_cell_setup`
-                # returns the same values but historically caused these divides
-                # and projected voxel-boundary calculations to be repeated for
-                # every candidate cell.
+                # cell, so it stays out of the hot col×row loop.
                 vertical_v = abs(sy) >= abs(sx)
                 s_long_v = vertical_v ? sy : sx
                 s_tran_v = vertical_v ? sx : sy
@@ -504,112 +502,54 @@ function dd_backproject!(
                 cmax = T(-Inf)
                 rmin = T(Inf)
                 rmax = T(-Inf)
-                if arc_det
-                    sdx = dcx - sx
-                    sdy = dcy - sy
-                    sd_xy = sqrt(sdx * sdx + sdy * sdy)
-                    # Fan-angle extrema occur at the four transverse corners.
-                    bx = Int32(-1)
-                    while bx <= Int32(1)
-                        by = Int32(-1)
-                        while by <= Int32(1)
-                            svx = xc + T(bx) * half * vsx - sx
-                            svy = yc + T(by) * half * vsy - sy
-                            along = (svx * sdx + svy * sdy) / sd_xy
-                            across = svx * ux + svy * uy
-                            c = atan(across, along) / dγ + cc
+                # Planar detector coordinates are linear-fractional over
+                # the voxel box; with the source outside the box their
+                # extrema occur at the eight corners.
+                bx = Int32(-1)
+                while bx <= Int32(1)
+                    by = Int32(-1)
+                    while by <= Int32(1)
+                        bz = Int32(-1)
+                        while bz <= Int32(1)
+                            c, r = _dd_project_point(
+                                xc + T(bx) * half * vsx,
+                                yc + T(by) * half * vsy,
+                                zc + T(bz) * half * vsz,
+                                sx,
+                                sy,
+                                sz,
+                                dcx,
+                                dcy,
+                                dcz,
+                                ux,
+                                uy,
+                                uz,
+                                vx,
+                                vy,
+                                vz,
+                                pm,
+                                prm,
+                                cc,
+                                rc,
+                            )
                             cmin = min(cmin, c)
                             cmax = max(cmax, c)
-                            by += Int32(2)
+                            rmin = min(rmin, r)
+                            rmax = max(rmax, r)
+                            bz += Int32(2)
                         end
-                        bx += Int32(2)
+                        by += Int32(2)
                     end
-
-                    # Axial cylindrical projection depends on 1/rho. The
-                    # closest xy point can lie on a box face, so corner-only
-                    # bounds are not conservative here.
-                    x0 = xc - half * vsx
-                    x1 = xc + half * vsx
-                    y0 = yc - half * vsy
-                    y1 = yc + half * vsy
-                    qx = sx - clamp(sx, x0, x1)
-                    qy = sy - clamp(sy, y0, y1)
-                    rho_min = sqrt(qx * qx + qy * qy)
-                    rho_max_sq = zero(T)
-                    bx = Int32(-1)
-                    while bx <= Int32(1)
-                        by = Int32(-1)
-                        while by <= Int32(1)
-                            qxc = xc + T(bx) * half * vsx - sx
-                            qyc = yc + T(by) * half * vsy - sy
-                            rho_max_sq = max(rho_max_sq, qxc * qxc + qyc * qyc)
-                            by += Int32(2)
-                        end
-                        bx += Int32(2)
-                    end
-                    rho_min = max(rho_min, T(1.0e-12))
-                    rho_max = sqrt(rho_max_sq)
-                    bz = Int32(-1)
-                    while bz <= Int32(1)
-                        zeta = zc + T(bz) * half * vsz - sz
-                        ra = (sz + sd_xy * zeta / rho_min - dcz) / prm + rc
-                        rb = (sz + sd_xy * zeta / rho_max - dcz) / prm + rc
-                        rmin = min(rmin, ra, rb)
-                        rmax = max(rmax, ra, rb)
-                        bz += Int32(2)
-                    end
-                else
-                    # Planar detector coordinates are linear-fractional over
-                    # the voxel box; with the source outside the box their
-                    # extrema occur at the eight corners.
-                    bx = Int32(-1)
-                    while bx <= Int32(1)
-                        by = Int32(-1)
-                        while by <= Int32(1)
-                            bz = Int32(-1)
-                            while bz <= Int32(1)
-                                c, r = _dd_project_point(
-                                    xc + T(bx) * half * vsx,
-                                    yc + T(by) * half * vsy,
-                                    zc + T(bz) * half * vsz,
-                                    sx,
-                                    sy,
-                                    sz,
-                                    dcx,
-                                    dcy,
-                                    dcz,
-                                    ux,
-                                    uy,
-                                    uz,
-                                    vx,
-                                    vy,
-                                    vz,
-                                    pm,
-                                    prm,
-                                    cc,
-                                    rc,
-                                    false,
-                                    dγ,
-                                )
-                                cmin = min(cmin, c)
-                                cmax = max(cmax, c)
-                                rmin = min(rmin, r)
-                                rmax = max(rmax, r)
-                                bz += Int32(2)
-                            end
-                            by += Int32(2)
-                        end
-                        bx += Int32(2)
-                    end
+                    bx += Int32(2)
                 end
 
                 # A detector cell centred at `i` overlaps the projected voxel
                 # interval iff [i-1/2, i+1/2] intersects [min,max].  The
                 # conservative point bounds above give the mathematical
-                # integer limits. Retain one outward safety cell because the
-                # arc row envelope and DD's column-averaged scale are evaluated
-                # through different floating-point expressions; exact overlap
-                # tests below discard every nonintersecting safety candidate.
+                # integer limits. Retain one outward safety cell because these
+                # bounds and DD's column-averaged scale are evaluated through
+                # different expressions; exact overlap tests below discard
+                # every nonintersecting safety candidate.
                 c0 = max(Int32(1), unsafe_trunc(Int32, ceil(cmin - half)) - Int32(1))
                 c1 = min(nc, unsafe_trunc(Int32, floor(cmax + half)) + Int32(1))
                 r0 = max(Int32(1), unsafe_trunc(Int32, ceil(rmin - half)) - Int32(1))
@@ -649,8 +589,8 @@ function dd_backproject!(
                         vmy,
                         vsx,
                         vsy,
-                        arc_det,
-                        dγ,
+                        false,
+                        zero(T),
                     )
                     if valid_x
                         ox = _dd_overlap(dXlo, dXhi, min(t0_v, t1_v), max(t0_v, t1_v))

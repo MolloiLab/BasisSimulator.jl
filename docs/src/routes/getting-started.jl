@@ -182,12 +182,39 @@ let BASE = get(ENV, "BASISSIM_BASE", ""),
                         julia(
                             raw"""using Pkg
 Pkg.add("BasisSimulator")
-# NVIDIA (CUDA.jl 6.5 or later); "Metal" on Apple silicon; nothing for the CPU
+# NVIDIA (CUDA.jl 6.5 or later); "Metal" on Apple silicon; "AMDGPU" on AMD; nothing for the CPU
 Pkg.add("CUDA")""",
                         ),
                         p(
-                            "The first install and precompile take about two minutes. The first scan in a new Julia session also ",
-                            "compiles, so it takes a few seconds longer than every scan after it. Nothing is stuck.",
+                            "Installing compiles the package and, with a GPU package next to it, the GPU kernels of a scan and its ",
+                            "reconstruction. That takes a few minutes, once per version, and saves each later session most of the ",
+                            "compiling: its first scan takes some seconds longer than the next, not minutes.",
+                        ),
+                        note(
+                            "Installing on a cluster",
+                            P(
+                                "The GPU kernels can only be compiled where there is a GPU, and a login node has none. Install there with ",
+                                c("JULIA_PKG_PRECOMPILE_AUTO=0"),
+                                " set, then run ",
+                                c("Pkg.precompile()"),
+                                " in the same environment in a job on a GPU node. If the login node has already compiled the package, Julia takes that for finished: ",
+                                "delete the folder ",
+                                c("~/.julia/compiled/v1.12/BasisSimulatorCUDAExt"),
+                                " before the job (with your Julia's version, and ",
+                                c("BasisSimulatorAMDGPUExt"),
+                                " for AMD). Without this everything still works, but each session compiles the kernels it uses.",
+                            ),
+                            P(
+                                "To switch this compilation off, as when you edit the package's own code, set the preference ",
+                                c("precompile_workload = false"),
+                                " under ",
+                                c("[BasisSimulator]"),
+                                " in the ",
+                                c("LocalPreferences.toml"),
+                                " next to the environment's ",
+                                c("Project.toml"),
+                                ".",
+                            ),
                         ),
                         note(
                             "Which GPUs are tested",
@@ -628,14 +655,18 @@ enhancement = after .- before""",
                         # ── 2 · The scan ─────────────────────────────────────────────────
                         H2(:id => "scan", :class => h2_cls, "2. The Scan"),
                         p(
-                            "A scanner is a struct. The clinical scanners the examples run are documented constants of it: ",
+                            "A scanner is a struct. The clinical scanners are documented constants of it: ",
                             c("REVOLUTION_APEX"),
                             ", ",
                             c("NAEOTOM_ALPHA"),
                             ", ",
                             c("SOMATOM_FORCE"),
-                            " and ",
+                            ", ",
                             c("SOMATOM_DEFINITION_FLASH"),
+                            ", ",
+                            c("BRILLIANCE_ICT"),
+                            " and ",
+                            c("AQUILION_ONE"),
                             ", each with its sources in its docstring and on the ",
                             link("$(BASE)/scanners/", "Scanners"),
                             " page. ",
@@ -875,8 +906,7 @@ end""",
                         p(
                             "The water correction leaves what water cannot explain: dense bone and calcium (the +20 HU at the Gammex ",
                             "center) and dense iodine, which cups by a few tens of HU in blood at 15 mg/mL. ",
-                            c("apply_bhc_two_material"),
-                            " corrects bone as well. HU per mg/mL of iodine also depends on the size of the ",
+                            "Bone and iodine in numbers belong to the spectral chain below. HU per mg/mL of iodine also depends on the size of the ",
                             "body (about 36 in a 30 cm thorax and 44 in a 10 cm phantom at 100 kVp), so calibrate iodine on the body you scan.",
                         ),
                         p(
@@ -961,6 +991,19 @@ vmi = BS.vmi_pipeline(;
 )
 vmi.vmis # (512, 512, 4, 4): 40, 70, 100 and 140 keV
 vmi.images # the water and iodine images""",
+                        ),
+                        p(
+                            "For iterative virtual monoenergetic images, add ",
+                            c("keep_sinograms = true"),
+                            " and ",
+                            c("keep_diagnostics = true"),
+                            " to that call and pass the result to ",
+                            c("BS.vmi_hir"),
+                            ", with any set of energies: ",
+                            c(
+                                "BS.vmi_hir(vmi, ws_pc.geom; energies = (40, 70), matrix_size = recon.matrix_size, to_backend = device)",
+                            ),
+                            ".",
                         ),
                         p(
                             "Dual-energy acquisitions, rapid kVp switching and two tubes, go through the same estimator with ",
@@ -1071,7 +1114,7 @@ julia --project=docs -t auto -e 'using Pluto; Pluto.run()'""",
                             "A long study runs best as a plain script: ",
                             c("julia --project=. -t auto study.jl"),
                             ". Pin the ",
-                            "BasisSimulator version in the project, instantiate it once on a compute node, and run one GPU-heavy process ",
+                            "BasisSimulator version in the project, install it once as under Install above, and run one GPU-heavy process ",
                             "per GPU. Check the GPU works before a long job (",
                             c("Array(device([1f0, 2f0])) == [1, 2]"),
                             "), because ",
@@ -1358,7 +1401,7 @@ julia --project=docs -t auto -e 'using Pluto; Pluto.run()'""",
                                 (
                                     "Set ",
                                     c("target_angle"),
-                                    " to the scanner's anode angle (10° on the Scanners page), or collimate the beam.",
+                                    " to the scanner's anode angle (7° to 10°, on the Scanners page), or collimate the beam.",
                                 ),
                             ),
                             edge(
@@ -1436,13 +1479,6 @@ julia --project=docs -t auto -e 'using Pluto; Pluto.run()'""",
                                     "wide beam whose image quality is better than a real scanner's.",
                                 ),
                             ),
-                            edge(
-                                "\"MC pile-up application is currently specialized to 4 bins\"",
-                                (
-                                    "Pile-up is modelled for four energy bins. The error comes at the scan, after the workspace build."
-                                ),
-                                ("Use four thresholds, or ", c("dead_time_ns = 0"), "."),
-                            ),
                         ),
                         H3(:class => h3_cls, "Reconstruction and Spectral"),
                         edges(
@@ -1462,9 +1498,7 @@ julia --project=docs -t auto -e 'using Pluto; Pluto.run()'""",
                                     "The calcium rods harden the beam beyond what a water correction can undo."
                                 ),
                                 (
-                                    "Check water on a water phantom, or over the whole body. ",
-                                    c("apply_bhc_two_material"),
-                                    " corrects bone too.",
+                                    "Check water on a water phantom, or over the whole body.",
                                 ),
                             ),
                             edge(
@@ -1548,11 +1582,13 @@ julia --project=docs -t auto -e 'using Pluto; Pluto.run()'""",
                                 "BoundsError indexing the detected spectrum",
                                 (
                                     c("resolve_source_spectrum_full"),
-                                    " returns one spectrum per detector element, a (columns, rows, energies) array.",
+                                    " returns the energies and one spectrum per detector element, a (columns, rows, energies) array.",
                                 ),
                                 (
-                                    "Take the central ray: ",
-                                    c("w[end ÷ 2 + 1, end ÷ 2 + 1, :]"),
+                                    "Take both, then the central ray: ",
+                                    c(
+                                        "e, w = BS.resolve_source_spectrum_full(…); w[end ÷ 2 + 1, end ÷ 2 + 1, :]",
+                                    ),
                                     ".",
                                 ),
                             ),
@@ -1580,7 +1616,13 @@ julia --project=docs -t auto -e 'using Pluto; Pluto.run()'""",
                                     "The window pair is defined for filtered back-projection."
                                 ),
                                 (
-                                    "Use filtered back-projection with the pair, or iterative reconstruction without it."
+                                    "Run the chain with filtered back-projection, ",
+                                    c("keep_sinograms = true"),
+                                    " and ",
+                                    c("keep_diagnostics = true"),
+                                    "; ",
+                                    c("vmi_hir"),
+                                    " then reconstructs its virtual monoenergetic images iteratively.",
                                 ),
                             ),
                             edge(
@@ -1739,7 +1781,7 @@ julia --project=. -t 8 -e 'using Pkg; Pkg.test()'""",
                             ),
                             shell(
                                 raw"""julia -e 'using Pkg; Pkg.activate("bs-gpu-test"; shared = true); Pkg.develop(path = ".");
-    Pkg.add(["Metal", "JSON", "FFTW", "AcceleratedKernels", "XrayAttenuation"])'
+    Pkg.add(["Metal", "JSON", "FFTL", "AcceleratedKernels", "XrayAttenuation"])'
 julia --project=@bs-gpu-test -t 8 test/runtests.jl""",
                             ),
                             P(
@@ -1770,14 +1812,10 @@ docs/render_notebooks.sh
 python3 docs/verify_notebook_exports.py""",
                             ),
                             P(
-                                "Each rendered page is fingerprinted against its notebook, all of ",
+                                "Each rendered page is fingerprinted against its notebook, the notebooks' data and the docs lock files. Any change ",
+                                "to them makes the page stale, and the docs deploy refuses stale pages. A change to ",
                                 c("src/"),
-                                ", ",
-                                c("Project.toml"),
-                                " and the docs lock files. Any change to them makes every page stale, and the docs deploy refuses stale ",
-                                "pages, so a pull request that changes ",
-                                c("src/"),
-                                " re-renders the notebooks. Stop any live Pluto ",
+                                " does not: if it moves what a notebook shows, render that notebook again by name. Stop any live Pluto ",
                                 "server before rendering: a server that saves the notebook again afterwards makes it stale. The verifier ",
                                 "also rejects machine paths and errors in a page's output.",
                             ),
@@ -1830,7 +1868,7 @@ python3 docs/verify_notebook_exports.py""",
                                     (
                                         "$(BASE)/examples/",
                                         "Examples →",
-                                        "Twelve notebooks, from the five structs to dual-source VMI, each checked against theory.",
+                                        "Notebooks from the five structs to dual-source VMI, each checked against theory, and the Geant4 models behind the detectors.",
                                     ),
                                     (
                                         "$(BASE)/scanners/",
@@ -1864,7 +1902,7 @@ python3 docs/verify_notebook_exports.py""",
                             raw"""You are writing Julia code with BasisSimulator.jl (github.com/MolloiLab/BasisSimulator.jl; docs: molloilab.github.io/BasisSimulator.jl), a GPU-portable simulator of energy-integrating (EICT) and photon-counting (PCCT) CT: spectrum -> phantom -> detector counts with noise -> beam-hardening correction -> FBP / helical WFBP / hybrid IR -> HU, plus water/iodine decomposition and VMI, with the dose of every scan.
 
 SETUP
-- Julia >= 1.12. Pkg.add("BasisSimulator") plus "CUDA" (6.5 or later) or "Metal" in the SAME environment. Start Julia with -t auto. Restart Julia after any Pkg change.
+- Julia >= 1.12. Pkg.add("BasisSimulator") plus "CUDA" (6.5 or later), "Metal" or "AMDGPU" in the SAME environment (this compiles the GPU kernels once: do it on a machine with the GPU). Start Julia with -t auto. Restart Julia after any Pkg change.
 - import BasisSimulator as BS; materials via BS.XA (never import XrayAttenuation separately).
 - device = CUDA.CuArray (Metal.MtlArray on Apple silicon; Array for the CPU); the phantom mask's array type picks the device for the whole scan: BS.Phantom(device(mask), ...). Float32 throughout (Metal has no Float64).
 
@@ -1883,7 +1921,7 @@ THE CHAIN
 - Free GPU memory: copy results with Array(...), then BS.release_backend!(ws).
 
 RULES
-- Units: scanner and collimation in mm, detector element sizes in mm AT THE ISOCENTRE; phantom voxels and recon FOV/z in cm; detector_col_offset in columns; kVp only 80/100/120/140; float literals for fov_cm, z_cm and filter thicknesses.
+- Units: scanner and collimation in mm, detector element sizes in mm AT THE ISOCENTRE; phantom voxels and recon FOV/z in cm; detector_col_offset in columns; kVp only 80/100/120/135/140; float literals for fov_cm, z_cm and filter thicknesses.
 - Every independent acquisition (tube, kVp, time point, repeat) gets its own seed; simulate! reseeds from seed every call.
 - Physics switches are fixed at create_workspace; rebuild the workspace to change them.
 - BHC uses the scan's own sim_opts, scanner and ws.geom; to_hounsfield always gets μ_water = bhc.μ_water_ref; HIR projector equals SimOptions projector.
@@ -1891,7 +1929,7 @@ RULES
 - Detector must cover the body: detector_cols * detector_col_size (mm) > body width. Even views per rotation for helical. Measure inside the inscribed FOV circle.
 - Water on a Gammex center ROI reads about +20 HU (calcium hardening); judge water on a water phantom. HU per mg/mL iodine depends on body size; calibrate on the scanned body.
 - PCCT: GPU only in practice; thresholds among the response table's 16 (20-90 keV); calibration = BS.calibrate(scanner, protocol, recon, phantom; sim_opts) once, then create_workspace(...; calibration); simulate! corrects pile-up, flat field, then scatter, in that order (a realistic Alpha with the scatter correction on throws without it); noise_reduction stays 0.
-- reconstruct! returns the workspace's buffer: copy before the next call. vmi_pipeline(recon_method = :hir) cannot use PairFilter or image HYPR.
+- reconstruct! returns the workspace's buffer: copy before the next call. vmi_pipeline(recon_method = :hir) cannot use PairFilter or image HYPR; BS.vmi_hir(out, geom; energies, matrix_size, to_backend = device) runs HIR at the VMI energies on top of a chain run with keep_sinograms = true, keep_diagnostics = true.
 - Pluto: simulate! mutates in place (return values from cells); restart after package updates; one heavy scan at a time (a full chest/head scan peaks at 10-11 GB).
 - Record seed, scanner, protocol, options and pkgversion(BasisSimulator) with every output. Never present a downscaled run (fewer views, coarser phantom) as the real scan.
 
@@ -1899,8 +1937,8 @@ CONTRIBUTING
 - Backend-agnostic kernels only (AcceleratedKernels foreachindex / broadcasts), no scalar indexing of device arrays, workspaces preallocate.
 - Numbers are the contract: changed outputs need a pinning test and a CHANGELOG [Unreleased] line with the measured change and hardware. Never edit `version` in a feature PR.
 - Every export needs a docstring and an entry in docs/src/api_sections.jl (test/docs.jl). No deprecation shims: update all call sites, examples and docs together; delete superseded code.
-- Tests: julia --project=. -t 8 -e 'using Pkg; Pkg.test()' (GPU tests skip there). For GPU tests: a shared env with Pkg.develop(path = ".") plus Metal or CUDA, JSON, FFTW, AcceleratedKernels, XrayAttenuation, then julia --project=@bs-gpu-test -t 8 test/runtests.jl; report the hardware.
-- Docs notebooks render on a GPU (docs/render_notebooks.sh, python3 docs/verify_notebook_exports.py); any src/ change stales every page; no machine paths in outputs.""";
+- Tests: julia --project=. -t 8 -e 'using Pkg; Pkg.test()' (GPU tests skip there). For GPU tests: a shared env with Pkg.develop(path = ".") plus Metal or CUDA, JSON, FFTL, AcceleratedKernels, XrayAttenuation, then julia --project=@bs-gpu-test -t 8 test/runtests.jl; report the hardware.
+- Docs notebooks render on a GPU (docs/render_notebooks.sh, python3 docs/verify_notebook_exports.py); a page goes stale with its notebook or the docs lock files, not with src/: when a change moves what a notebook shows, render it by name; no machine paths in outputs.""";
                             language = "text",
                         ),
                     ),

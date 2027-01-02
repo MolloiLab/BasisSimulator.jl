@@ -141,7 +141,7 @@ end
         BS.total_expected_counts(truth_A, fill(-2.0, 2, 1, 2), low.Φ, low.μρ_I, low.μρ_W),
     )
     controls = BS.NChannelControls(outer_iterations = 1, inner_iterations = 1)
-    @test controls.tile_views == 8 && controls.iodine_bounds == (-0.1f0, 0.4f0)
+    @test controls.tile_views == 64 && controls.iodine_bounds == (-0.1f0, 0.4f0)
 end
 
 @testset "channel preparation sums counts" begin
@@ -166,6 +166,30 @@ end
     @test maximum(abs.(out.sino_water .- 18.0)) < 5.0e-3
     # a subset of rows is a smaller sum
     @test BS.reduce_detector_rows(; channels, basis, rows = 2:3).n_rows == 2
+
+    # a basis that is the same along one ray axis is the basis with that axis written out
+    for (whole, short) in ((2, 1:1), (1, 1:1))
+        part(A) = selectdim(A, whole, short)
+        outer(A) = ntuple(d -> d == whole ? size(toy.I0, d) : 1, ndims(A))
+        small = BS.spectral_basis(
+            energies = toy.E,
+            response = part(toy.Φ),
+            I0 = part(toy.I0),
+        )
+        full = BS.spectral_basis(
+            energies = toy.E,
+            response = repeat(part(toy.Φ); outer = outer(toy.Φ)),
+            I0 = repeat(part(toy.I0); outer = outer(toy.I0)),
+        )
+        for f in (
+                b -> BS.reduce_detector_rows(; channels, basis = b, rows = 2:3),
+                b -> BS.merge_channels(; channels, basis = b, groups = [1:2, 3:4]),
+            )
+            a, b = f(small), f(full)
+            @test all(a.channels .≈ b.channels)
+            @test all(a.basis.I0 .≈ b.basis.I0) && all(a.basis.Φ .≈ b.basis.Φ)
+        end
+    end
 
     merged = BS.merge_channels(; channels, basis, groups = [1:2, 3:4])
     @test merged.basis.n_channels == 2
@@ -347,10 +371,12 @@ end
         for h in _toy_channels(basis, A, C)
     ]
 
-    # the package controls are the published ones
+    # the package controls are the published ones (the tile size only paces the device: the result
+    # is the same for any, as the tiling test above checks)
     published = NB04Oracle.nchannel_controls
     controls = BS.NChannelControls()
     for name in propertynames(published)
+        name === :tile_views && continue
         @test getproperty(controls, name) == getproperty(published, name)
     end
 
@@ -394,11 +420,16 @@ end
         basis.normal_WW,
         controls,
     )
-    @test ours[1] == theirs[1]                         # iodine, bit for bit
-    @test ours[2] == theirs[2]                         # water
-    @test ours[3:5] == theirs[3:5]                     # Fisher information
-    @test ours[6] == theirs[6] && ours[7] == theirs[7] # quality flags, score
-    @test ours[8] == theirs[8] && ours[9] == theirs[9] # iteration counts
+    # the same estimate, to a small part of each ray's own statistical error (the CRLB of its Fisher
+    # information): the package reaches the published solution with fewer evaluations of the model
+    FAA, FAC, FCC = Float64.(theirs[3]), Float64.(theirs[4]), Float64.(theirs[5])
+    det = @. FAA * FCC - FAC^2
+    @test maximum(abs.(ours[1] .- theirs[1]) ./ sqrt.(FCC ./ det)) < 5.0e-3 # iodine
+    @test maximum(abs.(ours[2] .- theirs[2]) ./ sqrt.(FAA ./ det)) < 5.0e-3 # water
+    @test all(isapprox(ours[k], theirs[k]; rtol = 1.0e-3) for k in 3:5) # Fisher information
+    @test ours[6] == theirs[6] # quality flags
+    @test maximum(ours[7]) < 1.0e-2 # score at the solution
+    @test all(ours[8] .<= theirs[8] .+ 1) # outer iterations
 
     expected = BS.total_expected_counts(ours[1], ours[2], basis.Φ, basis.μρ_I, basis.μρ_W)
     measured = BS.total_measured_counts(channels, basis.I0)
@@ -673,7 +704,29 @@ end
         (64, 64, 1);
         method = :bogus,
     )
-    # a reduced-row sinogram reconstructs one slice
+    # HIR at the VMI energies on the same one-row sinograms: one row's geometry, as above
+    vmi = BS.vmi_hir(fbp, geom; energies = (70,), matrix_size = (64, 64, 1))
+    @test mean(vmi[centre, centre, 1, 1]) ≈ mean(fbp.vmis[centre, centre, 1, 2]) atol = 15
+    @test std(vmi[centre, centre, 1, 1]) < std(fbp.vmis[centre, centre, 1, 2])
+
+    # one ray with many photons, one without, whose information underflows
+    F = (AA = [4.0f0 1.0f-21], AC = [0.0f0 0.0f0], CC = [1.0f0 1.0f-23])
+    @test BS._vmi_weights(F, 0.2f0, 0.2f0, identity) == [1.0f0 0.0f0]
+    # nearly singular information: as in exact arithmetic
+    for (a, b, c) in ((3.0f5, 2.9999f5, 3.0001f5), (7.0f3, 1.0f3, 2.0f2))
+        exact = let (A, B, C, i, m) = big.((a, b, c, 4.9f0, 0.19f0))
+            (A * C - B^2) / (i^2 * C - 2i * m * B + m^2 * A)
+        end
+        @test BS._inverse_variance(a, b, c, 4.9f0, 0.19f0) ≈ exact rtol = 1.0e-4
+    end
+
+    # the grid is the chain's, and a reduced-row sinogram reconstructs one slice
+    @test_throws DimensionMismatch BS.vmi_hir(
+        fbp,
+        geom;
+        energies = (70,),
+        matrix_size = (64, 64, 2),
+    )
     @test_throws ArgumentError BS.reconstruct_basis_slice(
         hir.sinograms.water,
         geom,

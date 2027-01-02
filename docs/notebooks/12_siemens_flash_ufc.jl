@@ -13,8 +13,8 @@ two UFC detectors 95° apart, run in both of its signature modes on the Gammex 4
 dual-power scan (120 kVp on both tubes) and a dual-energy scan (80 / Sn140 kVp) read as the mixed
 image and as VMIs.**
 
-The scanner, its physics switches, the dual-energy protocol and the VMI chain are the Flash of the
-basis-spectral-denoising study, carried over unchanged, with the Flash's own Geant4 detector
+The scanner, its physics switches, the dual-energy protocol and the VMI chain are the Flash of our
+spectral-denoising study, a companion paper in preparation (“the study” below), carried over unchanged, with the Flash's own Geant4 detector
 table. Every published number comes from the sourced
 [SOMATOM Definition Flash entry of the scanners page](../../scanners/#somatom-definition-flash);
 an automated verification closes the notebook.
@@ -913,14 +913,14 @@ A; `SOMATOM_DEFINITION_FLASH_B` is detector B's 480 columns.
 - **Electronic noise 1500 e⁻** (about 2.1 photon equivalents at 70 keV with the 10 e⁻/keV gain),
   modelling the Stellar (K113342) build. Siemens publishes no absolute figure for either build, but
   zero would be wrong: the DAS floor enters the counts before the log and dominates in photon
-  starvation (low dose, 80 kVp, dense anatomy), so `simulate!` propagates it
-  (`add_system_noise_floor!` in `src/api/driver.jl`). It is about 40 % of the conventional-DAS
-  figure (about 3500 e⁻ at this gain, the class of the GE Apex's 5000 e⁻ at 15 e⁻/keV), for
+  starvation (low dose, 80 kVp, dense anatomy), so `simulate!` adds it there
+  (`scanner.electronic_noise`). It is about 40 % of the conventional-DAS
+  figure (3500 e⁻ at this gain, as `REVOLUTION_APEX` has), for
   TrueSignal's integrated ASIC; for the pre-2011 Flash (K082220, discrete photodiode and ASIC) set
   `electronic_noise = 3500`. At this notebook's well-exposed protocols it adds 1 % or less to the
   image σ; it matters when the model is reused at low dose.
 - **Tube B's z-offset**: unpublished for the Flash (the Force's is about 0.88 mm), so not modeled.
-  The Gammex is z-invariant, so an offset would change nothing; notebook 09 carries the mechanism.
+  The Gammex is z-invariant, so an offset would change nothing.
 - **z flying focal spot not modeled**: 1152 views per rotation, one focal-spot position, half of
   the 2304 interleaved readings.
 </details>
@@ -938,7 +938,7 @@ a noise realization, which is what section 6's √2 check tests.
 - **The 95° offset**: both scans cover a full rotation on the same angle grid; a constant angular
   offset does nothing to a full-rotation axial scan.
 - **Collimation**: the Flash reads 2 × 128 × 0.6 mm in dual-energy mode; this notebook uses
-  4.8 mm (8 × 0.6 mm), the collimation of the basis-spectral-denoising acquisition and the
+  4.8 mm (8 × 0.6 mm), the collimation of the study's acquisition and the
   thin-collimation equivalent that fits the 1 cm Gammex.
 </details>
 """
@@ -1022,7 +1022,7 @@ end
 md"""
 ## 4. Physics Switches (`SimOptions`)
 
-`flash_opts` are the Flash's switches in the basis-spectral-denoising study, verbatim: every
+`flash_opts` are the Flash's switches in the study, verbatim: every
 effect of the EICT forward model on, except the heel effect, and view integration.
 
 - **Detector response**: the scanner reads the Flash's Geant4 table; every energy is weighted by
@@ -1059,10 +1059,10 @@ md"""
 ## 5. Protocols, Dose and Grid (`CTProtocol`, `ReconOptions`)
 
 **Dual energy** is the protocol of the physical Flash scan of the Gammex that
-basis-spectral-denoising compares its simulations with: **80 / Sn140 kVp** at 470 / 182 mA, the
+the study compares its simulations with: **80 / Sn140 kVp** at 470 / 182 mA, the
 0.4 mm Sn Selective Photon Shield on tube B (Primak, AJR 2010), 1152 views in 0.5 s, 4.8 mm
 collimation, reconstructed as 4 × 1.0 mm slices over 33 cm (its clinical series: DE
-monoenergetic, D40f). `FLASH` holds every value, as `SCANNERS.flash` does there. The IPEM spectra
+monoenergetic, D40f). `FLASH` holds every value. The IPEM spectra
 stop at 140 kVp, the Flash's top kV, so no substitution is needed.
 
 **Dose matching.** A physical tube's output per mA is its own and the simulator's is generic, so
@@ -1084,7 +1084,7 @@ doubling the power. Routine abdomen is 120 kV at 420 mA per tube (210 quality-re
 """
 
 # ╔═╡ 12000005-0000-4000-8000-000000000005
-# The dual-energy acquisition: basis-spectral-denoising's `SCANNERS.flash`, verbatim. Seeds are per
+# The dual-energy acquisition, as in the study. Seeds are per
 # exposure: a shared seed would correlate the two channels' noise.
 FLASH = (
     name = "Siemens SOMATOM Flash",
@@ -1964,7 +1964,7 @@ md"""
 **The fitted windows (`PAIR_FILTER`).** Each window is an apodized ramp
 ``W(f) = \exp(-(f / f_c)^p)`` on the grid's Nyquist axis. The Flash's pair (composite
 ``f_c = 1.05``, ``p = 1.5``; complement ``f_c = 0.8``, ``p = 1.0``) was fitted in
-basis-spectral-denoising to the MTF and NPS of the physical Flash scan of the Gammex, on 512² over
+the study to the MTF and NPS of the physical Flash scan of the Gammex, on 512² over
 33 cm, the grid used here. A window is a function of physical frequency, so on another grid it is
 rescaled by the ratio of the two grids' `grid_bandlimit`.
 
@@ -1977,7 +1977,7 @@ the noise-free reference are then reconstructed alike.
 """
 
 # ╔═╡ 1200000b-0000-4000-8000-000000000005
-# basis-spectral-denoising's HYPR_CHAIN: ProjectionHYPR(3 × 3 Box, view_stride = 2) and ImageHYPR()
+# The study's denoiser: ProjectionHYPR(3 × 3 Box, view_stride = 2) and ImageHYPR()
 HYPR_CHAIN = BS.SpectralHYPR();
 
 # ╔═╡ 1200000b-0000-4000-8000-000000000006
@@ -1989,8 +1989,8 @@ VMI_CHAIN = (
 );
 
 # ╔═╡ 1200000b-0000-4000-8000-000000000007
-# The Flash's fitted pair of FDK windows (basis-spectral-denoising's `RECON.flash`), fitted on
-# 512² over 33 cm and rescaled onto this grid's frequency axis as its `RECON_BY` does.
+# The Flash's fitted pair of FDK windows, fitted on 512² over 33 cm and rescaled onto this grid's
+# frequency axis.
 PAIR_FILTER = let knots = Tuple(range(0.0, 1.0, length = 11)),
     fitted = (composite = (fc = 1.05, p = 1.5), complement = (fc = 0.8, p = 1.0)),
     g = de_measured.geom,
@@ -2010,7 +2010,7 @@ end;
 de_vmi_energies = [50.0, 70.0, 100.0, 140.0];
 
 # ╔═╡ 1200000b-0000-4000-8000-000000000008
-# `pair_basis` and `composite_energy` (basis-spectral-denoising's `PAIR_BASIS`), from the calibration draw
+# `pair_basis` and `composite_energy`, from the calibration draw
 calibration = let a = de_acq[DE_DRAWS.calibration]
     decompose(denoiser) = BS.vmi_pipeline(;
         channels = a.channels,

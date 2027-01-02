@@ -30,7 +30,8 @@ const GPU_BACKEND = let
                 detected = (name = string(pkg), to_gpu = getfield(m, ctor))
                 break
             end
-        catch
+        catch err
+            @error "$(pkg) is installed but did not load: its tests are skipped" exception = err
         end
     end
     detected
@@ -1576,7 +1577,8 @@ _ts("entering reconstruct!(HIRReconWorkspace) testset")
             strength = 20,
             projector = :dd_fast,
         )
-        @test ws.work_volume === ws.volume
+        # the model goes on beyond the requested slices, as the rays through them do
+        @test size(ws.work_volume, 3) > size(ws.volume, 3)
         @test BS.reconstruct!(ws, sino, geom) === ws.volume
         @test all(isfinite, ws.volume)
     end

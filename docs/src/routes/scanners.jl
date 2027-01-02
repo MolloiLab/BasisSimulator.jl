@@ -136,7 +136,10 @@ let BASE = get(ENV, "BASISSIM_BASE", "")
         ]
         pcct_rows = [
             ((:energy_thresholds,), "keV, ascending, among the response table's 16"),
-            ((:detector_material, :detector_depth), "`:CdTe`, `:CZT` or `:Si`; mm"),
+            (
+                (:detector_material, :detector_depth),
+                "the bundled response table is the Alpha's: `:CdTe`, 1.6 mm",
+            ),
             (
                 (:dead_time_ns, :pileup),
                 "per native dexel; corrected by `calibrate`'s pile-up correction",
@@ -471,7 +474,9 @@ end""",
                         ),
                         p(
                             """
-                  `spectral_basis_from_acquisitions` combines them (notebook 09). The Flash is the same with \
+                  Their sinograms have different widths (920 and 640 columns): each reconstructs on its own, and the images \
+                  are mixed. `spectral_basis_from_acquisitions` decomposes them ray by ray, which needs both tubes on \
+                  the same detector arc (notebook 09). The Flash is the same with \
                   `SOMATOM_DEFINITION_FLASH` and `SOMATOM_DEFINITION_FLASH_B` behind `[("Sn", 0.4)]` (notebook 12). \
                   To co-register the pair ray by ray, both notebooks run tube B on tube A's arc, with the phantom \
                   inside detector B's field.""",
@@ -542,8 +547,8 @@ scanner = BS.EICTScanner(BS.SOMATOM_FORCE; scatter_correction = false)""",
                         ps(
                             """
                    Each table is made at one depth; `EICTScanner(s; detector_efficiency_mode = :beer_lambert)` models any \
-                   depth analytically. Photon counters (`:CdTe`, `:CZT`, `:Si`) read the Alpha's Geant4 CdTe response \
-                   at the native dexels. Bowties: `:large_body`, `:medium_body`, `:small_body` (CatSim/XCIST; also \
+                   depth analytically. Photon counters read the Alpha's Geant4 response of \
+                   1.6 mm `:CdTe` at the native dexels; no other sensor has a table. Bowties: `:large_body`, `:medium_body`, `:small_body` (CatSim/XCIST; also \
                    `:ge_revolution_large`, …), `:head`, `:none`. Per-scan filters go on the protocol, \
                    `CTProtocol(additional_filters = [("Ti", 0.9), ("Sn", 0.6)])`, in Al, Cu, Sn, Ti, C or W.""",
                         ),

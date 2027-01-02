@@ -592,10 +592,10 @@ end
 
 # ╔═╡ 03000000-0000-4000-8000-000000000000
 md"""
-## 1. Download the XCAT Phantom (`load_xcat_male_chest`)
+## 1. Download the XCAT Phantom (`load_xcat_male_slab`)
 
-No local files, no manual setup. `BS.load_xcat_male_chest()` fetches the voxelized **XCAT
-adult-male 50th-percentile chest** phantom from the open
+No local files, no manual setup. `BS.load_xcat_male_slab()` fetches a slab of the voxelized **XCAT
+adult-male 50th-percentile chest** phantom (`load_xcat_male_chest` has the whole chest) from the open
 [`xcist/phantoms-voxelized`](https://github.com/xcist/phantoms-voxelized) repository
 (BSD-3-Clause) into Julia's content-addressed artifact store: it downloads once, verifies the
 file's SHA-256 against the value pinned in the package, logs the Segars XCAT + XCIST citation,
