@@ -23,13 +23,13 @@ Julia 1.12 or later, started with `julia -t auto`:
 ```julia
 using Pkg
 Pkg.add("BasisSimulator")
-# NVIDIA (CUDA.jl 6.5 or later); "Metal" on Apple silicon; leave it out for the CPU
+# NVIDIA (CUDA.jl 6.5 or later); "Metal" on Apple silicon; "AMDGPU" on AMD; leave it out for the CPU
 Pkg.add("CUDA")
 ```
 
 With CUDA.jl, Metal.jl or AMDGPU.jl installed, BasisSimulator compiles its GPU kernels once, when it is
-installed or updated (a few minutes), so that no session waits for them. Do it on a machine with the
-GPU: on a cluster, run `Pkg.precompile()` in a job on a GPU node.
+installed or updated (a few minutes), instead of in every session. That needs the GPU: on a cluster, install with `JULIA_PKG_PRECOMPILE_AUTO=0` set, then run `Pkg.precompile()` in a job on a GPU
+node ([details](https://molloilab.github.io/BasisSimulator.jl/getting-started/#install)).
 
 ## Start here
 
@@ -43,10 +43,12 @@ rough edge users have hit with what to do about it, and covers how to contribute
 **<https://molloilab.github.io/BasisSimulator.jl/>**
 
 - [Getting Started](https://molloilab.github.io/BasisSimulator.jl/getting-started/): the guide.
-- [Examples](https://molloilab.github.io/BasisSimulator.jl/examples/): twelve Pluto notebooks, from
-  the five-struct API to dual-source VMI, each checked against theory.
+- [Examples](https://molloilab.github.io/BasisSimulator.jl/examples/): Pluto notebooks, from
+  the five-struct API to dual-source VMI, each checked against theory, and the Geant4 detector models.
 - [Scanners](https://molloilab.github.io/BasisSimulator.jl/scanners/): the clinical parameter sets
   to copy.
+- [Credibility](https://molloilab.github.io/BasisSimulator.jl/credibility/): repeatable tests against
+  exact answers, national reference data and physical scanners.
 - [API](https://molloilab.github.io/BasisSimulator.jl/api/): every exported name, from its docstring
   (also `?BS.simulate!` in the REPL).
 

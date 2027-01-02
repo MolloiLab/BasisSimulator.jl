@@ -31,7 +31,7 @@ src/projection/         :dd_fast (default), dd, dd transpose, Siddon, polychroma
 src/detector/           EICT physics chain, photon-counting (pcct/: MC response, pile-up), scatter
                         (scatter_kernels.jl reads the Geant4 scatter library, one artifact per scanner;
                         scatter.jl superposes it on each acquisition's rays and corrects it)
-src/correction/         water BHC (sinogram and image domain), pile-up correction, radial cupping
+src/correction/         water BHC, flat-field and pile-up calibration (`calibrate`), radial cupping
 src/reconstruction/     core (filtering, backprojection), fbp (FDK, WFBP), hybrid_ir, ir, vmi, workspace
 src/denoising/          SpectralHYPR (hypr.jl), ACNR, T-LBF, sinogram SVD / SF-JSD, median-z, RSKR
 src/spectrum/, src/bowtie/   data tables read at run time
@@ -149,12 +149,14 @@ A Therapy.jl static site: `docs/app.jl`, pages in `docs/src/routes/`, components
   site deploys from `main`; no release is needed. (The BasisMonteCarlo notebooks have their own
   fingerprint: next item.)
 - **BasisMonteCarlo notebooks** (`lib/BasisMonteCarlo/docs/notebooks/<stem>.jl`) are the
-  Examples' "Detector physics (BasisMonteCarlo.jl)" category, slug `mc-<stem>`
+  second part of the Examples page (three groups in `docs/src/notebook_index.jl`), slug `mc-<stem>`
   (`/examples/mc-04_siemens_force/`). They run on the CPU in their own environment,
   `lib/BasisMonteCarlo/docs/` (each starts 8 Distributed workers), and `docs/extract_montecarlo.jl`
   renders them into the same `docs/notebooks-static/`, saving each one's first figure as its card,
   `docs/assets/mc-<stem>.webp`. Render them by slug: `docs/render_notebooks.sh mc-04_siemens_force`
-  (5–15 min each; `mc-10_scatter_library` about 3.6 h). With no arguments the script renders every
+  (5–15 min each, 03 about 45; `mc-10_scatter_library` about 3.6 h, or minutes where its sweep's
+  checkpoints are kept). They render on Julia 1.13: a run's seed goes through Julia's `hash`, so another
+  Julia version gives other photons and other tables. With no arguments the script renders every
   stale notebook of both kinds, these on a CPU lane beside the GPU lanes (`BASISSIM_MC_LANES=2` for
   two); `BASISSIM_SKIP_NOTEBOOKS=mc-10_scatter_library` leaves that one out. A render reruns the
   simulations, so it rewrites what the notebook saves (`lib/BasisMonteCarlo/tables/`). Their
@@ -162,7 +164,10 @@ A Therapy.jl static site: `docs/app.jl`, pages in `docs/src/routes/`, components
   `Manifest-v*.toml` lockfiles (without this repository's own `version` lines),
   `lib/BasisMonteCarlo/docs/reference_data/`, Snapshot's locked tree, `docs/build_env/Manifest.toml`
   and `MC_EXPORT_CONTRACT`; not `lib/BasisMonteCarlo/src/`, its `Project.toml` or the root `src/`, so
-  neither package's code changes re-render them. The kV sliders of 04–08 are forced
+  neither package's code changes re-render them. When BasisSimulator's dependencies change, run
+  `Pkg.resolve()` in that environment on both Julia versions; that makes all eleven pages stale.
+  Their animations come from `lib/BasisMonteCarlo/src/animation.jl`: recorded Geant4 photons drawn as
+  one SVG that plays by itself. The kV sliders of 04–08 are forced
   fallbacks (`MC_FORCE_FALLBACK_BONDS`, mirrored in the verifier). A notebook not rendered yet has
   no page and an unlinked card, and the verifier (so `docs/build.sh` and the deploy) fails until it
   is rendered; `BASISSIM_SKIP_NOTEBOOKS='mc-*' docs/build.sh` builds without them (a trailing `*`
@@ -211,7 +216,7 @@ A Therapy.jl static site: `docs/app.jl`, pages in `docs/src/routes/`, components
 ## CI and deployment (`.github/workflows/`)
 
 - `CI.yml`: the `version` check, `fatou` (format check and lint of every Julia file, plus `docs/fatou.jl` for
-  the notebook cells and code snippets, Fatou v0.26.1), the test suite on Linux, Windows and macOS (Julia 1.12), and
+  the notebook cells and code snippets, Fatou v0.26.1), the test suite on Linux, Windows and macOS (Julia 1.12; Linux also on 1.13), and
   `lib/BasisMonteCarlo`'s test suite on Linux (`basismontecarlo`; Geant4.jl, plus `g++` for its
   cross-section shim).
 - `TagBot.yml`: tags `v<version>` and writes the GitHub Release after the General registry merges a

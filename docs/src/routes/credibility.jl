@@ -649,8 +649,8 @@ let ROOT = joinpath(@__DIR__, "..", "..", "..", "credibility")
                             "unfair. Simulated noise is too low at medium and high dose on every scanner. One smoothing filter ",
                             "per scanner was chosen from the sharpness and noise texture of a single scan, so those two ",
                             "columns include one calibrated scan each. The full study is Black et al., “Multi-Vendor ",
-                            "Validation of an Open-Source CT Simulator for Virtual Imaging Trials,” arXiv preprint ",
-                            "(identifier to be added when it is posted).",
+                            "Validation of an Open-Source CT Simulator for Virtual Imaging Trials,” ",
+                            "manuscript in preparation.",
                         ),
                         H2(:id => "use", :class => "bs-h2", "What It Could Be Used For"),
                         p(

@@ -492,8 +492,9 @@ function set_beam!(e::Engine, energy_keV::Real, beam::Beam, seed::Integer)
     empty!(gen.spectrum_keV)
     empty!(gen.spectrum_cdf)
 
-    # The same (seed, energy) always gives the same photons: Geant4 takes two 31-bit seeds,
-    # the beam's entry points their own generator
+    # The same (seed, energy) gives the same photons on one Julia version (`hash` changes between
+    # versions; the saved tables are 1.13's): Geant4 takes two 31-bit seeds, the beam's entry points
+    # their own generator
     h = hash((seed, Float64(energy_keV)))
     ui("/random/setSeeds $(1 + h % 2147483646) $(1 + (h >> 32) % 2147483646)")
     Random.seed!(gen.rng, h)

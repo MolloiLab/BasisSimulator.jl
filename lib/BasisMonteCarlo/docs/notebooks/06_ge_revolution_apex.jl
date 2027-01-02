@@ -4049,6 +4049,24 @@ let
     )
 end
 
+# ╔═╡ e003b171-b053-43f7-85d2-fc323a0a02e2
+md"""
+**Eight photons, one after the other.** Each stop lights up its dexel, the reflector keeps that light
+inside, and the photodiode adds it to what came before. Nothing is counted: a photon that leaves only
+part of its energy adds only that part. When a terbium or lutetium x ray stops in the next dexel, the next dexel's sum grows
+instead.
+
+Every path is one Geant4 took; the light's path is drawn, not simulated. Click the picture to pause it.
+"""
+
+# ╔═╡ f78fdc05-d172-449b-b852-061e7db00179
+MC.dexel_movie(
+    tracks;
+    pitch_mm,
+    septum_mm,
+    material = "Gemstone",
+)
+
 # ╔═╡ Cell order:
 # ╟─982eeab8-0545-51f1-b14c-f4984bc5ce21
 # ╟─f47a2a75-13c1-4576-b10c-da26be745122
@@ -4143,6 +4161,8 @@ end
 # ╟─da6b53d3-7e98-4a7d-a74c-20aa703c9633
 # ╟─e76baa84-2c08-4f91-bdd6-f2c94d64fa06
 # ╟─fdb32583-deac-5102-80c8-d5c90e587dc2
+# ╟─e003b171-b053-43f7-85d2-fc323a0a02e2
+# ╟─f78fdc05-d172-449b-b852-061e7db00179
 # ╠═a2a74ae1-42e5-5360-b821-fa1c5835af23
 # ╠═d465f476-4b7a-5a26-8485-e167450cf6e3
 # ╟─2c48c3e8-a7a4-496c-85c1-674afac1c9d1

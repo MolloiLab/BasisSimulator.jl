@@ -12,6 +12,8 @@ onward they are written by hand, and releases are cut by hand — see
 
 ## [Unreleased]
 
+## [0.16.10](https://github.com/MolloiLab/BasisSimulator.jl/compare/v0.16.9...v0.16.10) (2027-01-02)
+
 ### Added
 
 - **`vmi_hir`: iterative reconstruction (HIR) at any set of VMI energies**, from the basis sinograms of
@@ -20,7 +22,8 @@ onward they are written by hand, and releases are cut by hand — see
   Metal.jl or AMDGPU.jl in the environment, that package's extension runs a miniature scan while it
   precompiles. The GPU packages stay optional: without one, nothing of it is installed, loaded or compiled.
   On an L40S, a session's first NAEOTOM Alpha calibration, workspace and scan take 17 s (was 96 s). The
-  compilation takes a few minutes, once per version; `precompile_workload = false` turns it off.
+  compilation takes a few minutes, once per version; the preference `precompile_workload = false` under
+  `[BasisSimulator]` in `LocalPreferences.toml` turns it off.
 
 ### Changed
 
@@ -31,14 +34,42 @@ onward they are written by hand, and releases are cut by hand — see
   to 0.01 HU on average, with single pixels at the rim of the field of view up to 2.8 HU apart at 40 keV.
 - `NChannelControls().tile_views` is 64 (was 8): faster, with the same result.
 - FFTL.jl replaces FFTW.jl. It is written in Julia and transforms GPU arrays on every backend.
+- Documentation: the Monte Carlo notebooks have their own part of the Examples page, tiles on the home page
+  and a strip on every notebook that lists the series. Ten of them show their photons moving, in
+  animations drawn from recorded Geant4 tracks.
 
 ### Fixed
 
+- **The first and last slices are as good as the middle ones.** A water cylinder much longer than the scan
+  now gives the same CT number in every slice, to 0.5 HU, where three things went wrong before:
+  - *Helical HIR*: the end slices read 38 HU too high at the center and 107 HU near the rim, because the
+    model ended at the requested slices and the rays did not. It now goes on along z, and to the whole
+    scan circle in plane, as the axial one does. Rays it still cannot hold are left out.
+  - *Axial scans without cone-guard rows* (`n_rows`, or the whole detector): the views that miss the end
+    slices left them up to 170 HU too low at the center and 510 HU near the rim. Those voxels are now
+    reconstructed from the opposite rays of the scan rebinned to parallel, in FBP and in HIR.
+  - *HIR of one slice from a scan with several rows* read up to 19 HU too high near the rim, for the same
+    reason as helical HIR. It now models the cone around that slice.
+  - Slices requested beyond what the scan covers give a warning, as does a helical pitch too high to
+    measure every line.
+- **FBP with a flat detector is even to the rim.** The distance weight was the squared distance to the voxel,
+  not its part along the central ray: 10 HU too low at 7 cm from the center, and up to 1.2 HU from slice to
+  slice. Curved detectors, and so every clinical scanner in the package, were right. `backproject` of a
+  helical scan had the same weight.
+- A helical scan that starts at another angle than 0 is no longer reconstructed turned by that angle. The
+  denoising chain measures noise from its odd and even views, so their images were turned by one view.
 - **HIR started from `init_volume` keeps the edge of the field of view.** Outside the reconstruction
   circle the start was the image mask's constant, which HIR carried inwards: up to 90 HU too high at the
   rim and 0.2 to 1.5 HU within 80 % of the radius. The corners now start from HIR's own FBP.
 - **No GPU kernel uses Float64, so photon-counting noise can run on Metal.** The Poisson sampler read
   a Float64 table. The draws are unchanged. A new test reads the compiled code of every kernel.
+- HIR of a scan with fewer than 12 views uses one ordered subset per view. The empty subsets made its step
+  up to 12 times too large.
+- Distance-driven projection no longer loses digits where the table is far along z (up to 2e-4 of a line
+  integral at 50 cm).
+- Two processes that download the same scatter kernels or XCAT phantom at once no longer fail.
+- Documentation: a shift of a phantom's `origin` does not move it in the scan, so it cannot model detector
+  B's z offset on the SOMATOM Force; notebook 09 and the docstring said it did.
 
 ## [0.16.9](https://github.com/MolloiLab/BasisSimulator.jl/compare/v0.16.8...v0.16.9) (2026-12-31)
 

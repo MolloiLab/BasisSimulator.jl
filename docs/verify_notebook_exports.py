@@ -42,11 +42,13 @@ BAD_TEXT = {
     "developer-machine path": "/Users/daleblack/",
     "CI workspace path": "/home/runner/work/",
 }
+# (base64 data can spell a path by chance)
+NOT_BASE64 = r"(?<![A-Za-z0-9+/])"
 BAD_TEXT_PATTERNS = {
-    "macOS user path": re.compile(r"/(?:private/)?Users/[^/\s<]+/", re.I),
-    "Unix home path": re.compile(r"/home/[^/\s<]+/", re.I),
-    "temporary build path": re.compile(r"/(?:private/)?tmp/[^\s<\"']+", re.I),
-    "mounted volume path": re.compile(r"/Volumes/[^\s<\"']+", re.I),
+    "macOS user path": re.compile(NOT_BASE64 + r"/(?:private/)?Users/[^/\s<]+/", re.I),
+    "Unix home path": re.compile(NOT_BASE64 + r"/home/[^/\s<]+/", re.I),
+    "temporary build path": re.compile(NOT_BASE64 + r"/(?:private/)?tmp/[^\s<\"']+", re.I),
+    "mounted volume path": re.compile(NOT_BASE64 + r"/Volumes/[^\s<\"']+", re.I),
 }
 BAD_REPORT_REASONS = ("failed to parse", "package ", "not found in current path")
 # The notebooks whose volume slider is forced to a static fallback (FORCE_FALLBACK_BONDS in

@@ -108,6 +108,60 @@ function _notebook_neighbour_tile(BASE, slug, direction::Symbol)
     )
 end
 
+"""Every notebook of this one's package, group by group, with this one marked: the way around the series."""
+function _notebook_series(BASE, slug, live)
+    k = findfirst(
+        p -> any(g -> g[1] in p[5] && slug in g[4], NOTEBOOK_GROUPS),
+        NOTEBOOK_PARTS,
+    )
+    k === nothing && return Fragment()
+    id, package, _, _, group_ids = NOTEBOOK_PARTS[k]
+    rows = [
+        (g[1], g[2], filter(in(live), g[4]))
+        for g in NOTEBOOK_GROUPS
+        if g[1] in group_ids
+    ]
+    rows = filter(r -> !isempty(r[3]), rows)
+    return Nav(
+        Symbol("aria-label") => "Notebooks of $(package)",
+        :class => "bs-island px-5 sm:px-8 py-5 sm:py-6 space-y-3.5",
+        A(
+            :href => "$(BASE)/examples/#$(id)",
+            :class => "bs-eyebrow text-[0.6875rem] no-underline hover:opacity-75",
+            "$(package) · $(sum(length(r[3]) for r in rows)) notebooks",
+        ),
+        [
+            Div(
+                :class => "lg:flex lg:items-baseline",
+                Span(
+                    :class =>
+                        "bs-body text-[0.9375rem] block pb-1.5 lg:pb-0 lg:w-44 lg:shrink-0",
+                    title,
+                ),
+                Div(
+                    :class => "flex flex-wrap items-center gap-1.5",
+                    [
+                        A(
+                            :href => "$(BASE)/examples/$(s)/",
+                            :title => notebook_title(s),
+                            (s == slug ? (Symbol("aria-current") => "page",) : ())...,
+                            :class =>
+                                "bs-pill bs-pill-sm" * (s == slug ? " bs-pill-on" : ""),
+                            Span(
+                                :class => "bs-numeral",
+                                last(split(notebook_number(s), " ")),
+                            ),
+                            notebook_short(s),
+                        )
+                        for s in slugs
+                    ]...,
+                ),
+            )
+            for (_, title, slugs) in rows
+        ]...,
+    )
+end
+
 function NotebookPage(slug::AbstractString)
     BASE = get(ENV, "BASISSIM_BASE", "")
     numeral, name = notebook_number(slug), notebook_title(slug)
@@ -172,6 +226,7 @@ function NotebookPage(slug::AbstractString)
                     name,
                 ),
             ),
+            _notebook_series(BASE, slug, order),
             # Native inline notebook — scoped Pluto/Snapshot styles, one page scroll, inherited Therapy theme, no
             # nested viewport or iframe chrome. The fragment stays real DOM and theme-aware inside the island.
             Div(

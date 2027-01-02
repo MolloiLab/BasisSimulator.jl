@@ -25,6 +25,9 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 mc_docs="../lib/BasisMonteCarlo/docs"
+# A Monte Carlo run's seed goes through Julia's `hash`, which differs between Julia versions: 1.13 gives
+# the published pages and tables, and finds notebook 10's saved kernels; 1.12 gives other photons.
+mc_julia=(env JULIAUP_CHANNEL="${BASISSIM_MC_JULIA:-1.13}" JULIA_WORKER_TIMEOUT=600 CUDA_VISIBLE_DEVICES="" julia)
 julia --project=build_env -e 'using Pkg; Pkg.instantiate()'
 
 if [ "$#" -gt 0 ]; then
@@ -66,7 +69,7 @@ if [ "$n_gpu" -gt 0 ]; then
         exit 1
     }
 fi
-[ "$n_mc" -eq 0 ] || julia --project="$mc_docs" -e 'using Pkg; Pkg.instantiate()'
+[ "$n_mc" -eq 0 ] || "${mc_julia[@]}" --project="$mc_docs" -e 'using Pkg; Pkg.instantiate()'
 
 lanes=()   # "gpu:<index>" (empty index: the CPU) for docs/notebooks, "mc" for BasisMonteCarlo
 if [ "$n_gpu" -gt 0 ]; then
@@ -95,7 +98,7 @@ run_pass() {
         i=$((i + 1))
         if [ "$lane" = mc ]; then
             local log="render-logs/pass${pass}-lane${i}-mc-cpu.log"
-            CUDA_VISIBLE_DEVICES="" julia --project=build_env extract_montecarlo.jl --queue "$queue/mc" > "$log" 2>&1 &
+            "${mc_julia[@]}" --project=build_env extract_montecarlo.jl --queue "$queue/mc" > "$log" 2>&1 &
             pids+=("$!")
             echo "  pass $pass, lane $i (BasisMonteCarlo, CPU) → docs/$log"
         else
