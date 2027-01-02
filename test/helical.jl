@@ -21,12 +21,14 @@ _helical_geom(;
     fov_cm = 20.0,
     z_cm = 4.0,
     rows = 16,
+    n_rotations = 1,
 ) = BS.CTGeometry(
     _helical_scanner(; shape, rows);
     n_angles = n_angles,
     fov_cm = fov_cm,
     z_cm = z_cm,
     pitch = pitch,
+    n_rotations = n_rotations,
 )
 
 # Rebinned data that depends only on the detector row, so a backprojected voxel reports the row
@@ -213,4 +215,27 @@ end
         (8, 8, 4);
         coverage = zeros(Float32, 8, 8, 4),
     )
+end
+
+@testset "helical scan that starts at another angle" begin
+    # the same scan without its first quarter turn: the image must not turn with the first view
+    geom = _helical_geom(pitch = 1.0, n_angles = 180, n_rotations = 4, z_cm = 1.0)
+    size3 = (64, 64, 3)
+    disk = zeros(Float32, 128, 128, 4)
+    dx = geom.fov[1] / 128
+    for j in 1:128, i in 1:128
+        x, y = (i - 64.5) * dx, (j - 64.5) * dx
+        hypot(x - 0.2 * geom.fov[1], y) < 0.1 * geom.fov[1] && (disk[i, j, :] .= 0.2f0)
+    end
+    extent = (geom.fov[1], geom.fov[2], 60.0) # the same along z
+    sinogram = BS.dd_forward_project(disk, geom; volume_extent = extent)
+    late = 46:(4 * 180)
+    whole = BS.fdk_reconstruct(sinogram, geom, size3)[:, :, 2]
+    turned = BS.fdk_reconstruct(
+        sinogram[:, :, late],
+        BS.view_subset(geom, late),
+        size3,
+    )[:, :, 2]
+    inside = [hypot(i - 32.5, j - 32.5) < 28 for i in 1:64, j in 1:64]
+    @test turned[inside] ≈ whole[inside] rtol = 0.05
 end

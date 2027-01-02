@@ -270,8 +270,9 @@ end
     dZb = fma(scale_col, zdU - sz, sz)
     dZlo = min(dZa, dZb)
     dZhi = max(dZa, dZb)
-    detZstep = dZhi - dZlo
-    deltaZ = fma(half, dZa + dZb, -sz)
+    # not `dZhi - dZlo`, which loses digits where the table is far along z
+    detZstep = abs(scale_col * prs * mag * vvz)
+    deltaZ = scale_col * fma((T(row) - row_center) * prs * mag, vvz, dcz - sz)
 
     valid = detXstep > T(1.0e-12) && detZstep > T(1.0e-12)
     invCos = sqrt(fma(deltaZ, deltaZ, fma(deltaT, deltaT, s_long * s_long))) /
@@ -578,7 +579,7 @@ end
         q = (s_tran - tm) * inv_long
         reach = sqrt(support_radius_sq) + detXstep + T(2) * (v_t + v_long)
         a = fma(q, q, one(T))
-        disc = fma(tm * q, tm * q, -a * fma(tm, tm, -reach * reach))
+        disc = fma(a, reach * reach, -tm * tm)
         disc > zero(T) || return acc
         root = sqrt(disc)
         first_slab = floor(((-tm * q - root) / a - vmin_long) / v_long + half)
@@ -595,8 +596,9 @@ end
     slope_thi = (s_tran - dXhi) * inv_long * inv_t
     # the rows' five edges, evenly spaced on the iso-plane
     step = scale_col * prs * mag * vvz
-    edge1 = fma(T(row1) - half - row_center, step, fma(scale_col, dcz - sz, sz))
-    slope_edge1 = (sz - edge1) * inv_long * inv_z
+    above = fma(T(row1) - half - row_center, step, scale_col * (dcz - sz)) # over the source
+    edge1 = above + sz
+    slope_edge1 = -above * inv_long * inv_z
     slope_step = -step * inv_long * inv_z
     area = v_t * vz # of a voxel's face
     half_t = T(n_t) * half

@@ -172,6 +172,43 @@ end
     end
 end
 
+# An arc detector's backprojection leaves out the views a tile of voxels lies beyond, and the columns and
+# rows it does not meet. None of those may have contributed: wide columns at the edge of a wide fan, a
+# detector far off the source's plane, and voxels thinner than a row are where the rows a voxel meets are
+# farthest from the one at its centre.
+@testset "the arc transpose leaves out nothing that contributes" begin
+    for (columns, size_mm, rows, row_mm, z_cm, offset_cm, n, nz) in (
+            (64, 10.0, 8, 1.0, 24.0, 15.0, 128, 160),
+            (64, 10.0, 256, 0.5, 20.0, 0.0, 64, 64),
+            (24, 20.0, 40, 1.0, 6.0, 0.0, 24, 31),
+        )
+        scanner = BS.EICTScanner(
+            source_to_isocenter = 540.0,
+            source_to_detector = 1080.0,
+            detector_rows = rows,
+            detector_cols = columns,
+            detector_row_size = row_mm,
+            detector_col_size = size_mm,
+            detector_shape = :arc,
+        )
+        geom = BS.CTGeometry(
+            scanner;
+            n_angles = 7,
+            n_rows = rows,
+            n_cols = columns,
+            fov_cm = 50.0,
+            z_cm,
+        )
+        geom.detector_centers[3, :] .+= offset_cm
+        rng = MersenneTwister(3)
+        x = rand(rng, n, n, nz)
+        y = rand(rng, columns, rows, 7)
+        Ax = BS.dd_forward_project(x, geom)
+        Aty = BS.dd_backproject!(zero(x), y, geom)
+        @test sum(Ax .* y) ≈ sum(x .* Aty) rtol = 1.0e-12
+    end
+end
+
 # -----------------------------------------------------------------------------
 # siddon_forward_project — allocating + identity case.
 # -----------------------------------------------------------------------------

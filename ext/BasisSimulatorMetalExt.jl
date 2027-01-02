@@ -8,10 +8,7 @@ using PrecompileTools: @compile_workload
 if BS._precompiles() &&
         isdefined(Metal, :can_precompile_launches) &&
         Metal.can_precompile_launches()
-    @compile_workload begin
-        BS._precompile_gpu(MtlArray)
-        Metal.synchronize()
-    end
+    @compile_workload BS._precompile_gpu(MtlArray, Metal.synchronize)
 end
 
 end

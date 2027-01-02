@@ -63,7 +63,7 @@ Row-wise fan→parallel rebinning.  Output grid: same array shape as the input
 sinogram; column i ↦ t = (i − t_center)·Δt with Δt = pixel_size
 (the column pitch at isocentre); view j ↦ parallel angle θ_j = angles[j]
 (the unwrapped helix angle grid).  Views sampled beyond the acquired angular
-range contribute zero (helix end transition).
+range contribute zero (helix end transition); the views of an axial scan close on themselves.
 """
 function _wfbp_rebin(sinogram::AbstractArray{T, 3}, geom::CTGeometry) where {T <:
     AbstractFloat}
@@ -102,6 +102,12 @@ function _wfbp_rebin!(
     dγ_arc = T(geom.pixel_size / geom.SAD)
 
     fill!(reb, zero(T))
+    # an axial scan's views close on themselves
+    wraps = !is_helical(geom)
+    turn = T(2π) /
+        abs(
+            Δβ,
+        ) # in views: their number, give or take half in every second view of an odd one
 
     let sino = sinogram,
         reb = reb,
@@ -129,15 +135,22 @@ function _wfbp_rebin!(
                 θ = (T(j) - one(T)) * Δβ # unwrapped parallel angle
                 β = θ - γ                # unwrapped fan view angle
                 jf = β / Δβ + one(T)     # fractional view index
+                if wraps
+                    jf += jf < one(T) ? turn : jf >= one(T) + turn ? -turn : zero(T)
+                    jf = min(jf, T(nv + Int32(1)))
+                end
                 col_f = if arc_det
                     γ / dγ_arc + cc # equiangular: column IS the angle
                 else
                     SDD * tan(γ) / pm + cc # flat: planar offset
                 end
 
-                if jf >= one(T) && jf <= T(nv) && col_f >= one(T) && col_f <= T(nc)
-                    j_lo = unsafe_trunc(Int32, jf)
-                    j_hi = min(j_lo + Int32(1), nv)
+                if jf >= one(T) &&
+                        jf <= T(wraps ? nv + Int32(1) : nv) &&
+                        col_f >= one(T) &&
+                        col_f <= T(nc)
+                    j_lo = min(unsafe_trunc(Int32, jf), nv)
+                    j_hi = j_lo < nv ? j_lo + Int32(1) : wraps ? Int32(1) : nv
                     c_lo = unsafe_trunc(Int32, col_f)
                     c_hi = min(c_lo + Int32(1), nc)
                     wj = jf - T(j_lo)
@@ -213,7 +226,8 @@ function _wfbp_backproject!(
     # 0.95-1.01 mm against 0.78-0.81 mm with the correct mapping, and asymmetric in x).
     use_arc = is_arc(geom)
     feed = T(geom.table_feed)
-    z_start = T(geom.source_positions[3, 1]) # source z at β = 0
+    z_start = T(geom.source_positions[3, 1]) # source z at β = 0, the first view
+    θ_start = T(geom.angles[1])              # where the gantry stands then
     t_center = (T(n_cols) + one(T)) / T(2)
     row_center = (T(n_rows) + one(T)) / T(2)
     half_rows = T(n_rows) / T(2)
@@ -247,8 +261,8 @@ function _wfbp_backproject!(
                 j = fam
                 while j <= n_views
                     θ = (T(j) - one(T)) * Δβ
-                    sinθ = sin(θ)
-                    cosθ = cos(θ)
+                    sinθ = sin(θ + θ_start)
+                    cosθ = cos(θ + θ_start)
                     t̂ = x * cosθ - y * sinθ # ray impact parameter
                     s = t̂ / R
                     if s > T(-0.999) && s < T(0.999)

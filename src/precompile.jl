@@ -8,7 +8,8 @@
 Run a miniature acquisition of a water disk through every reconstruction: FBP, HIR, the VMI chain with
 its denoiser for two and for four channels, and HIR at the VMI energies. Julia keeps what it compiles on
 the way, for the backend of `to_backend`, in the precompile cache, so the first reconstruction of a
-session does not wait for the compiler. The package itself does it for the CPU; the extension of a GPU
+session does not wait for the compiler. Its 72 views are more than one tile of the decomposition and
+enough for the angular filter, so both the partial tile and the filter are compiled too. The package itself does it for the CPU; the extension of a GPU
 package, which exists only where that package is installed too, does it for its own arrays.
 """
 function _precompile_reconstruction(to_backend)
@@ -23,7 +24,7 @@ function _precompile_reconstruction(to_backend)
     )
     geom = CTGeometry(
         scanner;
-        n_angles = 48,
+        n_angles = 72,
         n_rows = 4,
         n_cols = 64,
         fov_cm = 3.0,
@@ -33,7 +34,7 @@ function _precompile_reconstruction(to_backend)
     energies = collect(20.0:4.0:140.0)
     path = Float32[
         2 * sqrt(max(1 - ((c - 32.5) / 24)^2, 0)) + 0.01 * sin(7c + 3r + 5v)
-        for c in 1:64, r in 1:4, v in 1:48
+        for c in 1:64, r in 1:4, v in 1:72
     ]
 
     sinogram = to_backend(0.2f0 .* path)
@@ -121,14 +122,18 @@ _precompiles() = PrecompileTools.workload_enabled(@__MODULE__)
 
 # The same in a GPU package's extension, for the GPU of the machine that precompiles. It only saves time:
 # where it cannot run (the GPU's memory is taken, say) the kernels are compiled when first used.
-function _precompile_gpu(to_backend)
+function _precompile_gpu(to_backend, synchronize)
     try
         Base.CoreLogging.with_logger(Base.CoreLogging.NullLogger()) do
             _precompile_reconstruction(to_backend)
             _precompile_simulation(to_backend)
+            synchronize()
         end
     catch err
-        @warn "BasisSimulator's GPU kernels were not precompiled; each is compiled when first used" exception = err
+        @warn "BasisSimulator's GPU kernels were not precompiled; each is compiled when first used" exception = (
+            err,
+            catch_backtrace(),
+        )
     end
     return nothing
 end

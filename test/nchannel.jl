@@ -167,6 +167,30 @@ end
     # a subset of rows is a smaller sum
     @test BS.reduce_detector_rows(; channels, basis, rows = 2:3).n_rows == 2
 
+    # a basis that is the same along one ray axis is the basis with that axis written out
+    for (whole, short) in ((2, 1:1), (1, 1:1))
+        part(A) = selectdim(A, whole, short)
+        outer(A) = ntuple(d -> d == whole ? size(toy.I0, d) : 1, ndims(A))
+        small = BS.spectral_basis(
+            energies = toy.E,
+            response = part(toy.Φ),
+            I0 = part(toy.I0),
+        )
+        full = BS.spectral_basis(
+            energies = toy.E,
+            response = repeat(part(toy.Φ); outer = outer(toy.Φ)),
+            I0 = repeat(part(toy.I0); outer = outer(toy.I0)),
+        )
+        for f in (
+                b -> BS.reduce_detector_rows(; channels, basis = b, rows = 2:3),
+                b -> BS.merge_channels(; channels, basis = b, groups = [1:2, 3:4]),
+            )
+            a, b = f(small), f(full)
+            @test all(a.channels .≈ b.channels)
+            @test all(a.basis.I0 .≈ b.basis.I0) && all(a.basis.Φ .≈ b.basis.Φ)
+        end
+    end
+
     merged = BS.merge_channels(; channels, basis, groups = [1:2, 3:4])
     @test merged.basis.n_channels == 2
     @test merged.basis.I0[:, :, 1] ≈ basis.I0[:, :, 1] .+ basis.I0[:, :, 2]
@@ -680,7 +704,29 @@ end
         (64, 64, 1);
         method = :bogus,
     )
-    # a reduced-row sinogram reconstructs one slice
+    # HIR at the VMI energies on the same one-row sinograms: one row's geometry, as above
+    vmi = BS.vmi_hir(fbp, geom; energies = (70,), matrix_size = (64, 64, 1))
+    @test mean(vmi[centre, centre, 1, 1]) ≈ mean(fbp.vmis[centre, centre, 1, 2]) atol = 15
+    @test std(vmi[centre, centre, 1, 1]) < std(fbp.vmis[centre, centre, 1, 2])
+
+    # one ray with many photons, one without, whose information underflows
+    F = (AA = [4.0f0 1.0f-21], AC = [0.0f0 0.0f0], CC = [1.0f0 1.0f-23])
+    @test BS._vmi_weights(F, 0.2f0, 0.2f0, identity) == [1.0f0 0.0f0]
+    # nearly singular information: as in exact arithmetic
+    for (a, b, c) in ((3.0f5, 2.9999f5, 3.0001f5), (7.0f3, 1.0f3, 2.0f2))
+        exact = let (A, B, C, i, m) = big.((a, b, c, 4.9f0, 0.19f0))
+            (A * C - B^2) / (i^2 * C - 2i * m * B + m^2 * A)
+        end
+        @test BS._inverse_variance(a, b, c, 4.9f0, 0.19f0) ≈ exact rtol = 1.0e-4
+    end
+
+    # the grid is the chain's, and a reduced-row sinogram reconstructs one slice
+    @test_throws DimensionMismatch BS.vmi_hir(
+        fbp,
+        geom;
+        energies = (70,),
+        matrix_size = (64, 64, 2),
+    )
     @test_throws ArgumentError BS.reconstruct_basis_slice(
         hir.sinograms.water,
         geom,

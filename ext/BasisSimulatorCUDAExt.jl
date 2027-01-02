@@ -15,10 +15,7 @@ BS._kernel_backend(b::CUDABackend) = CUDABackend(;
 
 # Without a GPU here (a cluster's login node) the kernels are compiled when first used.
 if BS._precompiles() && CUDA.functional()
-    @compile_workload begin
-        BS._precompile_gpu(CuArray)
-        CUDA.synchronize()
-    end
+    @compile_workload BS._precompile_gpu(CuArray, CUDA.synchronize)
 end
 
 end

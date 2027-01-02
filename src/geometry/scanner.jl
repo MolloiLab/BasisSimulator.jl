@@ -198,9 +198,9 @@ end
     PCCTScanner{T} <: Scanner{T}
 
 A photon-counting CT scanner: the shared [`ScannerGeometry`](@ref) plus the
-direct-conversion detector model (sensor material and depth, fill factors,
-energy bins and thresholds, energy resolution, charge sharing, dead time, pixel
-mode, native dexel size and binning).  Construct with
+direct-conversion detector model: sensor material and depth, energy thresholds, dead
+time and pile-up, binning of the native dexels, the dexels' gain and threshold
+spreads, and the scatter kernels and correction.  Construct with
 [`PCCTScanner(; kwargs...)`](@ref).
 """
 struct PCCTScanner{T <: AbstractFloat} <: Scanner{T}
@@ -984,6 +984,28 @@ function CTGeometry(
     else
         z_coverage_mm = _n_rows * scanner.detector_row_size
         fov_z = z_coverage_mm / 10.0 # mm → cm
+    end
+
+    # What the scan covers: an axial beam at the isocenter; of a helix, where every line through the rim
+    # of the field of view is still measured from one of its two sides. Those sides are half a turn
+    # apart for the lines through the axis, and `span` half turns for those along the rim, where the
+    # beam is `beam` of its height at the isocenter. Above the pitch those allow there is a gap everywhere.
+    covered = if helical
+        ρ = min(fov_xy / 2 / SAD, 1.0)
+        span = 1 + 2 * asin(ρ) / π
+        beam = scanner.detector_shape === :arc ? sqrt(1 - ρ^2) : 1 - ρ^2
+        loss = max(pitch - 1 + ρ, pitch * span - beam, 0.0)
+        pitch * span > 2 * beam ? 0.0 : max(table_travel - collim_iso_cm * loss, 0.0)
+    else
+        collim_iso_cm
+    end
+    # (an axial scan of one row makes one slice, of any nominal thickness)
+    several = helical || _n_rows > 1
+    if several && fov_z > covered * (1 + 1.0e-6) && z_cm !== nothing
+        @warn "The requested slices reach beyond the scan along z: the outermost ones are incomplete." requested_cm = fov_z covered_cm = round(
+            covered;
+            digits = 2,
+        )
     end
 
     # Generate angles: axial = one full 360° rotation; helical = n_rotations

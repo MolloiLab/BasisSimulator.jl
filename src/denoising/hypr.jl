@@ -230,12 +230,12 @@ SpectralHYPR(; projection = ProjectionHYPR(), image = ImageHYPR()) = SpectralHYP
 )
 
 # A Float32 copy of `x` on the backend: a host array goes there, any other already is there.
-function _to_backend_copy(to_backend, x::Array)
+function _to_backend_copy(to_backend, x::AbstractArray)
+    AK.get_backend(x) isa AK.CPU || return Float32.(x)
     host = x isa Array{Float32} ? x : Float32.(x)
     y = to_backend(host)
     return y === x ? copy(x) : y # `to_backend` can be `identity`
 end
-_to_backend_copy(to_backend, x::AbstractArray) = Float32.(x)
 
 # =============================================================================
 # Projection domain
@@ -272,6 +272,7 @@ function hypr_lr(
     to_backend = identity,
 )
     K = length(channels)
+    I0 = _host(I0)
     K == size(I0, 3) == length(dispersion) ||
         throw(DimensionMismatch(
             "$(K) channels, $(size(I0, 3)) air channels, $(length(dispersion)) dispersions",
@@ -293,7 +294,7 @@ function hypr_lr(
             aird = to_backend(air)
             whole = length(rows) == nr
             n = nc * length(rows) * nv
-            h = to_backend(Array{Float32}(undef, nc, length(rows), nv, K))
+            h = similar(aird, nc, length(rows), nv, K)
             for k in 1:K
                 c = channels[k]
                 source = whole && c isa Array{Float32} ?
@@ -454,17 +455,20 @@ function estimate_dispersion(
     n_col, n_row, n_view = size(first(channels))
     n_view >= 3 ||
         throw(ArgumentError("the dispersion needs at least 3 views, got $(n_view)"))
-    constant = size(I0, 1) == 1 && size(I0, 2) == 1
+    air = _host(I0)
+    col(i) = size(air, 1) == 1 ? 1 : i
+    row(r) = size(air, 2) == 1 ? 1 : r
     return map(eachindex(channels)) do k
+        channel = _host(channels[k])
         # one value per detector row and column, NaN where the ray meets the object
         ratio = fill(NaN, n_col, n_row)
         Threads.@threads for r in 1:n_row
             _air_dispersion!(
                 view(ratio, :, r),
-                view(channels[k], :, r, :),
+                view(channel, :, r, :),
                 max_attenuation,
             ) do i
-                Float64(constant ? I0[1, 1, k] : I0[i, r, k])
+                Float64(air[col(i), row(r), k])
             end
         end
         D = filter(!isnan, vec(ratio))
@@ -475,6 +479,9 @@ function estimate_dispersion(
         median(D)
     end
 end
+
+# `x` itself when it is in the host's memory, else a copy there.
+_host(x::AbstractArray) = AK.get_backend(x) isa AK.CPU ? x : Array(x)
 
 # The variance-to-mean ratio of the counts of every air ray of one detector row `h (n_col, n_view)`,
 # walked view by view, as it lies in memory.
@@ -527,10 +534,12 @@ function guided_pool(
             "image-domain windows are (x, y, 1): pooling adjacent slices makes a thicker slice, got $(kernel.window)",
         ))
     Xd, Gd, σd = map(x -> _to_backend_copy(to_backend, x), (X, G, σ))
+    out = nothing
     try
-        return Array(_guided_pool(Xd, Gd, σd, kernel))
+        out = _guided_pool(Xd, Gd, σd, kernel)
+        return out isa Array ? out : Array(out)
     finally
-        release_backend!((Xd, Gd, σd); collect = false)
+        release_backend!((Xd, Gd, σd, out); collect = false)
     end
 end
 
@@ -856,13 +865,15 @@ function _spectral_pair(
     end
     halves = two_windows ? [pair(h, g) for (h, g) in zip(halves_idx, geoms)] : plain
     two_windows && plain !== nothing && release_backend!(plain; collect = false)
-    # FDK is linear in the views: without the angular filter, which acts on all of them together,
-    # the full reconstruction is the views' weighted mean of the halves
-    full = if antialias &&
-            !all(
-                ==(1.0),
-                angular_antialias_response(; n_views = nv, matrix_nx = matrix_size[1]),
-            )
+    # A circular FDK is linear in the views: without the angular filter, which acts on all of them
+    # together, the full reconstruction is the views' weighted mean of the halves. A helical one and
+    # the end slices of a whole beam are not: they interpolate between neighbouring views.
+    antialiased() = antialias &&
+        !all(
+            ==(1.0),
+            angular_antialias_response(; n_views = nv, matrix_nx = matrix_size[1]),
+        )
+    full = if is_helical(geom) || _leaves_cone(geom, matrix_size[3]) || antialiased()
         pair(1:nv, geom)
     else
         a1, a2 = Float32.(length.(halves_idx) ./ nv)

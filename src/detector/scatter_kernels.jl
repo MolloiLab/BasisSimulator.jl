@@ -521,9 +521,12 @@ function _download_scatter_kernels(entry::AbstractString; quiet::Bool = false)
             `$(p7zip_jll.p7zip()) x -y -o$(extracted) $(archive)`;
             stdout = devnull,
         ))
-        # a concurrent download won
-        Artifacts.artifact_exists(hash) && return Artifacts.artifact_path(hash)
-        mv(extracted, dest)
+        try
+            mv(extracted, dest)
+        catch
+            # unless another process installed it first
+            Artifacts.artifact_exists(hash) || rethrow()
+        end
     finally
         rm(staging; recursive = true, force = true)
     end

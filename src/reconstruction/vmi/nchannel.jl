@@ -308,9 +308,8 @@ end
 # Channel preparation — always in counts
 # ─────────────────────────────────────────────────────────────────────────────────────────────
 
-_channel_I0(I0, k, nc, nr) = size(I0, 1) == 1 && size(I0, 2) == 1 ?
-    fill(Float64(I0[1, 1, k]), nc, nr) :
-    Float64.(I0[:, :, k])
+# Channel k's air counts on every ray; an axis of `I0` with one entry is the same along that axis.
+_channel_I0(I0, k, nc, nr) = Float64.(I0[:, :, k]) .* ones(nc, nr)
 
 """
     reduce_detector_rows(; channels, basis, rows = :, floor_counts = 1e-12)
@@ -335,31 +334,28 @@ function reduce_detector_rows(; channels, basis, rows = (:), floor_counts::Real 
 
     Φ = Float32.(basis.Φ)
     I0 = Float32.(basis.I0)
-    ray_resolved = size(Φ, 1) > 1 || size(Φ, 2) > 1
+    # the selected rows' sum; an axis with one entry holds every row's value
+    sum_rows(A) = size(A, 2) == 1 ?
+        Float64.(A) .* length(selected) :
+        sum(Float64.(selectdim(A, 2, selected)); dims = 2)
 
     new_channels = map(1:K) do k
-        I0_k = size(I0, 1) == 1 && size(I0, 2) == 1 ?
-            fill(I0[1, 1, k], nc, length(selected)) :
-            Float32.(I0[:, selected, k])
+        I0_k = _channel_I0(I0, k, nc, size(first(channels), 2))[:, selected]
         counts = dropdims(
             sum(
-                Float64.(reshape(I0_k, nc, length(selected), 1)) .*
+                reshape(I0_k, nc, length(selected), 1) .*
                     exp.(-Float64.(view(channels[k], :, selected, :)));
                 dims = 2,
             );
             dims = 2,
         )
-        air = dropdims(sum(Float64.(I0_k); dims = 2); dims = 2)
+        air = dropdims(sum(I0_k; dims = 2); dims = 2)
         h = Float32.(-log.(max.(counts, floor_counts) ./ reshape(air, nc, 1)))
         reshape(h, nc, 1, size(h, 2))
     end
 
-    summed_Φ = ray_resolved ?
-        sum(Float64.(view(Φ, :, selected, :, :)); dims = 2) :
-        Float64.(Φ) .* length(selected)
-    summed_I0 = ray_resolved ?
-        sum(Float64.(view(I0, :, selected, :)); dims = 2) :
-        Float64.(I0) .* length(selected)
+    summed_Φ = sum_rows(Φ)
+    summed_I0 = sum_rows(I0)
 
     new_basis = spectral_basis(
         energies = basis.E,
@@ -819,9 +815,9 @@ function decompose_nchannel(;
 
     # one set of tile buffers on the backend, filled and read straight from the full arrays
     tile = (shape[1], shape[2], min(Int(tile_views), shape[3]))
-    hs = ntuple(_ -> to_backend(Array{Float32}(undef, tile)), K)
+    hs = ntuple(_ -> similar(constants[1], Float32, tile), K)
     maps = (sino_I, sino_W, fisher_AA, fisher_AC, fisher_CC, flags, score, outer, inner)
-    buffers = map(m -> to_backend(Array{eltype(m)}(undef, tile)), maps)
+    buffers = map(m -> similar(constants[1], eltype(m), tile), maps)
     rays_per_view = shape[1] * shape[2]
     elapsed = try
         @elapsed for views in tile_ranges(shape[3], tile_views)
@@ -1179,7 +1175,8 @@ its VMI is synthesized from. That image seeds HIR of the chain's monoenergetic s
 combination of its decomposed sinograms, inside the reconstruction circle; the support beyond it starts
 from FDK of that sinogram with `filter`. Each ray is weighted by the inverse variance of the combination,
 from the decomposition's Fisher information, normalised to 1 at the best-determined ray. One workspace
-serves every energy: its weights depend on the geometry alone.
+serves every energy: its weights depend on the geometry alone. The sinograms of a chain run with
+`reduce_rows = true` have one row, and reconstruct one slice.
 """
 function vmi_hir(
     out,
@@ -1201,6 +1198,13 @@ function vmi_hir(
         throw(DimensionMismatch(
             "the chain's images are $(size(out.images.water)); matrix_size is $(matrix_size)",
         ))
+    if size(out.sinograms.water, 2) == 1 && geom.n_rows != 1
+        matrix_size[3] == 1 ||
+            throw(ArgumentError(
+                "a single-row sinogram reconstructs one slice; matrix_size has $(matrix_size[3])",
+            ))
+        geom = _single_row_geometry(geom)
+    end
     vmis = Array{Float32}(undef, matrix_size..., length(energies))
     water, iodine = map(x -> to_backend(Float32.(x)), (out.images.water, out.images.iodine))
     ws = nothing
@@ -1243,10 +1247,15 @@ function vmi_hir(
     end
 end
 
+# `1 / (μᵀ F⁻¹ μ)`, written so that rounding cannot raise it above `CC / μ_W²`, its largest value: one
+# nearly singular ray would otherwise set the scale of all the others.
 @inline function _inverse_variance(AA, AC, CC, μ_I, μ_W)
-    det = AA * CC - AC * AC
-    q = μ_I^2 * CC - 2.0f0 * μ_I * μ_W * AC + μ_W^2 * AA
-    return det > 0.0f0 && q > 0.0f0 ? det / q : 0.0f0
+    p = AC * AC
+    det = fma(AA, CC, -p) - fma(AC, AC, -p) # with what the product `p` rounded off
+    det > 0.0f0 && CC > 0.0f0 || return 0.0f0
+    r = μ_I * CC - μ_W * AC
+    q = fma(r, r, μ_W^2 * det)
+    return q > 0.0f0 ? CC * (det / q) : 0.0f0 # (a ray without photons underflows)
 end
 
 # Per-ray weights of the monoenergetic sinogram `μ_I·iodine + μ_W·water`: its inverse variance from

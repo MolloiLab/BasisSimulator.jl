@@ -215,6 +215,7 @@ include("reconstruction/fbp/fdk.jl")
 # Helical WFBP (rebinned weighted FBP — Stierstorfer 2004 family); dispatched
 # from fdk_reconstruct when is_helical(geom).
 include("reconstruction/fbp/wfbp_helical.jl")
+include("reconstruction/fbp/cone_edge.jl")
 
 # --- Iterative Reconstruction Utilities ---
 # Huber penalty, projection/image weights (shared by HIR)

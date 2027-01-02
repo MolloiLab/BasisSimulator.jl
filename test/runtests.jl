@@ -54,6 +54,7 @@ include("scatter_library.jl")
         include("heel_axis.jl")
         include("helical.jl")
         include("hir_support.jl")
+        include("z_edges.jl")
     end
     @testset "memory lifecycle/" begin
         include("memory_lifecycle.jl")

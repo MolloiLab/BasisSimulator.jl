@@ -107,12 +107,28 @@ end
         @test size(ws.work_volume, 1) * px < d + 2px
         @test ws.output_x == ws.output_y
         @test length(ws.output_x) == n
-        # a single-slice request still gets the in-plane extension, and no z halo
+        # one slice of several rows also gets the cone along z; one of a single row has none
         ws1 = BS.create_hir_recon_workspace(zeros(320, 4, 120), g, (n, n, 1); strength = 60)
-        @test size(ws1.work_volume, 1) == size(ws.work_volume, 1) &&
-            size(ws1.work_volume, 3) == 1
+        @test size(ws1.work_volume, 1) == size(ws.work_volume, 1)
+        @test size(ws1.work_volume, 3) == 3
+        row = BS.CTGeometry(scanner; n_angles = 120, fov_cm = fov, z_cm = 0.1, n_rows = 1)
+        ws1 = BS.create_hir_recon_workspace(
+            zeros(320, 1, 120),
+            row,
+            (n, n, 1);
+            strength = 60,
+        )
+        @test size(ws1.work_volume, 3) == 1
         # strength 0 is plain FBP and needs no support domain
         ws0 = BS.create_hir_recon_workspace(zeros(320, 4, 120), g, (n, n, 4); strength = 0)
         @test size(ws0.work_volume) == (n, n, 4)
+    end
+
+    @testset "fewer views than ordered subsets" begin
+        # one subset per view: a subset without views would only smooth, and the step is as large as
+        # there are subsets
+        few = BS.CTGeometry(scanner; n_angles = 5, fov_cm = fov, z_cm = 0.4)
+        ws = BS.create_hir_recon_workspace(zeros(320, 4, 5), few, (n, n, 1); strength = 60)
+        @test length.(ws.subsets) == ones(5)
     end
 end

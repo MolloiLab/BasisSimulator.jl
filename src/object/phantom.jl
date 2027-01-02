@@ -217,8 +217,9 @@ to get attenuation coefficients at any energy.
 - `voxel_size_cm::NTuple{3, Real}`: Physical voxel dimensions in cm as (dx, dy, dz)
 
 # Keyword Arguments
-- `origin::Union{Nothing, NTuple{3, Real}}=nothing`: Origin coordinates (cm).
-  If `nothing`, phantom is centered at isocenter.
+- `origin::Union{Nothing, NTuple{3, Real}}=nothing`: Origin coordinates (cm), centered when `nothing`.
+  Only the mapping of labels onto the reconstruction grid (`resample_to_recon`) uses it: the
+  projectors center every volume at the isocenter. To move the anatomy in a scan, shift its labels.
 
 # Returns
 A `Phantom` with:
@@ -503,8 +504,9 @@ Consider using `Phantom(labeled_array, materials_dict, voxel_size)` directly.
 - `voxel_size_cm::NTuple{3, Real}`: Physical voxel dimensions in cm as (dx, dy, dz)
 
 # Keyword Arguments
-- `origin::Union{Nothing, NTuple{3, Real}}=nothing`: Origin coordinates (cm).
-  If `nothing`, phantom is centered at isocenter.
+- `origin::Union{Nothing, NTuple{3, Real}}=nothing`: Origin coordinates (cm), centered when `nothing`.
+  Only the mapping of labels onto the reconstruction grid (`resample_to_recon`) uses it: the
+  projectors center every volume at the isocenter. To move the anatomy in a scan, shift its labels.
 
 # Returns
 A `Phantom` struct with:

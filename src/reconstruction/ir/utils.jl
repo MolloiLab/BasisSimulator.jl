@@ -153,9 +153,12 @@ function compute_image_weights(
     projector::Symbol = :dd_fast,
     active_z::Union{Nothing, UnitRange{Int}} = nothing,
     circular_support::Bool = false,
+    rays::Union{Nothing, AbstractArray{T, 3}} = nothing,
 ) where {T <: AbstractFloat}
     _validate_projector(projector)
     ones_sino = _ones_like(like, T, geom.n_cols, geom.n_rows, geom.n_angles)
+    # only the rays whose weight in `rays` is not zero
+    rays === nothing || (@. ones_sino = ifelse(rays > zero(T), one(T), zero(T)))
     voxel_sums = similar(ones_sino, T, volume_size...)
     fill!(voxel_sums, zero(T))
     if projector === :siddon

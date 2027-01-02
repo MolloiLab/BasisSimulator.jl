@@ -98,7 +98,15 @@ end
                     orbit...,
                 )
                 BS.siddon_forward_project(volume, geom)
-                BS.fdk_reconstruct(BS.dd_forward_project(volume, geom), geom, (24, 24, 6))
+                sinogram = BS.dd_forward_project(volume, geom)
+                BS.fdk_reconstruct(sinogram, geom, (24, 24, 6))
+                ws = BS.create_hir_recon_workspace(
+                    sinogram,
+                    geom,
+                    (24, 24, 6);
+                    strength = 60,
+                )
+                BS.reconstruct!(ws, sinogram, geom)
             end
             pair = [Array(volume), Array(volume) .+ 1.0f0]
             BS.apply_rskr(

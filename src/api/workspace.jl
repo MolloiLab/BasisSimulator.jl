@@ -1164,10 +1164,7 @@ end
 
 function _hir_support(geom::CTGeometry, volume_size::NTuple{3, Int}, enabled::Bool)
     nx, ny, nz = volume_size
-    # Helical HIR keeps its WFBP domain (the in-plane extension of a helical work grid is a
-    # separate change, recorded in the CHANGELOG as not yet done). A single-slice request gets
-    # the in-plane extension and no z halo.
-    if !enabled || is_helical(geom)
+    if !enabled
         return geom, volume_size, 1:nx, 1:ny, 1:nz
     end
 
@@ -1184,9 +1181,21 @@ function _hir_support(geom::CTGeometry, volume_size::NTuple{3, Int}, enabled::Bo
         throw(ArgumentError(
             "HIR reconstruction radius $radius cm must be smaller than SAD $(geom.SAD) cm",
         ))
-    cone_ratio = (geom.SAD + radius) / (geom.SAD - radius)
     dz = geom.fov[3] / nz
-    work_nz = nz == 1 ? 1 : max(nz, ceil(Int, geom.fov[3] * cone_ratio / dz))
+    work_nz = if is_helical(geom)
+        # A ray that touches the requested slab at one side of the circle leaves it, at the other,
+        # at most this much farther along z; `_drop_truncated_rays!` leaves out the rays that go on.
+        row = geom.pixel_row_size
+        beyond = geom.n_rows * row * radius / geom.SAD +
+            row * (geom.SAD + radius) / geom.SAD
+        nz + 2 * ceil(Int, beyond / dz)
+    elseif geom.n_rows == 1
+        # (a single row's fan is modelled flat)
+        nz
+    else
+        cone_ratio = (geom.SAD + radius) / (geom.SAD - radius)
+        max(nz, ceil(Int, geom.fov[3] * cone_ratio / dz))
+    end
     isodd(work_nz - nz) && (work_nz += 1)
     (work_nx, work_ny, work_nz) == volume_size && return geom, volume_size, 1:nx, 1:ny, 1:nz
 
@@ -1218,6 +1227,50 @@ function _hir_support(geom::CTGeometry, volume_size::NTuple{3, Int}, enabled::Bo
         x0:(x0 + nx - 1),
         y0:(y0 + ny - 1),
         z0:(z0 + nz - 1)
+end
+
+"""
+    _drop_truncated_rays!(weights, geom)
+
+Zero the weights of a helical scan's rays that leave the grid of `geom` through its first or last
+plane inside the scan circle. The grid cannot hold all their attenuation, which the iteration would
+otherwise pile onto the slices at the ends.
+"""
+function _drop_truncated_rays!(weights::AbstractArray{T, 3}, geom::CTGeometry) where {T}
+    nc, nr = Int32(geom.n_cols), Int32(geom.n_rows)
+    SAD = T(geom.SAD)
+    radius_sq = T(min(geom.fov[1], geom.fov[2]) / 2)^2
+    top = T(geom.fov[3] / 2)
+    row_size = T(geom.pixel_row_size)
+    column_size = T(
+        geom.pixel_size / geom.SAD,
+    ) # at isocenter, over SAD: an angle (arc) or its tangent (flat)
+    cc, rc, half = column_center(T, geom), (T(nr) + one(T)) / T(2), T(0.5)
+    arc = is_arc(geom)
+    source_z = similar(weights, T, geom.n_angles)
+    copyto!(source_z, T.(geom.source_positions[3, :]))
+    _foreachindex(weights) do idx
+        idx0 = Int32(idx - 1)
+        column = idx0 % nc + Int32(1)
+        row = (idx0 ÷ nc) % nr + Int32(1)
+        z = source_z[idx0 ÷ (nc * nr) + Int32(1)]
+        u = (T(column) - cc) * column_size
+        cosγ = arc ? cos(u) : inv(sqrt(one(T) + u * u))
+        chord_sq = radius_sq - SAD * SAD * (one(T) - cosγ * cosγ)
+        if chord_sq > zero(T)
+            # the row's two edges: height over the source per unit of in-plane distance from it
+            scale = row_size / SAD * (arc ? one(T) : cosγ)
+            low = (T(row) - rc - half) * scale
+            high = (T(row) - rc + half) * scale
+            near = SAD * cosγ - sqrt(chord_sq)
+            far = SAD * cosγ + sqrt(chord_sq)
+            lowest = z + low * (low < zero(T) ? far : near)
+            highest = z + high * (high > zero(T) ? far : near)
+            (lowest < -top || highest > top) && (weights[idx] = zero(T))
+        end
+    end
+    release_backend!(source_z; collect = false)
+    return weights
 end
 
 """
@@ -1324,7 +1377,7 @@ function create_hir_recon_workspace(
     sino_shape = size(sinogram)
 
     # Strength zero is contractually plain FBP and needs no iterative support
-    # domain.  Helical HIR retains its existing WFBP-domain behavior.
+    # domain.
     params = get_hir_params(strength)
     work_geom, work_size, output_x, output_y, output_z = _hir_support(
         geom,
@@ -1333,7 +1386,7 @@ function create_hir_recon_workspace(
     )
 
     # Exact public output plus the internal iterative domain.  Alias them when
-    # no halo is needed so strength=0/helical paths allocate nothing extra.
+    # no halo is needed so strength = 0 allocates nothing extra.
     volume = similar(sinogram, T, volume_size...)
     fill!(volume, zero(T))
     work_volume = work_size == volume_size ? volume : similar(sinogram, T, work_size...)
@@ -1386,6 +1439,8 @@ function create_hir_recon_workspace(
         like = sinogram,
         circular_support = true,
     )
+    drops = is_helical(geom) && params.nepochs > 0
+    drops && _drop_truncated_rays!(W_proj, work_geom)
     V_inv = compute_image_weights(
         work_geom,
         work_size,
@@ -1394,6 +1449,7 @@ function create_hir_recon_workspace(
         projector = projector,
         active_z = 1:work_size[3],
         circular_support = true,
+        rays = drops ? W_proj : nothing,
     )
 
     # PWLS iteration scratch buffers
@@ -1406,6 +1462,7 @@ function create_hir_recon_workspace(
     # (At strength = 0 the subsets go unused: nepochs = 0 short-circuits to FBP.)
     n_subsets = params.n_subsets
     n_subsets > 0 || error("HIRParams.n_subsets must be > 0; got $n_subsets")
+    n_subsets = min(n_subsets, geom.n_angles) # no subset without a view
     subsets = create_ordered_subsets(geom.n_angles, n_subsets)
     subset_geometries = [create_subset_geometry(work_geom, indices) for indices in subsets]
 

@@ -190,11 +190,12 @@ function download_xcat_phantom(
             stdout = devnull,
         ))
 
-        if Artifacts.artifact_exists(hash)
-            # a concurrent download won the race
-            return Artifacts.artifact_path(hash)
+        try
+            mv(extracted, dest)
+        catch
+            # unless another process installed it first
+            Artifacts.artifact_exists(hash) || rethrow()
         end
-        mv(extracted, dest) # same-fs install
     finally
         rm(staging; recursive = true, force = true)
     end
