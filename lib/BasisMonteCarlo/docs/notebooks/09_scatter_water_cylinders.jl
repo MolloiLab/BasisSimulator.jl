@@ -38,91 +38,6 @@ primary passes between them, a scattered photon arriving at an angle mostly hits
 contaminated.
 """
 
-# ╔═╡ 7231e728-0bfd-57ce-81c6-d146e84839db
-let
-    Mke.set_theme!(THEME)
-    fig = Mke.Figure(size = (1100, 640))
-    ax = Mke.Axis(fig[1, 1]; aspect = Mke.DataAspect(), limits = ((-560, 560), (-60, 1150)))
-    Mke.hidedecorations!(ax)
-    Mke.hidespines!(ax)
-    sid, sdd, R, fan = 600.0, 1072.0, 160.0, 50.0
-    θ = range(0, 2π; length = 200)
-    Mke.poly!(
-        ax,
-        [Mke.Point2f(R * cos(t), sid + R * sin(t)) for t in θ];
-        color = (PALETTE.photon, 0.12),
-        strokecolor = PALETTE.photon,
-        strokewidth = 2,
-    )
-    for a in (-fan / 2, fan / 2)
-        Mke.lines!(
-            ax,
-            [Mke.Point2f(0, 0), Mke.Point2f(sdd * sind(a), sdd * cosd(a))];
-            color = (PALETTE.photon, 0.35),
-        )
-    end
-    arc = [Mke.Point2f(sdd * sind(a), sdd * cosd(a)) for a in range(-fan / 2, fan / 2; length = 100)]
-    Mke.lines!(ax, arc; color = PALETTE.kept, linewidth = 7)
-    Mke.scatter!(ax, [Mke.Point2f(0, 0)]; color = PALETTE.photon, markersize = 16)
-    Mke.lines!(
-        ax,
-        [Mke.Point2f(0, 0), Mke.Point2f(0, sdd)];
-        color = PALETTE.photon,
-        linewidth = 3,
-    )
-    Mke.lines!(
-        ax,
-        [Mke.Point2f(-60, sid - 40), Mke.Point2f(260, sdd * cosd(14))];
-        color = PALETTE.xray,
-        linewidth = 3,
-        linestyle = :dash,
-    )
-    Mke.lines!(
-        ax,
-        [Mke.Point2f(0, 0), Mke.Point2f(-60, sid - 40)];
-        color = PALETTE.photon,
-        linewidth = 2,
-    )
-    note!(
-        ax,
-        0,
-        0,
-        "focal spot";
-        align = (:center, :top),
-        offset = (0, -12),
-        color = PALETTE.photon,
-    )
-    note!(ax, 0, sid, "patient"; align = (:center, :center), color = PALETTE.photon)
-    note!(
-        ax,
-        0,
-        sdd,
-        "primary";
-        align = (:right, :bottom),
-        offset = (-8, 10),
-        color = PALETTE.photon,
-    )
-    note!(
-        ax,
-        260,
-        sdd * cosd(14),
-        "scattered photon";
-        align = (:left, :bottom),
-        offset = (8, 6),
-        color = PALETTE.xray,
-    )
-    note!(
-        ax,
-        sdd * sind(-24),
-        sdd * cosd(-24),
-        "detector, behind its grid";
-        align = (:right, :bottom),
-        offset = (-10, 4),
-        color = PALETTE.kept,
-    )
-    fig
-end
-
 # ╔═╡ 796d3afd-1bd9-5ac0-a24c-8cc7f5d665a4
 md"""
 ## Notebook Setup
@@ -570,12 +485,12 @@ let
     fig = Mke.Figure(size = (1200, 600))
     ax = Mke.Axis(
         fig[1, 1];
-        title = "Scatter-to-primary ratio at the centre, SOMATOM Force geometry, 40 mm, 120 kV",
-        xlabel = "water cylinder diameter (cm)",
-        ylabel = "scatter-to-primary ratio",
+        title = "Scatter-to-Primary Ratio at the Center (SOMATOM Force, 40 mm, 120 kV)",
+        xlabel = "Water Cylinder Diameter (cm)",
+        ylabel = "Scatter-to-Primary Ratio",
         yscale = log10,
     )
-    labels = ("Geant4, no grid", "Geant4, 1-D grid", "Geant4, 2-D grid (the Force's)")
+    labels = ("Geant4, No Grid", "Geant4, 1-D Grid", "Geant4, 2-D Grid (the Force's)")
     colors = (PALETTE.muted, PALETTE.xray, PALETTE.kept)
     for k in 1:3
         Mke.scatterlines!(
@@ -828,9 +743,9 @@ let
     fig = Mke.Figure(size = (1100, 480))
     ax = Mke.Axis(
         fig[1, 1];
-        title = "Getting through the Force's grid at an angle (60 keV)",
-        xlabel = "angle across the fan (°)",
-        ylabel = "transmission, relative to straight down",
+        title = "Getting Through the Force's Grid at an Angle (60 keV)",
+        xlabel = "Angle Across the Fan (°)",
+        ylabel = "Transmission, Relative to Straight Down",
         limits = (nothing, (0, 1.05)),
     )
     Mke.scatterlines!(
@@ -840,7 +755,7 @@ let
         color = PALETTE.ink,
         markersize = 12,
         linewidth = 3,
-        label = "Geant4 through the tungsten walls",
+        label = "Geant4 Through the Tungsten Walls",
     )
     Mke.lines!(
         ax,
@@ -849,7 +764,7 @@ let
         color = PALETTE.kept,
         linewidth = 3,
         linestyle = :dash,
-        label = "model: 1 − H tan α / opening",
+        label = "Model: 1 − H tan α / Opening",
     )
     Mke.axislegend(ax; position = :rt)
     fig
@@ -937,10 +852,39 @@ saved = let
     path
 end;
 
+# ╔═╡ 12231a73-bf92-483a-b90a-21a5ccb496cc
+# A few thousand photons of a fan just wider than a 32 cm water cylinder, every step kept
+scatter_tracks = let g = geometries["force"]
+    MC.record_tracks(
+        MC.CylinderPhantom(320.0; centre_mm = (0.0, g.sid)),
+        70.0;
+        n = 6000,
+        beam = MC.FocalSpot(; distance_mm = g.sid, fan_deg = 32.0, z_half_mm = 20.0),
+        physics,
+        seed = 2,
+    )
+end
+
+# ╔═╡ 0b320e91-cfc5-4148-9e76-615eaf9d933f
+MC.fan_movie(scatter_tracks, scanner_with("force", :none), scanner_with("force", :both))
+
+# ╔═╡ b41abc6f-c697-431a-9e21-9ea03d8e9e19
+md"""
+The same photons cross the patient twice, to a detector without a grid and to one with a 2-D grid (the
+SOMATOM Force's). Blue photons are primary, orange ones were scattered. The grid stops most of the
+orange ones (red crosses).
+
+Every path is one Geant4 took at 70 keV. A scattered photon passes the grid with the chance the walls'
+shadow leaves it, tested in section 4. The walls are drawn far apart, and the few primaries they
+absorb are left out. Click the picture to pause it.
+"""
+
 # ╔═╡ Cell order:
 # ╟─d2de6a58-bec8-56b2-8689-bf65472c34ac
 # ╟─1d3fc646-ad0c-5906-8543-a2bca385909f
-# ╟─7231e728-0bfd-57ce-81c6-d146e84839db
+# ╠═12231a73-bf92-483a-b90a-21a5ccb496cc
+# ╟─0b320e91-cfc5-4148-9e76-615eaf9d933f
+# ╟─b41abc6f-c697-431a-9e21-9ea03d8e9e19
 # ╟─796d3afd-1bd9-5ac0-a24c-8cc7f5d665a4
 # ╠═dbb9e0a8-5a0b-53de-950e-359b14ac8932
 # ╠═81e8de79-0027-5593-ae75-cdd9e0b34298
