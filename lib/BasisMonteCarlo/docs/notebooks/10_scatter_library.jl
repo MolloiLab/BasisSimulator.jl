@@ -381,7 +381,7 @@ let
         xlabel = "x (mm)",
         ylabel = "y (mm)",
         aspect = Mke.DataAspect(),
-        limits = ((-700, 900), (-680, 560)),
+        limits = ((-900, 900), (-680, 580)),
     )
     R, u = 150.0, 0.5
     b = u * R
@@ -400,7 +400,7 @@ let
         "Water";
         align = (:center, :center),
         color = PALETTE.photon,
-        fontsize = 15,
+        fontsize = 20,
     )
     for (s, color, side) in ((scanners[1], PALETTE.reference, -1), (scanners[5], PALETTE.kept, 1))
         L = sqrt(s.source_to_isocenter_mm^2 - b^2)
@@ -425,17 +425,19 @@ let
             align = side < 0 ? (:right, :center) : (:left, :center),
             offset = (side * 14, 0),
             color,
-            fontsize = 14,
+            fontsize = 20,
         )
+        # the outer detector's name above its arc, the inner one's below
+        label_at = side < 0 ? arc[70] : arc[88]
         note!(
             ax,
-            last(arc)[1],
-            last(arc)[2],
-            "Its Detector";
-            align = (:left, :bottom),
-            offset = (6, 4),
+            label_at[1],
+            label_at[2],
+            "Detector, $(s.name)";
+            align = side < 0 ? (:right, :bottom) : (:left, :top),
+            offset = (side * 8, -side * 8),
             color,
-            fontsize = 14,
+            fontsize = 20,
         )
     end
     Mke.lines!(
@@ -459,7 +461,7 @@ let
         align = (:left, :center),
         offset = (10, 0),
         color = PALETTE.xray,
-        fontsize = 14,
+        fontsize = 20,
     )
     note!(
         ax,
@@ -469,7 +471,7 @@ let
         align = (:left, :center),
         offset = (10, 0),
         color = PALETTE.photon,
-        fontsize = 14,
+        fontsize = 20,
     )
     fig
 end
