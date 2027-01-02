@@ -937,6 +937,36 @@ md"""
 # ╔═╡ d8e74796-5aa6-53ac-8f49-75ef26ad8a92
 MC.PhysicsSettings()
 
+# ╔═╡ 71b6e62a-2087-4a62-b17c-e274d8295c4a
+md"""
+**What the Swank factor sees.** Forty photons of 60 keV enter each material, in the thickness that
+stops 99 % of them, and each photon's energy falls as a box on the histogram below. Selenium's boxes
+land almost all at 60 keV: every photon counts the same, and the Swank factor is near 1. Silicon
+scatters many photons out again, and their boxes land near zero. The more the boxes spread, the lower
+the Swank factor.
+
+Every path is one Geant4 took; only the speed is drawn. Click the picture to pause it.
+"""
+
+# ╔═╡ efd6d75b-8ce9-46bc-ae7c-08d1e8183b1d
+slab_tracks = [
+    MC.record_tracks(
+            MC.SlabDetector(m, thickness_for(m, 60.0); width_mm = disc_diameter_mm, shape = :disc),
+            60.0;
+            n = 40,
+            seed = 1,
+        )
+        for m in materials
+]
+
+# ╔═╡ 277a1258-186b-4c8b-b7a9-fa91214ddbc9
+MC.slab_movie(
+    slab_tracks;
+    labels = replace.([m.name for m in materials], "PbI2" => "PbI₂"),
+    photons = 40,
+    interval = 0.4,
+)
+
 # ╔═╡ Cell order:
 # ╟─e73ba2f8-d658-5841-81a3-2a87c22483ad
 # ╟─0c4f12bd-ce8f-54a0-81db-2703555bbbfd
@@ -977,6 +1007,9 @@ MC.PhysicsSettings()
 # ╟─01fd1a99-0195-4f10-9942-3875c3faf157
 # ╟─662e16e5-544c-5943-bc65-a9d61891471f
 # ╟─a470f299-d14b-5e6a-834d-701b3243e7ad
+# ╟─71b6e62a-2087-4a62-b17c-e274d8295c4a
+# ╠═efd6d75b-8ce9-46bc-ae7c-08d1e8183b1d
+# ╟─277a1258-186b-4c8b-b7a9-fa91214ddbc9
 # ╠═7dac5424-8cef-585f-874a-f59e7ba40eed
 # ╠═f367cd97-f4c2-579b-b88a-ab8eff65f1a6
 # ╠═79acd58a-bcae-5068-ab2b-22c638d3ddd4

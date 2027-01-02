@@ -1593,6 +1593,18 @@ photon, and shows the K-escape that Beer-Lambert cannot.
   its response with the one BasisSimulator v0.15.1 used.
 """
 
+# ╔═╡ b4995c86-1f08-4cd8-8fc2-9d55b5359482
+md"""
+**One photon at a time.** Each photon leaves some energy in the crystal, and its box falls on the
+histogram at that energy. Most boxes land at the full 60 keV. A photon whose x ray gets out leaves
+23 to 31 keV less, and one that crosses the crystal leaves nothing. Section 5 is this histogram for
+many more photons. 
+Every path is one Geant4 took; only the speed is drawn. Click the picture to pause it.
+"""
+
+# ╔═╡ 02d3a3a5-478b-4cd6-8afb-db5ed79d5c8a
+MC.slab_movie(tracks; label = "$(detector.thickness_mm) mm of CdTe")
+
 # ╔═╡ Cell order:
 # ╟─8296a665-0099-56bd-85fd-89eba76fb807
 # ╟─217c5b00-469a-5a92-bd6e-da4508b34921
@@ -1638,6 +1650,8 @@ photon, and shows the K-escape that Beer-Lambert cannot.
 # ╟─9d277927-0f8a-52c6-82e9-e41826865c35
 # ╟─26891d21-f1b5-5660-8c3c-b4547fcd0771
 # ╠═c3606d49-a795-57c0-aab2-898e83adf9ea
+# ╟─b4995c86-1f08-4cd8-8fc2-9d55b5359482
+# ╟─02d3a3a5-478b-4cd6-8afb-db5ed79d5c8a
 # ╟─238ced87-5f00-531b-99fe-ac01d8799042
 # ╟─abb7bdf7-7414-5dd7-963e-365da87b7db1
 # ╟─ea3431db-2042-5556-9c93-4a01ffc37172

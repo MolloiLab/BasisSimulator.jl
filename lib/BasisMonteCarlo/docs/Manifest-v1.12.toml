@@ -164,13 +164,23 @@ version = "1.4.0"
 deps = ["Distributed", "Geant4", "Libdl", "Random", "Scratch", "Serialization", "SpecialFunctions", "Statistics", "TOML", "Unitful", "XrayAttenuation"]
 path = ".."
 uuid = "0b891c0b-e8e1-4e40-a495-80b72b146dae"
-version = "0.1.0"
+version = "0.1.1"
 
 [[deps.BasisSimulator]]
-deps = ["AcceleratedKernels", "Artifacts", "DelimitedFiles", "Downloads", "FFTW", "JSON", "LinearAlgebra", "Random", "SHA", "Serialization", "Statistics", "TOML", "Unitful", "XrayAttenuation", "p7zip_jll"]
+deps = ["AcceleratedKernels", "Artifacts", "DelimitedFiles", "Downloads", "FFTL", "JSON", "LinearAlgebra", "PrecompileTools", "Random", "SHA", "Serialization", "Statistics", "TOML", "Unitful", "XrayAttenuation", "p7zip_jll"]
 path = "../../.."
 uuid = "8f904dfe-b85e-4ff6-b463-dae2292396b9"
-version = "0.16.0"
+version = "0.16.10"
+
+    [deps.BasisSimulator.extensions]
+    BasisSimulatorAMDGPUExt = "AMDGPU"
+    BasisSimulatorCUDAExt = "CUDA"
+    BasisSimulatorMetalExt = "Metal"
+
+    [deps.BasisSimulator.weakdeps]
+    AMDGPU = "21141c5a-9bdb-4563-92ae-f87d6854732e"
+    CUDA = "052768ef-5323-5732-b1bb-66c8b64840ba"
+    Metal = "dde4c033-4e86-420c-a63e-0dd931031962"
 
 [[deps.Bzip2_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl"]
@@ -465,17 +475,16 @@ git-tree-sha1 = "65e55303b72f4a567a51b174dd2c47496efeb95a"
 uuid = "b86e33f2-c0db-4aa1-a6e0-ab43e668529e"
 version = "0.3.1"
 
-[[deps.FFTW]]
-deps = ["AbstractFFTs", "FFTW_jll", "Libdl", "LinearAlgebra", "MKL_jll", "Preferences", "Reexport"]
-git-tree-sha1 = "97f08406df914023af55ade2f843c39e99c5d969"
-uuid = "7a1cc6ca-52ef-59f5-83cd-3a7055c09341"
-version = "1.10.0"
+[[deps.FFTL]]
+deps = ["AbstractFFTs", "InteractiveUtils", "LinearAlgebra", "PrecompileTools", "Preferences", "SIMD"]
+git-tree-sha1 = "f0d6051469e0ae5186e453677796671f44914c81"
+uuid = "b53ef638-a7f0-46a4-97a9-16ee08a896af"
+version = "0.3.6"
+weakdeps = ["GPUArraysCore", "KernelAbstractions"]
 
-[[deps.FFTW_jll]]
-deps = ["Artifacts", "JLLWrappers", "Libdl"]
-git-tree-sha1 = "6866aec60ef98e3164cd8d6855225684207e9dff"
-uuid = "f5851436-0d7a-5f13-b9de-f02708fd171a"
-version = "3.3.12+0"
+    [deps.FFTL.extensions]
+    FFTLGPUArraysExt = ["GPUArraysCore", "KernelAbstractions"]
+    FFTLKernelAbstractionsExt = "KernelAbstractions"
 
 [[deps.FastInterpolations]]
 deps = ["AdaptiveArrayPools", "HelpPlots", "LinearAlgebra", "Preferences", "Printf"]
@@ -834,12 +843,6 @@ git-tree-sha1 = "c72458f1962faeb003bf23cbdb75164fe6280906"
 uuid = "18e54dd8-cb9d-406c-a71d-865a43cbb235"
 version = "0.1.4"
 
-[[deps.IntelOpenMP_jll]]
-deps = ["Artifacts", "JLLWrappers", "LazyArtifacts", "Libdl"]
-git-tree-sha1 = "ec1debd61c300961f98064cfb21287613ad7f303"
-uuid = "1d5cc7b8-4909-519e-a0f8-d0f5ad9712d0"
-version = "2025.2.0+0"
-
 [[deps.InteractiveUtils]]
 deps = ["Markdown"]
 uuid = "b77e0a4c-d291-57a0-90e8-8db25a27a240"
@@ -1058,11 +1061,6 @@ git-tree-sha1 = "f88f3ccef05a6a72a0cf0ed417c8fd68530f4ab2"
 uuid = "b964fa9f-0449-5b57-a5c2-d3ea65f4040f"
 version = "1.4.1"
 
-[[deps.LazyArtifacts]]
-deps = ["Artifacts", "Pkg"]
-uuid = "4af54fe1-eca0-43a8-85a7-787d91b784e3"
-version = "1.11.0"
-
 [[deps.LazyModules]]
 git-tree-sha1 = "a560dd966b386ac9ae60bdd3a3d3a326062d3c3e"
 uuid = "8cdb02fc-e678-4876-92c5-9defec4f444e"
@@ -1168,12 +1166,6 @@ version = "1.11.0"
 git-tree-sha1 = "c64d943587f7187e751162b3b84445bbbd79f691"
 uuid = "6c6e2e6c-3030-632d-7369-2d6c69616d65"
 version = "1.1.0"
-
-[[deps.MKL_jll]]
-deps = ["Artifacts", "IntelOpenMP_jll", "JLLWrappers", "LazyArtifacts", "Libdl", "oneTBB_jll"]
-git-tree-sha1 = "282cadc186e7b2ae0eeadbd7a4dffed4196ae2aa"
-uuid = "856f044c-d86e-5d09-b602-aeab76dc8ba7"
-version = "2025.2.0+0"
 
 [[deps.MacroTools]]
 git-tree-sha1 = "1e0228a030642014fe5cfe68c2c0a818f9e3f522"
@@ -2148,12 +2140,6 @@ version = "1.6.1+0"
 deps = ["Artifacts", "Libdl"]
 uuid = "8e850ede-7688-5339-a07c-302acd2aaf8d"
 version = "1.64.0+1"
-
-[[deps.oneTBB_jll]]
-deps = ["Artifacts", "JLLWrappers", "LazyArtifacts", "Libdl"]
-git-tree-sha1 = "ed2d8d4ad96c03d3abe3382cdbbdea9489b63636"
-uuid = "1317d2d5-d96f-522e-a858-c73665f53c3e"
-version = "2023.1.0+0"
 
 [[deps.p7zip_jll]]
 deps = ["Artifacts", "CompilerSupportLibraries_jll", "Libdl"]

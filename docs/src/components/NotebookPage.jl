@@ -127,7 +127,7 @@ function _notebook_series(BASE, slug, live)
         :class => "bs-island px-5 sm:px-8 py-5 sm:py-6 space-y-3.5",
         A(
             :href => "$(BASE)/examples/#$(id)",
-            :class => "bs-eyebrow text-[0.6875rem] no-underline hover:opacity-75",
+            :class => "bs-eyebrow block text-[0.6875rem] no-underline hover:opacity-75",
             "$(package) · $(sum(length(r[3]) for r in rows)) notebooks",
         ),
         [

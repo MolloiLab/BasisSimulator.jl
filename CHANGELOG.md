@@ -12,6 +12,11 @@ onward they are written by hand, and releases are cut by hand — see
 
 ## [Unreleased]
 
+### Documented
+
+- Ten of the eleven Monte Carlo notebooks show their photons moving, in animations drawn from recorded
+  Geant4 tracks.
+
 ## [0.16.10](https://github.com/MolloiLab/BasisSimulator.jl/compare/v0.16.9...v0.16.10) (2027-01-02)
 
 ### Added

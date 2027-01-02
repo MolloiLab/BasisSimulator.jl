@@ -128,7 +128,7 @@ PlutoUI.TableOfContents()
 
 # ╔═╡ 927f4d8a-337c-5169-93dc-b740520aaa90
 # Eight Geant4 processes run the sweeps in parallel; the rest of the machine stays free
-workers = MC.start_workers(max(1, Sys.CPU_THREADS - 2))
+workers = MC.start_workers(8)
 
 # ╔═╡ fa7d87e4-de51-5da1-8211-9182959161dc
 # One colour per kind of particle, used by every figure
@@ -377,11 +377,11 @@ let
     fig = Mke.Figure(size = (1300, 760))
     ax = Mke.Axis(
         fig[1, 1];
-        title = "One ray through a 30 cm cylinder, at half its radius, seen by two scanners",
+        title = "One Ray Through a 30 cm Cylinder, at Half Its Radius, Seen by Two Scanners",
         xlabel = "x (mm)",
         ylabel = "y (mm)",
         aspect = Mke.DataAspect(),
-        limits = ((-700, 900), (-680, 560)),
+        limits = ((-900, 900), (-680, 580)),
     )
     R, u = 150.0, 0.5
     b = u * R
@@ -397,10 +397,10 @@ let
         ax,
         0,
         0,
-        "water";
+        "Water";
         align = (:center, :center),
         color = PALETTE.photon,
-        fontsize = 15,
+        fontsize = 20,
     )
     for (s, color, side) in ((scanners[1], PALETTE.reference, -1), (scanners[5], PALETTE.kept, 1))
         L = sqrt(s.source_to_isocenter_mm^2 - b^2)
@@ -421,21 +421,23 @@ let
             ax,
             f[1],
             f[2],
-            "focal spot, $(s.name)";
+            "Focal Spot, $(s.name)";
             align = side < 0 ? (:right, :center) : (:left, :center),
             offset = (side * 14, 0),
             color,
-            fontsize = 14,
+            fontsize = 20,
         )
+        # the outer detector's name above its arc, the inner one's below
+        label_at = side < 0 ? arc[70] : arc[88]
         note!(
             ax,
-            last(arc)[1],
-            last(arc)[2],
-            "its detector";
-            align = (:left, :bottom),
-            offset = (6, 4),
+            label_at[1],
+            label_at[2],
+            "Detector, $(s.name)";
+            align = side < 0 ? (:right, :bottom) : (:left, :top),
+            offset = (side * 8, -side * 8),
             color,
-            fontsize = 14,
+            fontsize = 20,
         )
     end
     Mke.lines!(
@@ -455,21 +457,21 @@ let
         ax,
         b + 170,
         200,
-        "a scattered photon";
+        "A Scattered Photon";
         align = (:left, :center),
         offset = (10, 0),
         color = PALETTE.xray,
-        fontsize = 14,
+        fontsize = 20,
     )
     note!(
         ax,
         b,
         -400,
-        "the ray, impact b";
+        "The Ray, Impact b";
         align = (:left, :center),
         offset = (10, 0),
         color = PALETTE.photon,
-        fontsize = 14,
+        fontsize = 20,
     )
     fig
 end
@@ -516,9 +518,9 @@ let
         centres = (t.column_edges_deg[1:(end - 1)] .+ t.column_edges_deg[2:end]) ./ 2
         ax = Mke.Axis(
             fig[1, j];
-            title = "$(name), $(j == 1 ? "2-D" : "1-D") grid",
-            xlabel = "angle across the fan (°)",
-            ylabel = j == 1 ? "scatter per photon (keV)" : "",
+            title = "$(name), $(j == 1 ? "2-D" : "1-D") Grid",
+            xlabel = "Angle Across the Fan (°)",
+            ylabel = j == 1 ? "Scatter per Photon (keV)" : "",
         )
         Mke.stairs!(
             ax,
@@ -527,7 +529,7 @@ let
             step = :center,
             color = PALETTE.muted,
             linewidth = 2,
-            label = "photon by photon",
+            label = "Photon by Photon",
         )
         Mke.stairs!(
             ax,
@@ -536,13 +538,13 @@ let
             step = :center,
             color = PALETTE.kept,
             linewidth = 4,
-            label = "forced detection",
+            label = "Forced Detection",
         )
         j == 1 && Mke.axislegend(ax; position = :lt, framevisible = false)
     end
     Mke.Label(
         fig[0, :],
-        "One ray through 35 cm of water, 200,000 photons, scored two ways";
+        "One Ray Through 35 cm of Water, 200,000 Photons, Scored Two Ways";
         fontsize = 22,
         font = :bold,
     )
@@ -646,9 +648,9 @@ let
         cols, rows = MC.column_edges(s), MC.row_edges(s)
         ax = Mke.Axis(
             fig[1, k];
-            title = "$(name), ray at $(u) R",
-            xlabel = "angle across the fan (°)",
-            ylabel = k == 1 ? "z at the detector (mm)" : "",
+            title = "$(name), Ray at $(u) R",
+            xlabel = "Angle Across the Fan (°)",
+            ylabel = k == 1 ? "z at the Detector (mm)" : "",
         )
         hm = Mke.heatmap!(
             ax,
@@ -661,13 +663,13 @@ let
             fig[2, k],
             hm;
             vertical = false,
-            label = "scatter signal per photon (eV)",
+            label = "Scatter Signal per Photon (eV)",
             flipaxis = false,
         )
     end
     Mke.Label(
         fig[0, :],
-        "Scatter from one 70 keV ray through 30 cm of water, on the detector";
+        "Scatter From One 70 keV Ray Through 30 cm of Water, on the Detector";
         fontsize = 22,
         font = :bold,
     )
@@ -687,9 +689,9 @@ let
     fig = Mke.Figure(size = (1200, 560))
     ax = Mke.Axis(
         fig[1, 1];
-        title = "Scatter from one 70 keV ray through the axis, by cylinder diameter",
-        xlabel = "water-equivalent diameter (cm)",
-        ylabel = "scatter signal reaching the detector,\nper photon (fraction of 70 keV)",
+        title = "Scatter From One 70 keV Ray Through the Axis, by Cylinder Diameter",
+        xlabel = "Water-Equivalent Diameter (cm)",
+        ylabel = "Scatter Signal Reaching the Detector,\nper Photon (Fraction of 70 keV)",
         yscale = log10,
     )
     colors = (
