@@ -601,3 +601,19 @@ end
     @test BS.constant_dose_protocol(p_h, 400).pitch == 1.2
     @test BS.constant_noise_protocol(p_h, 400).pitch == 1.2
 end
+
+@testset "focal spot blur under a dexel wide keeps its width" begin
+    variance(w) = let c = length(w) ÷ 2 + 1
+        sum(w[i] * (i - c)^2 for i in eachindex(w)) / sum(w)
+    end
+    fs = BS.focal_spot_medium()
+    # clinical spots: FWHM 0.4–1 dexel across, another width along z; the variance of a Gaussian is
+    # FWHM² / (8 ln 2)
+    for (across, along) in ((0.4, 0.7), (0.64, 0.5), (0.86, 1.2), (1.0, 1.0), (3.0, 2.0))
+        k = BS.create_focal_spot_kernel_spatial(fs, (across, along))
+        @test sum(k) ≈ 1
+        @test all(>=(0), k)
+        @test variance(vec(sum(k; dims = 2))) ≈ across^2 / (8 * log(2)) rtol = 1.0e-6
+        @test variance(vec(sum(k; dims = 1))) ≈ along^2 / (8 * log(2)) rtol = 1.0e-6
+    end
+end

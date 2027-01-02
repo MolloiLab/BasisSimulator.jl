@@ -41,6 +41,14 @@ lengths measured again (`_SCATTER_CORRECTION_PASSES` times). It never sees the p
 realistic, not exact: it treats the patient as water and the view's outline as its
 water-equivalent lengths' (`view = :wet`, and the rays' single scatter through that water).
 
+A group of rows can reach past the object's end (a short phantom in a wide beam): some rows miss it,
+and others enter it and leave through its end. What those rows scatter toward the detector still
+crosses the rest of the object, so it is a full row's scatter times the share of the length they
+cross. Each coarse ray therefore takes the mean length of the rows that cross the object in full, and
+the group's mean length over that one (`coverage`) scales its photons. The mean length alone would be
+a thin object, whose scatter escapes many times more easily. The forward model finds the rows'
+lengths in the phantom, the correction in the measured signal (`_scatter_coverage!`).
+
 Everything after the plan is built runs on the workspace's backend (the GPU, or Julia's threads on
 the CPU): the walk, each ray's lengths and photons, the superposition (`scatter_kernels.jl`), the
 correction's inversion, and the maps to dexels. The plan keeps its own copy of the library there.
@@ -56,6 +64,14 @@ const _SCATTER_VIEW_STEP_DEG = 10.0
 const _SCATTER_RAY_STEP_DEG = 0.25
 const _SCATTER_GROUP_ROWS = 3
 const _SCATTER_CORRECTION_PASSES = 2
+
+# A group's rows are looked at in this many parts to find where the object ends; a part crosses the
+# object in full when its length is at least this share of the group's longest
+const _SCATTER_COVERAGE_PARTS = 16
+const _SCATTER_FULL_LENGTH = 0.8
+# The correction looks for the object's end only where it measures a line integral above this (5 mm
+# of water): below, noise would choose the rows
+const _SCATTER_COVERAGE_FLOOR = 0.1
 
 # The superposition's buffers hold at most this many coarse rays: views beyond go in chunks
 const _SCATTER_CHUNK_RAYS = 32768
@@ -463,6 +479,9 @@ function _scatter_plan(
             nothing :
             device_real(permutedims(lanes.Ct === nothing ? lanes.G : _pad_lanes(lanes.G))),
         other = any(==(2), kind),
+        # the outline alone, for the walk of the groups' parts
+        solid_Ct = device_real(reshape(Float64.(kind .!= 0), 1, :)),
+        parts = _scatter_parts(rays),
         ray_cols = pair(ray_maps),
         ray_col_w = device_real(last.(ray_maps)),
         group_rows = pair(group_maps),
@@ -483,6 +502,10 @@ function _scatter_plan(
         wet = similar(ref, T, n_cc, n_g, n_cv),
         outline = similar(ref, T, n_cc, n_g, n_cv),
         plain = similar(ref, Bool, n_ray),
+        # each coarse ray's mean length over that of its rows that cross the object in full, and its
+        # group's parts' lengths
+        coverage = fill!(similar(ref, T, n_cc, n_g, n_cv), one(T)),
+        parts = similar(ref, T, 1, n_cc, n_g * _SCATTER_COVERAGE_PARTS, n_cv),
         dmu = fill!(similar(ref, T, nbands, n_ray), zero(T)),
         weights = similar(ref, T, nE_lib, 3, n_ch, n_chunk),
         own = similar(ref, T, n_chunk, nE_lib, 3, n_ellipses * n_ch),
@@ -629,21 +652,90 @@ function _scatter_phantom_rays!(p::ScatterPlan, F)
         outline = s.outline,
         plain = s.plain,
         dmu = s.dmu,
+        coverage = s.coverage,
         F = F,
         Q = Q,
         nb = nb
         _foreachindex(wet) do ray
             base = Q * (ray - 1)
-            w = 10 * F[1 + base]
-            wet[ray] = w
-            outline[ray] = 10 * F[2 + base]
+            total = 10 * F[1 + base]
+            # the lengths of the rows that cross the object in full
+            wet[ray] = total / coverage[ray]
+            outline[ray] = 10 * F[2 + base] / coverage[ray]
             water = !(F[3 + base] > 0)
             plain[ray] = water
-            if !water && w > 0
+            if !water && total > 0
                 for b in 1:nb
-                    dmu[b, ray] = 10 * F[3 + b + base] / w
+                    dmu[b, ray] = 10 * F[3 + b + base] / total
                 end
             end
+        end
+    end
+    return p
+end
+
+# The coarse geometry with each group of rows in `_SCATTER_COVERAGE_PARTS` parts.
+_scatter_parts(g::CTGeometry) = CTGeometry(
+    g.SAD,
+    g.SDD,
+    g.n_angles,
+    g.n_rows * _SCATTER_COVERAGE_PARTS,
+    g.n_cols,
+    g.pixel_size,
+    g.pixel_row_size / _SCATTER_COVERAGE_PARTS,
+    g.angles,
+    g.source_positions,
+    g.detector_centers,
+    g.detector_u,
+    g.detector_v,
+    g.fov,
+    g.pitch,
+    g.table_feed,
+    :arc,
+    g.column_offset,
+)
+
+# The least length of a part that crosses the object in full, among those of coarse ray `i` of group
+# `g` (from 0) in view `v`: a share of the longest, or none (`-Inf`) where that is below `floor`.
+@inline function _full_length(parts::AbstractArray{T, 4}, i, g, v, floor::T) where {T}
+    longest = zero(T)
+    for k in 1:_SCATTER_COVERAGE_PARTS
+        longest = max(longest, parts[1, i, g * _SCATTER_COVERAGE_PARTS + k, v])
+    end
+    return longest > floor ? T(_SCATTER_FULL_LENGTH) * longest : T(-Inf)
+end
+
+# Each coarse ray's `coverage` from its group's parts' lengths (`scratch.parts`, in any unit; a part
+# without rows is negative): the mean length over the mean length of the parts that cross the object
+# in full. Exactly 1 where they all do, or where the object is missed.
+function _scatter_coverage!(p::ScatterPlan, floor::Real)
+    s = p.scratch
+    n_cc, n_g = size(s.wet, 1), size(s.wet, 2)
+    let coverage = s.coverage,
+        parts = s.parts,
+        n_cc = n_cc,
+        n_g = n_g,
+        floor = eltype(s.coverage)(floor)
+        _foreachindex(coverage) do ray
+            T = eltype(coverage)
+            q = ray - 1
+            i = q % n_cc + 1
+            g = (q ÷ n_cc) % n_g
+            v = q ÷ (n_cc * n_g) + 1
+            least = _full_length(parts, i, g, v, floor)
+            all, full = zero(T), zero(T)
+            n_all, n_full = 0, 0
+            for k in 1:_SCATTER_COVERAGE_PARTS
+                x = parts[1, i, g * _SCATTER_COVERAGE_PARTS + k, v]
+                x < 0 && continue
+                all += x
+                n_all += 1
+                if x >= least
+                    full += x
+                    n_full += 1
+                end
+            end
+            coverage[ray] = n_full == n_all ? one(T) : (all / T(n_all)) / (full / T(n_full))
         end
     end
     return p
@@ -664,6 +756,7 @@ function _scatter_weights!(p::ScatterPlan, n_used::Int, ray0::Int, n_rays::Int)
     let weights = s.weights,
         wet = s.wet,
         plain = s.plain,
+        coverage = s.coverage,
         F = F,
         water = r.water_photons,
         photons = r.photons,
@@ -698,12 +791,15 @@ function _scatter_weights!(p::ScatterPlan, n_used::Int, ray0::Int, n_rays::Int)
                     for e in lib_range[1, gl]:lib_range[2, gl]
                         share = lib_share[e, gl]
                         share == 0 && continue
-                        f = 10 * F[3 + nb + (pr - 1) * nE + e + Q * (ray - 1)] / w
+                        f = 10 *
+                            F[3 + nb + (pr - 1) * nE + e + Q * (ray - 1)] /
+                            w /
+                            coverage[ray]
                         val += photons[e, ch, i, g] * share * f
                     end
                 end
             end
-            weights[idx] = val
+            weights[idx] = val * coverage[ray]
         end
     end
     return p
@@ -872,6 +968,14 @@ function _scatter_forward!(p::ScatterPlan, phantom)
         p.rays.lanes_Ct;
         volume_extent = extent,
     )
+    dd_fast_lane_sums!(
+        s.parts,
+        phantom.mask,
+        p.rays.parts,
+        p.rays.solid_Ct;
+        volume_extent = extent,
+    )
+    _scatter_coverage!(p, 0)
     _scatter_phantom_rays!(p, _scatter_features!(p))
     fill!(s.clamped, Int32(0))
     # the geometric mean with the outline's ellipse, which is another only through a material other
@@ -991,9 +1095,61 @@ end
 # On the device
 # =============================================================================
 
+# The part (from 1) of a group's rows `r0:r1` that row `r` is in.
+@inline _row_part(r, r0, r1) = (r - r0) * Int32(_SCATTER_COVERAGE_PARTS) ÷
+    (r1 - r0 + Int32(1)) +
+    Int32(1)
+
+# The line integral of each part of each coarse ray's rows, from the measured signal: the mean over
+# the part's dexels of `src / air` (`air[col, row]`) or, without `air`, of `exp(-src)`. A part without
+# rows gets -1.
+function _measure_parts!(p::ScatterPlan, src::AbstractArray{T, 3}; air = nothing) where {T}
+    parts = p.scratch.parts
+    n_cc = Int32(size(parts, 2))
+    n_z = Int32(size(parts, 3))
+    nc = Int32(size(src, 1))
+    has_air = air !== nothing
+    let parts = parts,
+        src = src,
+        air = has_air ? air : p.col_w,
+        has_air = has_air,
+        fc = p.footprint_cols,
+        fr = p.footprint_rows,
+        vi = p.view_index,
+        K = Int32(_SCATTER_COVERAGE_PARTS),
+        n_cc = n_cc,
+        n_z = n_z,
+        nc = nc
+        _foreachindex(parts) do idx
+            q = Int32(idx - 1)
+            i = q % n_cc + Int32(1)
+            z = (q ÷ n_cc) % n_z
+            iv = vi[q ÷ (n_cc * n_z) + Int32(1)]
+            g, k = z ÷ K + Int32(1), z % K + Int32(1)
+            c0, c1 = fc[Int32(2) * i - Int32(1)], fc[Int32(2) * i]
+            r0, r1 = fr[Int32(2) * g - Int32(1)], fr[Int32(2) * g]
+            acc, n = zero(T), Int32(0)
+            for r in r0:r1
+                _row_part(r, r0, r1) == k || continue
+                for c in c0:c1
+                    x = src[c, r, iv]
+                    acc += has_air ?
+                        x / max(air[c + (r - Int32(1)) * nc], T(1.0e-30)) :
+                        exp(-x)
+                    n += Int32(1)
+                end
+            end
+            parts[idx] = n == Int32(0) ?
+                -one(T) :
+                max(-log(max(acc / T(n), T(1.0e-6))), zero(T))
+        end
+    end
+    return p
+end
+
 # The mean of `src[col, row, view]` over each coarse ray's footprint, into `out[column, group,
 # view]`; with `i0` (`[cols, rows, …]`), of the counts `i0[col, row, plane] · exp(-src)`, added to
-# what `out` holds.
+# what `out` holds. Only the rows that cross the object in full count (`_measure_parts!`, first).
 function _reduce_footprints!(
     out::AbstractArray{T, 3},
     p::ScatterPlan,
@@ -1007,6 +1163,8 @@ function _reduce_footprints!(
     nc, nr = Int32(size(src, 1)), Int32(size(src, 2))
     has_i0 = i0 !== nothing
     let out = out,
+        parts = p.scratch.parts,
+        floor = T(_SCATTER_COVERAGE_FLOOR),
         src = src,
         fc = p.footprint_cols,
         fr = p.footprint_rows,
@@ -1023,14 +1181,21 @@ function _reduce_footprints!(
             g = (q ÷ n_cc) % n_g + Int32(1)
             v = q ÷ (n_cc * n_g) + Int32(1)
             iv = vi[v]
-            acc = zero(T)
             c0, c1 = fc[Int32(2) * i - Int32(1)], fc[Int32(2) * i]
             r0, r1 = fr[Int32(2) * g - Int32(1)], fr[Int32(2) * g]
-            for r in r0:r1, c in c0:c1
-                x = src[c, r, iv]
-                acc += h ? i0[c + (r - Int32(1)) * nc + off] * exp(-x) : x
+            least = _full_length(parts, i, g - Int32(1), v, floor)
+            acc, n = zero(T), Int32(0)
+            for r in r0:r1
+                part = (g - Int32(1)) * Int32(_SCATTER_COVERAGE_PARTS) +
+                    _row_part(r, r0, r1)
+                parts[1, i, part, v] >= least || continue
+                for c in c0:c1
+                    x = src[c, r, iv]
+                    acc += h ? i0[c + (r - Int32(1)) * nc + off] * exp(-x) : x
+                end
+                n += c1 - c0 + Int32(1)
             end
-            out[idx] += acc / T((c1 - c0 + Int32(1)) * (r1 - r0 + Int32(1)))
+            out[idx] += acc / T(n)
         end
     end
     return out

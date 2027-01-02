@@ -408,6 +408,8 @@ function simulate!(
     # counts alone, the patient taken as water, subtracted from each bin (src/detector/scatter.jl) ───
     if corrects_scatter
         plan = ws.scatter
+        _measure_parts!(plan, pcct_sino.bins[1])
+        _scatter_coverage!(plan, _SCATTER_COVERAGE_FLOOR)
         for b in eachindex(pcct_sino.bins)
             _reduce_footprints!(
                 plan.measured,
@@ -667,6 +669,8 @@ function simulate!(
         end
     end
     if corrects_scatter
+        _measure_parts!(ws.scatter, ws.sinogram; air = ws.air_reference)
+        _scatter_coverage!(ws.scatter, _SCATTER_COVERAGE_FLOOR)
         _reduce_footprints!(ws.scatter.measured, ws.scatter, ws.sinogram)
         _scatter_estimate!(ws.scatter)
         _subtract_eict_scatter!(ws.sinogram, ws.scatter, I0v)

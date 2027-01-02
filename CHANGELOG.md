@@ -17,6 +17,19 @@ onward they are written by hand, and releases are cut by hand — see
 - Ten of the eleven Monte Carlo notebooks show their photons moving, in animations drawn from recorded
   Geant4 tracks.
 
+### Fixed
+
+- **Scatter where the object ends inside the beam.** A short phantom in a wide beam was taken as a thin
+  object that the whole beam crosses, which scatters many times too much, and the scatter correction
+  could then remove nearly all of the signal. A 33 cm phantom 60 mm long in an 80 mm beam had a
+  scatter-to-primary ratio of 0.42 at its centre; it is now 0.11, and its scatter relative to a 120 mm
+  phantom is 0.79 (Geant4: 0.86 ± 0.04). Scans of an object that reaches past the beam are unchanged.
+- **The focal spot blurs by its size.** Clinical focal spots blur the projections by less than one dexel,
+  where the kernel, a Gaussian sampled at whole dexels, lost most of its width: a 1.1 mm spot on the
+  Brilliance iCT kept 3 % of its variance, a 0.7 mm one on the Revolution Apex none, a 1.2 mm one on the Definition
+  Flash 60 %. The kernel now has the spot's variance at any width, so images are slightly less sharp with
+  the same reconstruction filter.
+
 ## [0.16.10](https://github.com/MolloiLab/BasisSimulator.jl/compare/v0.16.9...v0.16.10) (2027-01-02)
 
 ### Added
