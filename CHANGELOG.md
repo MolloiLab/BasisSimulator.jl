@@ -35,8 +35,7 @@ onward they are written by hand, and releases are cut by hand — see
 - `NChannelControls().tile_views` is 64 (was 8): faster, with the same result.
 - FFTL.jl replaces FFTW.jl. It is written in Julia and transforms GPU arrays on every backend.
 - Documentation: the Monte Carlo notebooks have their own part of the Examples page, tiles on the home page
-  and a strip on every notebook that lists the series. Ten of them show their photons moving, in
-  animations drawn from recorded Geant4 tracks.
+  and a strip on every notebook that lists the series.
 
 ### Fixed
 

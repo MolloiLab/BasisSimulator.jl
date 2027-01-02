@@ -295,7 +295,7 @@ let
         p = case.phantom
         ax = Mke.Axis(
             fig[1, k];
-            title = titlecase(case.name),
+            title = case.name,
             aspect = Mke.DataAspect(),
             limits = ((-230, 230), (-230, 230)),
         )
@@ -329,7 +329,7 @@ let
             ax,
             0,
             -225,
-            "Beam Enters From Below";
+            "beam enters from below";
             align = (:center, :bottom),
             fontsize = 12,
             color = PALETTE.muted,
@@ -611,10 +611,10 @@ let
         cmp = comparison[j]
         ax = Mke.Axis(
             fig[row, col];
-            title = "$(titlecase(case.phantom.name))\n$(case.scanner)",
+            title = "$(case.phantom.name)\n$(case.scanner)",
             titlesize = 16,
-            xlabel = row == 2 ? "Angle Across the Fan (°)" : "",
-            ylabel = col == 1 ? "Scatter-to-Primary Ratio" : "",
+            xlabel = row == 2 ? "angle across the fan (°)" : "",
+            ylabel = col == 1 ? "scatter-to-primary ratio" : "",
             yscale = log10,
         )
         Mke.lines!(
@@ -623,7 +623,7 @@ let
             cmp.spr_direct;
             color = PALETTE.ink,
             linewidth = 3,
-            label = "Direct Monte Carlo",
+            label = "direct Monte Carlo",
         )
         Mke.lines!(
             ax,
@@ -632,7 +632,7 @@ let
             color = PALETTE.kept,
             linewidth = 3,
             linestyle = :dash,
-            label = "Library",
+            label = "library",
         )
         Mke.lines!(
             ax,
@@ -890,61 +890,6 @@ saved = let
     path
 end;
 
-# ╔═╡ dbd8d69d-152a-4f4d-86c7-7327ec91b732
-# A few thousand photons through the thorax, every step kept
-thorax_tracks = let s = library.scanners[findfirst(x -> x.name == "SOMATOM Force", library.scanners)]
-    MC.record_tracks(
-        at_isocenter(phantoms[findfirst(p -> p.name == "thorax", phantoms)].phantom, s),
-        70.0;
-        n = 6000,
-        beam = MC.FocalSpot(; distance_mm = s.source_to_isocenter_mm, fan_deg = 34.0, z_half_mm = 20.0),
-        physics,
-        seed = 2,
-    )
-end
-
-# ╔═╡ 99d57830-1c64-4b16-b49b-2d1284468364
-let s = library.scanners[findfirst(x -> x.name == "SOMATOM Force", library.scanners)]
-    bare = MC.ScatterScanner(;
-        (f => getfield(s, f) for f in fieldnames(MC.ScatterScanner) if f !== :grid)...,
-        grid = :none,
-    )
-    MC.fan_movie(thorax_tracks, bare, s)
-end
-
-# ╔═╡ 0b5e921f-2a77-477b-8e46-03f5913de286
-md"""
-**The direct simulation** follows every photon, as above (at 70 keV; without and with the grid).
-
-**The library** needs none of that. It knows what one ray through a water patient sends to the
-detector, for every offset from the axis. Below, one ray moves across a 30 cm patient, and the scatter
-it sends to two scanners' detectors follows it. A scan's scatter is the sum of these curves over all
-rays of the fan.
-"""
-
-# ╔═╡ db274074-f284-4174-9afe-c4571d1875d9
-let
-    u = library.impact_fractions
-    names = ("SOMATOM Force", "Aquilion ONE")
-    edges(name) = MC.column_edges(library.scanners[findfirst(s -> s.name == name, library.scanners)])
-    centres(e) = (e[1:(end - 1)] .+ e[2:end]) ./ 2
-    # eV per photon, summed along z: the detector's columns × the ray's offsets
-    curves = map(names) do name
-        1000 .* reduce(hcat, [
-            vec(sum(MC.library_kernel(library, name, 300.0, 1.0, x, 70.0)[1]; dims = 2)) for x in u
-        ])
-    end
-    MC.kernel_movie(
-        centres(edges(names[1])),
-        curves,
-        150.0 .* u;
-        semi_axes_mm = (150.0, 150.0),
-        source_to_isocenter_mm = 595.0,
-        names,
-        unit = "eV per Photon",
-    )
-end
-
 # ╔═╡ Cell order:
 # ╟─9e0038f2-df07-5bc8-b36f-25eae12e74eb
 # ╟─6c441e5d-e5e6-59ee-ab46-e7bb118e71b5
@@ -969,10 +914,6 @@ end
 # ╠═f5ff809e-9476-59fa-9718-dd4859116c80
 # ╟─0ec9cb9c-ca21-5509-88c6-45802583bb6b
 # ╟─af12453d-0101-5c03-94b3-11b34f6c2190
-# ╠═dbd8d69d-152a-4f4d-86c7-7327ec91b732
-# ╟─99d57830-1c64-4b16-b49b-2d1284468364
-# ╟─0b5e921f-2a77-477b-8e46-03f5913de286
-# ╟─db274074-f284-4174-9afe-c4571d1875d9
 # ╠═3ddaaa30-9111-50c0-9836-f278f92809fa
 # ╠═73a026f2-074f-5260-823f-6b36d1a3db31
 # ╠═f980cfd3-0d1d-51dd-915c-88ca48712a60

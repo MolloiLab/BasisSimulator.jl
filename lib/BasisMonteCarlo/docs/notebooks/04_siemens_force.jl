@@ -3904,24 +3904,6 @@ let
     )
 end
 
-# ╔═╡ 72deef25-15f1-47cd-b88f-bc56bc284129
-md"""
-**Eight photons, one after the other.** Each stop lights up its dexel, the reflector keeps that light
-inside, and the photodiode adds it to what came before. Nothing is counted: a photon that leaves only
-part of its energy adds only that part. When a gadolinium x ray stops in the next dexel, the next dexel's sum grows
-instead.
-
-Every path is one Geant4 took; the light's path is drawn, not simulated. Click the picture to pause it.
-"""
-
-# ╔═╡ 420773cd-cb1a-44c6-a7e4-0199a1b6dc69
-MC.dexel_movie(
-    tracks;
-    pitch_mm,
-    septum_mm,
-    material = "Gd₂O₂S",
-)
-
 # ╔═╡ Cell order:
 # ╟─27f245eb-99f2-5e57-b186-46b2371b7d17
 # ╟─726d09a1-345c-46aa-a33e-dca44249ed7d
@@ -4014,8 +3996,6 @@ MC.dexel_movie(
 # ╟─207da70b-5e07-4fc4-8dfe-de974aec8542
 # ╟─9f07fe25-f60a-4976-9252-b06ccba96386
 # ╟─9136f582-c77e-5133-9eb9-1c5c62370702
-# ╟─72deef25-15f1-47cd-b88f-bc56bc284129
-# ╟─420773cd-cb1a-44c6-a7e4-0199a1b6dc69
 # ╠═e5779ca2-7b7b-5cac-b9ea-f5246af64ac3
 # ╠═e81d468a-4e95-51a8-b3f8-417d0783c6d9
 # ╟─84ba9e1d-40c0-4b7e-b634-401e025e07c1

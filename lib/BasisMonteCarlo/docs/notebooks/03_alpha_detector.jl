@@ -5227,26 +5227,6 @@ with the transported charge, the pile-up inputs and the assumed dexel variation,
 notebook as plain data BasisSimulator reads without BasisMonteCarlo.
 """
 
-# ╔═╡ 3f6660d0-6e42-4e2f-aadb-22016320827b
-md"""
-**Eight photons, one after the other.** Each stop frees charge that drifts to the electrodes below
-and makes a pulse as high as the energy left there. The highest threshold the pulse crosses is the
-bin that counts it. When an x ray carries energy to the next dexel, one photon makes two smaller
-pulses, both too low: it is counted twice, in the wrong bins.
-
-Every path is one Geant4 took; the drift and the spread of the charge are drawn here and modelled in
-section 3. Click the picture to pause it.
-"""
-
-# ╔═╡ 9f85a746-42d9-4b20-9e07-f45cda99ddad
-MC.dexel_movie(
-    tracks;
-    pitch_mm = (readout.pitch_x_mm, readout.pitch_y_mm),
-    thresholds_keV = [20, 35, 55, 70],
-    material = "CdTe",
-    dexels = 5,
-)
-
 # ╔═╡ Cell order:
 # ╟─6e30fdb2-879c-52f4-99ab-666bbb68cd4f
 # ╟─97e89e01-c1b8-4d6e-892f-b17751b636d1
@@ -5305,8 +5285,6 @@ MC.dexel_movie(
 # ╟─497d96da-68e6-5194-ac65-4f174288ace0
 # ╟─05b29a50-b080-5d3b-b8f3-a51d0c6ee344
 # ╠═1ac6bf6f-9249-590c-8f75-7fd754caab4b
-# ╟─3f6660d0-6e42-4e2f-aadb-22016320827b
-# ╟─9f85a746-42d9-4b20-9e07-f45cda99ddad
 # ╠═03f7a698-8e12-5541-ac92-3ebf124799f5
 # ╠═c4a5a27a-e7b8-54f7-aa8b-7b3cf1059bb2
 # ╠═110f9a44-e004-5d43-a2b2-391a4bd18b99
